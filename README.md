@@ -334,6 +334,11 @@ videos or audio; untick **prompts** to leave the prompts out. It is only saved o
 * `example_plans/h3md_silver_warrior_1min_v3.zip` — a ready-to-import **1-minute fight** plan (9 shots, 1280×704, no media
   needed): in the Director click **Import plan…**, pick the zip, choose "Plan only". Made for the Control Panel's "high
   motion" style (one weapon LoRA per pass).
+* `example_plans/H3MD_dance_3girls_kpop_0.6.6_plan.zip` — a ready-to-import **3-person K-pop dance** (2 shots, 28.5 s, 1664×960, the three
+  reference pictures included), made with four bunny's Dance LoRA: open `H3MD Director simple.json`, click
+  **Import plan…**, pick the zip, turn on Seamless long video and run. LoRAs in the Balanced style: low-res
+  `H3 DANCE-four bunny` 0.9 + `Dance Beat-Sync Slider` 1.5, high-res `H3 DANCE-four bunny` 0.45 (no slider).
+  Tutorial: EP12. To use other people, swap the pictures and edit the three subject descriptions to match them.
 * `H3MD Director.json` — the full setup used for the samples; has the face refine and frame interpolation switches
   on the canvas (both off as shipped), one extra refine step and a few convenience nodes.
 * `H3MD Director Remake.json` + `H3MD_Keyframe_MultiSwap_0.6.0.json` - the multi-person swap: the second
