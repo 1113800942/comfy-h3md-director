@@ -24,7 +24,28 @@ function parseRatio(t) {
   return m.length === 2 && m[0] > 0 && m[1] > 0 ? m : [16, 9];
 }
 const snapTo = (v, s) => Math.max(64, Math.floor(v / s + 0.5) * s);
-const snapOf = (s) => (SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32);
+// each tab has its own snap (like the original): snap_preset / snap_ratio / snap_dims, else the old shared 'snap'
+const snapOf = (s, mode = s.mode) => { const v = Number(s["snap_" + mode] ?? s.snap); return SNAPS.includes(v) ? v : 32; };
+// and its own size values: presets use value_<min|max|mp>, custom ratio ratio_value_<...> (else the preset value)
+const valKey = (mode, sm) => (mode === "ratio" ? "ratio_value_" : "value_") + sm;
+const valOf = (s, sm) => num(s[valKey(s.mode, sm)] ?? s["value_" + sm], DEFAULT["value_" + sm]);
+// '1024*1.5', '(1920+64)/2': digits, + - * / ( ) and dots only (own small parser, no eval)
+export function calc(text) {
+  const t = String(text ?? "").replace(/\s+/g, "");
+  if (!t || t.length > 64 || !/^[0-9+\-*/().]+$/.test(t)) return NaN;
+  let i = 0;
+  const expr = () => { let v = term(); while (t[i] === "+" || t[i] === "-") { const o = t[i++]; const r = term(); v = o === "+" ? v + r : v - r; } return v; };
+  const term = () => { let v = fac(); while (t[i] === "*" || t[i] === "/") { const o = t[i++]; const r = fac(); v = o === "*" ? v * r : v / r; } return v; };
+  const fac = () => {
+    if (t[i] === "-") { i++; return -fac(); }
+    if (t[i] === "(") { i++; const v = expr(); if (t[i++] !== ")") return NaN; return v; }
+    const m = /^\d*\.?\d+/.exec(t.slice(i)) || /^\d+\.?/.exec(t.slice(i));
+    if (!m) return NaN;
+    i += m[0].length; return Number(m[0]);
+  };
+  const v = expr();
+  return i === t.length && Number.isFinite(v) ? v : NaN;
+}
 function sizeFromRatio(r, sm, v) {
   if (sm === "min") return r >= 1 ? [v * r, v] : [v, v / r];
   if (sm === "max") return r >= 1 ? [v, v / r] : [v * r, v];
@@ -33,14 +54,14 @@ function sizeFromRatio(r, sm, v) {
 }
 export function computeSize(st) {
   const s = { ...DEFAULT, ...(st || {}) };
-  const snap = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+  const snap = snapOf(s);
   let w, h;
   if (s.mode === "dims") { w = num(s.dims_w, 1920); h = num(s.dims_h, 1088); }
   else {
     let [rw, rh] = s.mode === "ratio" ? [num(s.ratio_w, 4), num(s.ratio_h, 3)] : parseRatio(s.ratio);
     if (!(rw > 0 && rh > 0)) [rw, rh] = [4, 3];
     const sm = ["min", "max", "mp"].includes(s.size_mode) ? s.size_mode : "mp";
-    [w, h] = sizeFromRatio(rw / rh, sm, num(s["value_" + sm], DEFAULT["value_" + sm]));
+    [w, h] = sizeFromRatio(rw / rh, sm, valOf(s, sm));
   }
   w = Math.min(8192, snapTo(w, snap)); h = Math.min(8192, snapTo(h, snap));
   return [w, h];
@@ -57,7 +78,7 @@ const CSS = `
 .h3res .grid button.on{background:#123d31;border-color:#18b07f;color:#7ff0c4}
 .h3res .grid small{display:block;font-weight:400;font-size:9px;opacity:.75;margin-top:1px;letter-spacing:.03em}
 .h3res .lab{font-size:9px;color:#999;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
-.h3res .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.h3res .row>div{min-width:0}
+.h3res .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.h3res .swap{padding:4px 7px;font-size:13px}.h3res .row>div{min-width:0}
 .h3res .stepper{display:flex;align-items:center;background:#262626;border:1px solid #3c3c3c;border-radius:5px;flex:1}
 .h3res .stepper button{border:none;background:none;font-size:14px;padding:3px 9px}
 .h3res .stepper input{flex:1;min-width:0;width:40px;background:none;border:none;color:#3fe0a6;text-align:center;font:600 13px sans-serif}
@@ -164,14 +185,16 @@ class ResolutionUI {
   }
   sizeRow(s) {
     const sm = ["min", "max", "mp"].includes(s.size_mode) ? s.size_mode : "mp";
-    const key = "value_" + sm, snap = snapOf(s);
-    const v = num(s[key], DEFAULT[key]);
+    const key = valKey(s.mode, sm), snap = snapOf(s);
+    const v = valOf(s, sm);
     if (sm !== "mp") return this.sizeRowPx(s, sm, key, snap, v);
-    const fmt = (x) => (Math.round(x * 100) / 100).toString();
-    const inp = el("input", { value: fmt(v), onchange: (e) => { const x = Number(e.target.value); if (x > 0) this.set({ [key]: x }); else this.render(); },
-      onkeydown: (e) => e.stopPropagation() });
+    // megapixels: steps of 0.1, 0.1 - 67.1 (8192 x 8192), one decimal - as the original
+    const clampMp = (x) => Math.max(0.1, Math.min(67.1, Number(x.toFixed(1))));
+    const inp = el("input", { value: String(clampMp(v)), onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") e.target.blur(); },
+      oninput: (e) => { const x = calc(e.target.value); if (x > 0) this.livePreview({ [key]: x }); },
+      onchange: (e) => { const x = calc(e.target.value); if (x > 0) this.set({ [key]: clampMp(x) }); else this.render(); } });
     const step = 0.1;
-    const bump = (d) => this.set({ [key]: Math.max(0.1, Math.round((v + d) * 100) / 100) });
+    const bump = (d) => this.set({ [key]: clampMp(v + d) });
     const label = sm === "mp" ? L("target area (MP)", "画面大小（百万像素）") : sm === "min" ? L("short side (px)", "短边（像素）") : L("long side (px)", "长边（像素）");
     return [
       el("div", { class: "sm" }, ...[["min", L("MIN", "短边")], ["max", L("MAX", "长边")], ["mp", L("MEGAPIXELS", "像素量")]]
@@ -193,17 +216,20 @@ class ResolutionUI {
         this.snapEl(s)),
     ];
   }
+  // like the original's spinner: step = the snap, the result is rounded to the snap, 64 - 8192
   pxStepper(key, v, snap) {
     const step = Math.max(1, snap);
-    const cur = snapTo(v, step);
-    const inp = el("input", { value: String(cur), onkeydown: (e) => e.stopPropagation(),
-      onchange: (e) => { const x = Number(e.target.value); if (x > 0) this.set({ [key]: snapTo(x, step) }); else this.render(); } });
-    const bump = (d) => this.set({ [key]: Math.max(64, Math.min(8192, cur + d)) });
+    const fix = (x) => Math.max(64, Math.min(8192, Math.round(x / step) * step));
+    const cur = fix(v);
+    const inp = el("input", { value: String(cur), onkeydown: (e) => { e.stopPropagation(); if (e.key === "Enter") e.target.blur(); },
+      oninput: (e) => { const x = calc(e.target.value); if (x > 0) this.livePreview({ [key]: x }); },
+      onchange: (e) => { const x = calc(e.target.value); if (x > 0) this.set({ [key]: fix(x) }); else this.render(); } });
+    const bump = (d) => this.set({ [key]: fix(cur + d) });
     return el("div", { class: "stepper", title: L(`steps of ${step} px (the snap)`, `每次 ${step} 像素（对齐倍数）`) },
       el("button", { onclick: () => bump(-step) }, "−"), inp, el("button", { onclick: () => bump(step) }, "+"));
   }
   snapEl(s) {
-    const cur = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+    const cur = snapOf(s);
     return el("div", { style: { flex: "1 1 150px" } }, el("div", { class: "lab" }, L("snap", "对齐倍数")),
       el("div", { class: "snaps" }, ...SNAPS.map((n) => el("button", { class: cur === n ? "on" : null,
         title: n === 1 ? L("no rounding", "不对齐") : L(`width and height are multiples of ${n}`, `宽高取 ${n} 的倍数`),
@@ -211,9 +237,20 @@ class ResolutionUI {
   }
   // a new snap also snaps the stored pixel sizes, so the boxes show what comes out
   setSnap(n) {
-    const s = this.state, p = { snap: n };
-    for (const k of ["value_min", "value_max", "dims_w", "dims_h"]) p[k] = snapTo(num(s[k], DEFAULT[k]), Math.max(1, n));
+    const s = this.state, p = { ["snap_" + s.mode]: n };
+    const keys = s.mode === "dims" ? ["dims_w", "dims_h"] : [valKey(s.mode, "min"), valKey(s.mode, "max")];
+    for (const k of keys) {
+      const v = num(s[k] ?? s[k.replace("ratio_", "")], DEFAULT[k.replace("ratio_", "")] ?? 1024);
+      p[k] = Math.max(64, Math.min(8192, Math.round(v / Math.max(1, n)) * Math.max(1, n)));
+    }
     this.set(p);
+  }
+  // while typing: only the preview follows (the value is stored when the box is left / Enter)
+  livePreview(patch) {
+    if (!this.prevEl) return;
+    const nu = this.preview({ ...this.state, ...patch });
+    this.prevEl.replaceWith(nu);
+    this.prevEl = nu;
   }
   pair(a, b, keyA, keyB, sep) {
     const mk = (k, v) => el("input", { value: String(v), onkeydown: (e) => e.stopPropagation(),
@@ -223,6 +260,7 @@ class ResolutionUI {
   preview(s) {
     const [w, h] = computeSize(s);
     const box = 110, k = box / Math.max(w, h);
+    const node = this.node;
     // the ratio as people say it: exact when small (4:3), else the nearest common one (1920x1088 = 30:17 -> ~16:9)
     const r = w / h, g = (a, b) => (b ? g(b, a % b) : a), d = g(w, h);
     const COMMON = ["1:1", "5:4", "4:3", "3:2", "16:10", "16:9", "2:1", "21:9", "4:5", "3:4", "2:3", "10:16", "9:16", "1:2", "9:21"];
@@ -235,7 +273,7 @@ class ResolutionUI {
       el("div", { class: "sub" }, `${exact} · ${(w * h / 1e6).toFixed(1)} MP`),
       // 0.6.7 (user 23:02): MiniMax H3 needs multiples of 32 - the Director rounds every size to 32, so with
       // off / 8 / 16 the size that runs is not the one shown here: say so
-      feedsPanel(this.node) && (w % 32 || h % 32) ? el("div", { class: "plan" },   // r32 = the Director's round() (Python: halves to even)
+      feedsPanel(node) && (w % 32 || h % 32) ? el("div", { class: "plan" },   // r32 = the Director's round() (Python: halves to even)
         L(`H3MD rounds to multiples of 32: runs at ${r32(w)} × ${r32(h)}`,
           `H3MD 会取 32 的倍数：实际按 ${r32(w)} × ${r32(h)} 跑`)) : null,
       s.from_plan ? el("div", { class: "plan", title: L("set by Import plan; change anything here to use your own size", "由导入的计划包设定；在这里改任何一项就按你改的") },
@@ -256,22 +294,23 @@ class ResolutionUI {
     } else {
       const sn = snapOf(s);
       body.push(el("div", { class: "row" },
-        el("div", { style: { flex: "1 1 110px" } }, el("div", { class: "lab" }, L("width (px)", "宽（像素）")), this.pxStepper("dims_w", num(s.dims_w, 1920), sn)),
-        el("div", { style: { flex: "1 1 110px" } }, el("div", { class: "lab" }, L("height (px)", "高（像素）")), this.pxStepper("dims_h", num(s.dims_h, 1088), sn))));
+        el("div", { style: { flex: "1 1 100px" } }, el("div", { class: "lab" }, L("width (px)", "宽（像素）")), this.pxStepper("dims_w", num(s.dims_w, 1920), sn)),
+        el("button", { class: "swap", title: L("swap width and height", "宽高互换"), onclick: () => this.set({ dims_w: s.dims_h, dims_h: s.dims_w }) }, "⇄"),
+        el("div", { style: { flex: "1 1 100px" } }, el("div", { class: "lab" }, L("height (px)", "高（像素）")), this.pxStepper("dims_h", num(s.dims_h, 1088), sn))));
       body.push(el("div", { class: "row" }, el("div", { style: { flex: "1" } }), this.snapEl(s)));
     }
     this.inner.replaceChildren(
       el("div", { class: "tabs" }, tab("preset", "PRESETS", "预设"), tab("ratio", "CUSTOM RATIO", "自定比例"), tab("dims", "CUSTOM DIMS", "自定尺寸")),
-      ...body, this.preview(s));
+      ...body, (this.prevEl = this.preview(s)));
     this.fit();
   }
   fromPlan(w, h) {
     const s = this.state;
-    let snap = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+    let snap = snapOf(s, "dims");
     if (w % snap || h % snap) snap = [64, 32, 16, 8, 1].find((n) => !(w % n) && !(h % n));
     const [cw, ch] = computeSize(s);
-    if (cw === w && ch === h && s.snap === snap) return false;
-    this.set({ mode: "dims", dims_w: w, dims_h: h, snap, from_plan: true }, false);
+    if (s.mode === "dims" && cw === w && ch === h && snapOf(s) === snap) return false;
+    this.set({ mode: "dims", dims_w: w, dims_h: h, snap_dims: snap, from_plan: true }, false);
     return true;
   }
 }

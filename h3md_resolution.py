@@ -61,10 +61,11 @@ def compute(state) -> tuple:
     s = dict(DEFAULT_STATE)
     if isinstance(state, dict):
         s.update(state)
-    snap = int(_num(s.get("snap"), 32))
+    mode = s.get("mode")
+    # each tab keeps its own snap (snap_preset / snap_ratio / snap_dims), else the shared 'snap' (like the original)
+    snap = int(_num(s.get("snap_" + str(mode), s.get("snap")), 32))
     if snap not in SNAPS:
         snap = 32
-    mode = s.get("mode")
     if mode == "dims":
         w, h = _num(s.get("dims_w"), 1920), _num(s.get("dims_h"), 1088)
     else:
@@ -74,7 +75,8 @@ def compute(state) -> tuple:
         else:
             rw, rh = parse_ratio(s.get("ratio"))
         sm = s.get("size_mode") if s.get("size_mode") in ("min", "max", "mp") else "mp"
-        value = _num(s.get("value_" + sm), DEFAULT_STATE["value_" + sm])
+        key = ("ratio_value_" if mode == "ratio" else "value_") + sm   # custom ratio keeps its own sizes
+        value = _num(s.get(key, s.get("value_" + sm)), DEFAULT_STATE["value_" + sm])
         w, h = size_from_ratio(rw / rh, sm, value)
     w, h = snap_to(w, snap), snap_to(h, snap)
     return max(64, min(w, 8192)), max(64, min(h, 8192))
