@@ -290,14 +290,45 @@ def lora_info(name: str) -> dict:
     if path is None:
         return {"file": name, "missing": True}
     out = {"file": name} if found == name else {"file": name, "onDisk": found}
-    try:
-        out["sha256"] = _sha256(path)
-    except Exception as exc:
-        out["sha256_error"] = str(exc)
-    t = trigger_from_metadata(_metadata(path))
+    side = _sidecar(path)   # LoRA Manager / Civitai helper file next to the LoRA: hash + the author's trigger words
+    if side.get("sha256"):
+        out["sha256"] = str(side["sha256"]).lower()
+    else:
+        try:
+            out["sha256"] = _sha256(path)
+        except Exception as exc:
+            out["sha256_error"] = str(exc)
+    t = trigger_from_metadata(_metadata(path)) or side.get("trigger")
     if t:
         out["trigger"] = t
+    if side.get("civitai"):
+        out["civitai"] = side["civitai"]
     return out
+
+
+def _sidecar(path: str) -> dict:
+    """<name>.metadata.json (ComfyUI-Lora-Manager) or <name>.civitai.info next to the LoRA: {sha256, trigger,
+    civitai} - only what is there.  trainedWords [] means the author listed none (not 'unknown')."""
+    import os
+    base = os.path.splitext(path)[0]
+    for side in (base + ".metadata.json", base + ".civitai.info"):
+        try:
+            with open(side, encoding="utf-8") as f:
+                j = json.load(f)
+        except Exception:
+            continue
+        civ = j.get("civitai") if isinstance(j.get("civitai"), dict) else j
+        words = civ.get("trainedWords") if isinstance(civ, dict) else None
+        out = {}
+        if j.get("sha256"):
+            out["sha256"] = j["sha256"]
+        if isinstance(words, list) and any(str(w).strip() for w in words):
+            out["trigger"] = ", ".join(str(w).strip() for w in words if str(w).strip())
+        mid = (civ or {}).get("modelId") if isinstance(civ, dict) else None
+        if mid:
+            out["civitai"] = f"https://civitai.com/models/{mid}"
+        return out
+    return {}
 
 
 def save_initial_plan(body: dict) -> dict:
