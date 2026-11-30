@@ -4,17 +4,27 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { sageStatus, sageHelp } from "./h3md_speed_patches.js";
+import { L, onLocaleChange } from "./h3md_i18n.js";
 
 const NODE = "H3MDControlPanel";
 export const REMAKE_STYLE = "remake";
 export const STYLE_ORDER = ["balanced", "high_motion", "motion_copy", "remake"];
-const STYLE_LABEL = { balanced: "均衡 Balanced", high_motion: "高动态 High motion", motion_copy: "动作复刻 Motion copy", remake: "多人互换" };
-const STYLE_TIP = {
-  balanced: "drama, walking, running, dancing (default) · 文戏、跑步、跳舞",
-  high_motion: "fights, gunfights, charges · 打斗、枪战",
-  motion_copy: "dance / motion transfer from a reference video · 动作复刻",
-  remake: "多人互换：低清用 Remake 换人模型，高清照常用主模型（两个都要开，不冲突）。工作流里的「Remake model 换人模型」节点已接好，选这个风格会自动打开；切回其他风格会自动关闭它，关键帧仍保留。不会自动下载模型。 · Low-res pass on the Remake model, high-res on the usual base (both stay on). The workflow's Remake model node is wired and switched on by this style, off by the others; no download.",
+const STYLE_LABEL_EN = { balanced: "Balanced", high_motion: "High motion", motion_copy: "Motion copy", remake: "Multi-person swap" };
+const STYLE_LABEL_ZH = { balanced: "均衡", high_motion: "高动态", motion_copy: "动作复刻", remake: "多人互换" };
+const STYLE_LABEL = new Proxy({}, { get: (_, k) => L(STYLE_LABEL_EN[k], STYLE_LABEL_ZH[k]) });
+const STYLE_TIP_EN = {
+  balanced: "drama, walking, running, dancing (default)",
+  high_motion: "fights, gunfights, charges",
+  motion_copy: "dance / motion transfer from a reference video",
+  remake: "Low-res pass on the Remake model, high-res on the usual base (both stay on). The workflow's Remake model node is wired and switched on by this style, off by the others; keyframes are kept. No download.",
 };
+const STYLE_TIP_ZH = {
+  balanced: "文戏、走路、跑步、跳舞（默认）",
+  high_motion: "打斗、枪战、冲锋",
+  motion_copy: "照参考视频复刻舞蹈 / 动作",
+  remake: "多人互换：低清用 Remake 换人模型，高清照常用主模型（两个都要开，不冲突）。工作流里的 Remake 换人模型节点已接好，选这个风格会自动打开；切回其他风格会自动关闭它，关键帧仍保留。不会自动下载模型。",
+};
+const STYLE_TIP = new Proxy({}, { get: (_, k) => L(STYLE_TIP_EN[k], STYLE_TIP_ZH[k]) });
 export function appliesLoraPresets(style) { return !!style; }   // 0.5.91: multi-person swap too (LMS only)
 let presetCache = null;
 async function presets() {
@@ -112,7 +122,8 @@ export function remakeSwitch(style) {
     if (want && !ok) missing = true;
     setMode(n, want && ok ? 0 : 4);
   }
-  return missing ? "Remake 模型没找到（viggle_remake_swap_pruned_int8_convrot.safetensors 放 models/diffusion_models，见 Hugging Face Viggle/Viggle-Remake）：换人模型节点保持关闭 · Remake model not found: the loader stays off" : "";
+  return missing ? L("Remake model not found (put viggle_remake_swap_pruned_int8_convrot.safetensors in models/diffusion_models, see Hugging Face Viggle/Viggle-Remake): the Remake model node stays off",
+    "Remake 模型没找到（viggle_remake_swap_pruned_int8_convrot.safetensors 放 models/diffusion_models，见 Hugging Face Viggle/Viggle-Remake）：换人模型节点保持关闭") : "";
 }
 export function taraSwitch(style, P) {
   const lora = roleNodes("tara_lora"), temporal = roleNodes("tara_temporal");
@@ -124,13 +135,16 @@ export function taraSwitch(style, P) {
   const want = style === "motion_copy";
   if (want && (!hasNode || !hasLora)) {
     for (const n of [...lora, ...temporal]) setMode(n, 4);
-    return !hasNode ? "TARA 动作复刻需要第三方 ComfyUI-BFSNodes（Manager → 安装缺失节点），没装：TARA 节点保持关闭 · TARA needs ComfyUI-BFSNodes (not installed): TARA stays off"
-      : "TARA LoRA 未下载（minimax_h3_motion_transfer_tara_v1.0_ref2va）：TARA 节点保持关闭 · TARA LoRA missing: TARA stays off";
+    return !hasNode ? L("TARA motion copy needs the third-party ComfyUI-BFSNodes (Manager -> Install missing nodes); not installed: the TARA nodes stay off",
+        "TARA 动作复刻需要第三方 ComfyUI-BFSNodes（Manager → 安装缺失节点），没装：TARA 节点保持关闭")
+      : L("TARA LoRA not downloaded (minimax_h3_motion_transfer_tara_v1.0_ref2va): the TARA nodes stay off",
+        "TARA LoRA 未下载（minimax_h3_motion_transfer_tara_v1.0_ref2va）：TARA 节点保持关闭");
   }
   for (const n of [...lora, ...temporal]) setMode(n, want ? 0 : 4);
   const highMode = sageHigh.length ? sageHigh[0].mode : 0;
   for (const n of sageLow) setMode(n, want ? 4 : highMode);
-  return want ? "动作复刻：TARA 已打开，Sage 低清已旁路（原片当 <Video 1>、不勾 depth；提示词里没写 motion_transfer: 的话，排队时自动加在最前面） · TARA on, Sage low-res bypassed; motion_transfer: is added at queue time when the prompt has none" : "";
+  return want ? L("Motion copy: TARA on, Sage low-res bypassed (the source video is <Video 1>, depth unticked; motion_transfer: is added at the front at queue time when the prompt has none)",
+    "动作复刻：TARA 已打开，Sage 低清已旁路（原片当 <Video 1>、不勾 depth；提示词里没写 motion_transfer: 的话，排队时自动加在最前面）") : "";
 }
 
 
@@ -348,23 +362,23 @@ function trialParts() {
   return null;
 }
 const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
-const shotsZh = (p) => (p.shots[0] === p.shots[1] ? `镜头 ${p.shots[0]}` : `镜头 ${p.shots[0]}–${p.shots[1]}`);
-const partZh = (p) => `${shotsZh(p)}（${mmss(p.start)}–${mmss(p.end)}）`;
+const shotsZh = (p) => { const w = L("shot", "镜头"), ws = L("shots", "镜头"); return p.shots[0] === p.shots[1] ? `${w} ${p.shots[0]}` : `${ws} ${p.shots[0]}–${p.shots[1]}`; };
+const partZh = (p) => L(`${shotsZh(p)} (${mmss(p.start)}–${mmss(p.end)})`, `${shotsZh(p)}（${mmss(p.start)}–${mmss(p.end)}）`);
 
 function hintText(text, total = totalSegments()) {
   const parts = trialParts();
   if (parts) total = parts.length;
   const s = parseSegments(text);
-  const all = total ? `共 ${total} 段 · ${total} segment(s)` : "";
-  if (s === null) return { bad: true, t: "写法有误 / cannot read it — 例 e.g.  2   1-2   3, 6-7, 9" };
+  const all = total ? L(`${total} segment(s)`, `共 ${total} 段`) : "";
+  if (s === null) return { bad: true, t: L("cannot read it - e.g.  2   1-2   3, 6-7, 9", "写法有误 —— 例  2   1-2   3, 6-7, 9") };
   if (total && s.length && s[s.length - 1] > total)
-    return { bad: true, t: `超出范围：本片只有 ${total} 段试镜· out of range: ${total} segment(s)` };
+    return { bad: true, t: L(`out of range: only ${total} trial part(s)`, `超出范围：本片只有 ${total} 段试镜`) };
   if (parts) {
-    if (!s.length) return { bad: false, t: `试镜空着 = 出整片（共 ${parts.length} 段试镜，点下面的段落只跑那一段）· Empty = the whole video` };
-    return { bad: false, set: true, t: `⚠ 试镜中：只跑 ${s.map((k) => partZh(parts[k - 1])).join("、")}。要出整片请清空 · Trial: only part(s) ${s.join(", ")}. Clear to render everything` };
+    if (!s.length) return { bad: false, t: L(`Empty = the whole video (${parts.length} trial parts; click a part below to run only that one)`, `试镜空着 = 出整片（共 ${parts.length} 段试镜，点下面的段落只跑那一段）`) };
+    return { bad: false, set: true, t: L(`⚠ Trial: only ${s.map((k) => partZh(parts[k - 1])).join(", ")}. Clear the box to render everything`, `⚠ 试镜中：只跑 ${s.map((k) => partZh(parts[k - 1])).join("、")}。要出整片请清空`) };
   }
-  if (!s.length) return { bad: false, t: `全部跑完：有缓存的段直接用${all ? "（" + all + "）" : ""} · Run all (cached segments are reused)` };
-  return { bad: false, set: true, t: `⚠ 试镜中：只跑第 ${s.join("、")} 段${all ? "（" + all + "）" : ""}，有缓存的也重新生成。要出整片请清空 · Trial: only segment(s) ${s.join(", ")} (cached ones again too). Clear the box to run everything` };
+  if (!s.length) return { bad: false, t: L(`Run all: cached segments are reused${all ? " (" + all + ")" : ""}`, `全部跑完：有缓存的段直接用${all ? "（" + all + "）" : ""}`) };
+  return { bad: false, set: true, t: L(`⚠ Trial: only segment(s) ${s.join(", ")}${all ? " (" + all + ")" : ""}, cached ones again too. Clear the box to run everything`, `⚠ 试镜中：只跑第 ${s.join("、")} 段${all ? "（" + all + "）" : ""}，有缓存的也重新生成。要出整片请清空`) };
 }
 
 // a wrong "which segments" box blocks the queue (instead of failing after the models are loaded)
@@ -437,13 +451,14 @@ class Panel {
     // stay as the stored values, in the declared order, so saved workflows keep loading
     for (const n of ["style", "lora_low", "lora_high", "segments_to_run", "redraw", "trial_low_only"]) { const w = W(node, n); if (w) w.hidden = true; }
     const seg = W(node, "segments_to_run");
-    if (seg) seg.label = "试镜 trial";
+    if (seg) seg.label = L("trial", "试镜");
     if (seg) { const cb = seg.callback; seg.callback = (...a) => { const r = cb?.apply(seg, a); this.render(); return r; }; }
     const interp = W(node, "interpolate");
     if (interp) { const cb = interp.callback; interp.callback = (...a) => { const r = cb?.apply(interp, a); this.syncFps(); return r; }; }
     this.syncFps();
     presets().then(() => this.render());
     sageStatus().then((s) => { this.sage = s; this.render(); });
+    onLocaleChange(() => { if (seg) seg.label = L("trial", "试镜"); this.render(); });   // 0.6.7: follow ComfyUI's language
     this.render();
   }
 
@@ -451,9 +466,9 @@ class Panel {
   sageEl() {
     const s = this.sage;
     if (!s || s.active !== false || !sageNodeOn()) return [];
-    const box = el("div", { class: "skipnote" }, el("span", {}, "⚡ " + s.status_zh + " "),
-      el("a", { href: "#", style: { color: "#9cf" }, onclick: (e) => { e.preventDefault(); this.sageOpen = !this.sageOpen; this.render(); } }, this.sageOpen ? "收起" : "怎么装 · How to install"));
-    if (this.sageOpen) box.append(el("div", { style: { marginTop: "4px", userSelect: "text", whiteSpace: "pre-wrap" } }, [s.how_zh, s.how_en].filter(Boolean).join("\n")));
+    const box = el("div", { class: "skipnote" }, el("span", {}, "⚡ " + L(s.status_en, s.status_zh) + " "),
+      el("a", { href: "#", style: { color: "#9cf" }, onclick: (e) => { e.preventDefault(); this.sageOpen = !this.sageOpen; this.render(); } }, this.sageOpen ? L("Hide", "收起") : L("How to install", "怎么装")));
+    if (this.sageOpen) box.append(el("div", { style: { marginTop: "4px", userSelect: "text", whiteSpace: "pre-wrap" } }, L(s.how_en, s.how_zh) || ""));
     return [box];
   }
 
@@ -487,15 +502,15 @@ class Panel {
     const installed = new Set(P.loras || []);
     const style = W(this.node, "style")?.value || "balanced";
     const box = el("div", { class: "box" },
-      el("div", { class: "head" }, el("b", {}, which === "low" ? "低清 LoRA · Low-res pass" : "高清 LoRA · High-res pass"),
-        el("button", { title: "back to the recommended values of the selected style (your own rows stay)",
-          onclick: () => { setRows(this.node, which, applyStyle(rows, style, which, P)); this.render(); } }, "恢复推荐 Reset")));
+      el("div", { class: "head" }, el("b", {}, which === "low" ? L("Low-res pass LoRAs", "低清 LoRA") : L("High-res pass LoRAs", "高清 LoRA")),
+        el("button", { title: L("back to the recommended values of the selected style (your own rows stay)", "恢复所选风格的推荐值（你自己加的行保留）"),
+          onclick: () => { setRows(this.node, which, applyStyle(rows, style, which, P)); this.render(); } }, L("Reset", "恢复推荐"))));
     rows.forEach((r, i) => {
       const optional = notDownloaded(r, P);
       const missing = optional || ((!r.key || !P.info?.[r.key]) && P.loras?.length && !installed.has(r.lora));
       const info = optional ? P.info?.[r.key] : null;
       const upd = (patch) => { const rs = rowsOf(this.node, which); rs[i] = { ...rs[i], ...patch }; setRows(this.node, which, rs); this.render(); };
-      const sel = el("select", { title: r.lora + (optional ? "\n未下载（可选推荐，没有也能跑）· not downloaded - optional, the run works without it" : missing ? "\n找不到这个文件，运行时会跳过 · not found in models/loras, skipped when run" : ""), onchange: (e) => upd({ lora: e.target.value, key: null }) });
+      const sel = el("select", { title: r.lora + (optional ? "\n" + L("not downloaded - optional, the run works without it", "未下载（可选推荐，没有也能跑）") : missing ? "\n" + L("not found in models/loras, skipped when run", "找不到这个文件，运行时会跳过") : ""), onchange: (e) => upd({ lora: e.target.value, key: null }) });
       // 0.4.3: only this row's LoRA at first; the full list (every file in models/loras - hundreds, times 16-18 rows =
       // thousands of <option>s, ~76 ms per panel re-render) is filled in when this dropdown is opened or focused
       sel.append(loraOption(r.lora));
@@ -509,13 +524,13 @@ class Panel {
       sel.addEventListener("pointerdown", fill);
       sel.addEventListener("focus", fill);
       box.append(el("div", { class: `row${r.on ? "" : " off"}${missing ? " missing" : ""}` },
-        el("span", { class: "rec", title: r.key ? "recommended (follows the style buttons)" : "your own LoRA" }, r.key ? "★" : ""),
+        el("span", { class: "rec", title: r.key ? L("recommended (follows the style buttons)", "推荐（跟着风格按钮变）") : L("your own LoRA", "你自己加的 LoRA") }, r.key ? "★" : ""),
         el("input", { type: "checkbox", checked: !!r.on, onchange: (e) => upd({ on: e.target.checked }) }),
         sel,
-        ...(optional ? [el("a", { class: "nd", href: info?.url || null, target: "_blank", rel: "noopener", title: `可选推荐，没下载：${info?.file || r.lora}\n点这里打开下载页；没有也能跑 · optional, not downloaded - click for the download page` }, "未下载·可选")]
-          : missing ? [el("span", { class: "nd", title: "找不到这个文件，运行时会跳过 · file not found, skipped when run" }, "找不到")] : []),
+        ...(optional ? [el("a", { class: "nd", href: info?.url || null, target: "_blank", rel: "noopener", title: L(`optional, not downloaded: ${info?.file || r.lora}\nclick for the download page; the run works without it`, `可选推荐，没下载：${info?.file || r.lora}\n点这里打开下载页；没有也能跑`) }, L("optional", "未下载·可选"))]
+          : missing ? [el("span", { class: "nd", title: L("file not found, skipped when run", "找不到这个文件，运行时会跳过") }, L("not found", "找不到"))] : []),
         el("input", { type: "number", step: "0.05", value: String(r.strength), onchange: (e) => upd({ strength: Number(e.target.value) || 0 }) }),
-        el("span", { class: "x", title: "remove this row", onclick: () => { const rs = rowsOf(this.node, which); rs.splice(i, 1); setRows(this.node, which, rs); this.render(); } }, "✕")));
+        el("span", { class: "x", title: L("remove this row", "删除这一行"), onclick: () => { const rs = rowsOf(this.node, which); rs.splice(i, 1); setRows(this.node, which, rs); this.render(); } }, "✕")));
     });
     box.append(el("button", { class: "add", onclick: () => {
       const rs = rowsOf(this.node, which);
@@ -523,7 +538,7 @@ class Panel {
       if (!first) return;
       rs.push({ key: null, lora: first, on: true, strength: 1.0 });
       setRows(this.node, which, rs); this.render();
-    } }, "＋ 添加 LoRA · Add LoRA"));
+    } }, L("+ Add LoRA", "＋ 添加 LoRA")));
     return box;
   }
 
@@ -539,14 +554,15 @@ class Panel {
     const on = seamlessOn();
     this.seamless = on;
     const off = on === false, w = W(this.node, "redraw"), v = String(w?.value ?? "").trim();
-    const tip = "重画：把成片里的某几秒用新种子再画一遍，其余一帧不动。写成片上的时间，如 4-8 或 4-8, 1:12-1:15。先完整跑过一次才能重画；每运行一次换一个新种子，满意后清空。只在导演台开了「无接缝长视频」时可用。\nRedraw: render chosen seconds of a finished run again with a new seed (time on the whole video). Seamless long video only.";
-    const out = [this.fieldRow("重画 redraw", "redraw", off ? "导演台没开「无接缝长视频」，这一栏不可用" : "空 = 不重画；例 4-8 或 4-8, 1:12-1:15（成片上的秒数）", tip, off)];
+    const tip = L("Redraw: render chosen seconds of a finished run again with a new seed; everything else stays exactly as it was. Write the time on the whole video, e.g. 4-8 or 4-8, 1:12-1:15. Run the whole video once first; every run tries a new seed - clear the box when you like it. Only with Seamless long video on the Director.",
+      "重画：把成片里的某几秒用新种子再画一遍，其余一帧不动。写成片上的时间，如 4-8 或 4-8, 1:12-1:15。先完整跑过一次才能重画；每运行一次换一个新种子，满意后清空。只在导演台开了「无接缝长视频」时可用。");
+    const out = [this.fieldRow(L("redraw", "重画"), "redraw", off ? L("Seamless long video is off on the Director: not available", "导演台没开「无接缝长视频」，这一栏不可用") : L("empty = no redraw; e.g. 4-8 or 4-8, 1:12-1:15 (seconds on the video)", "空 = 不重画；例 4-8 或 4-8, 1:12-1:15（成片上的秒数）"), tip, off)];
     if (v && !off) {
-      const box = el("div", { class: "hint set" }, el("span", {}, `↑ ⚠ 重画中：只重画 ${v} 秒，其余不动，每次运行换新种子。满意后请清空 · Redraw: only these seconds, new seed each run. Clear when done`));
-      box.append(el("button", { title: "clear the redraw box", onclick: () => { if (w) { w.value = ""; w.callback?.(""); } this.render(); } }, "清空 Clear"));
+      const box = el("div", { class: "hint set" }, el("span", {}, L(`↑ ⚠ Redraw: only ${v} s, the rest stays; a new seed each run. Clear the box when you like it`, `↑ ⚠ 重画中：只重画 ${v} 秒，其余不动，每次运行换新种子。满意后请清空`)));
+      box.append(el("button", { title: L("clear the redraw box", "清空重画框"), onclick: () => { if (w) { w.value = ""; w.callback?.(""); } this.render(); } }, L("Clear", "清空")));
       out.push(box);
     } else if (v && off) {
-      out.push(el("div", { class: "hint" }, el("span", {}, `↑ 填着 ${v}，但没开「无接缝长视频」，这次运行会忽略它 · ignored: Seamless long video is off`)));
+      out.push(el("div", { class: "hint" }, el("span", {}, L(`↑ ${v} is filled in but Seamless long video is off: this run ignores it`, `↑ 填着 ${v}，但没开「无接缝长视频」，这次运行会忽略它`))));
     }
     return out;
   }
@@ -555,12 +571,13 @@ class Panel {
   lowOnlyEl() {
     const w = W(this.node, "trial_low_only");
     if (!w) return null;   // older node definition
-    const tip = w.options?.tooltip || "试镜只跑低清 / Trial low-res only";
+    const tip = L("Off (default): the trial parts run low-res + high-res. On: they stop after the low-res pass (quick look; saved as *_lowres). With seamless long video the full run later reuses that low-res pass and only adds the high-res pass.",
+      "不勾（默认）：试镜的段低清、高清都跑；勾上：只跑低清就停（快速看一眼，存成 *_lowres）。开着无接缝长视频时，之后出整片会直接接着用这次的低清结果，只补跑高清。");
     const cb = el("input", { type: "checkbox", checked: !!w.value, title: tip,
       onchange: (e) => { w.value = !!e.target.checked; w.callback?.(w.value); this.render(); } });
     const has = !!String(W(this.node, "segments_to_run")?.value ?? "").trim();
     return el("label", { class: "field", title: tip, style: { gap: "6px", opacity: has ? "1" : "0.6" } }, cb,
-      el("span", {}, "试镜只跑低清 · trial low-res only" + (w.value && !has ? "（试镜框空着时不起作用 · no effect without a trial）" : "")));
+      el("span", {}, L("trial: low-res only", "试镜只跑低清") + (w.value && !has ? L(" (no effect while the trial box is empty)", "（试镜框空着时不起作用）") : "")));
   }
 
   // hint under the "which segments" box: grey = run all; orange banner + Clear = only some segments are set (kept
@@ -568,8 +585,8 @@ class Panel {
   hintEl(h) {
     const cls = `hint trialhint${h.bad ? " bad" : h.set ? " set" : ""}`;
     const box = el("div", { class: cls }, el("span", {}, "↑ " + h.t));
-    if (h.set || h.bad) box.append(el("button", { title: "clear the box: run everything (cached segments reused)",
-      onclick: () => { const w = W(this.node, "segments_to_run"); if (w) { w.value = ""; w.callback?.(""); } this.render(); } }, "清空 Clear"));
+    if (h.set || h.bad) box.append(el("button", { title: L("clear the box: run everything (cached segments reused)", "清空：出整片（有缓存的直接用）"),
+      onclick: () => { const w = W(this.node, "segments_to_run"); if (w) { w.value = ""; w.callback?.(""); } this.render(); } }, L("Clear", "清空")));
     return box;
   }
 
@@ -580,13 +597,13 @@ class Panel {
     if (!parts || parts.length < 2) return box;
     const sel = parseSegments(W(this.node, "segments_to_run")?.value) || [];
     for (const p of parts) {
-      box.append(el("button", { class: sel.includes(p.n) ? "on" : null, title: `试镜 ${p.n}：${partZh(p)}${p.after === "continue" ? "（接着上一段的长镜头，会先用 / 先补跑上一段）" : ""}`,
+      box.append(el("button", { class: sel.includes(p.n) ? "on" : null, title: L(`trial ${p.n}: ${partZh(p)}${p.after === "continue" ? " (continues the long take of the part before: that one is used / rendered first)" : ""}`, `试镜 ${p.n}：${partZh(p)}${p.after === "continue" ? "（接着上一段的长镜头，会先用 / 先补跑上一段）" : ""}`),
         onclick: (e) => {
           const w = W(this.node, "segments_to_run"); if (!w) return;
           let cur = parseSegments(w.value) || [];
           cur = e.shiftKey ? (cur.includes(p.n) ? cur.filter((k) => k !== p.n) : [...cur, p.n].sort((a, b) => a - b)) : (cur.length === 1 && cur[0] === p.n ? [] : [p.n]);
           w.value = cur.join(", "); w.callback?.(w.value); this.render();
-        } }, `试镜 ${p.n} · ${shotsZh(p)} · ${mmss(p.start)}–${mmss(p.end)}`));
+        } }, `${L("trial", "试镜")} ${p.n} · ${shotsZh(p)} · ${mmss(p.start)}–${mmss(p.end)}`));
     }
     return box;
   }
@@ -614,7 +631,9 @@ class Panel {
     this.inner.replaceChildren(
       ...this.redrawEls(),
       ...[this.lowOnlyEl()].filter(Boolean),
-      this.fieldRow("试镜 trial", "segments_to_run", "空 = 出整片；例 2 或 1-2 或 3, 6-7", W(this.node, "segments_to_run")?.options?.tooltip || "试镜：只跑填的这几段；空 = 出整片 · Trial: only these parts; empty = the whole video", false),
+      this.fieldRow(L("trial", "试镜"), "segments_to_run", L("empty = the whole video; e.g. 2 or 1-2 or 3, 6-7", "空 = 出整片；例 2 或 1-2 或 3, 6-7"),
+        L("Trial: render only these parts; empty = the whole video (cached parts reused). With Seamless long video a part is one of the buttons under the box. The box keeps its value (orange banner) until you clear it.",
+          "试镜：只跑填的这几段；空 = 出整片（有缓存的直接用）。开了无接缝长视频时，段 = 框下面那排按钮。框里的值会保留（橙色提示），出整片请清空。"), false),
       this.hintEl(h),
       this.trialsEl(),
       el("div", { class: "styles" }, ...STYLE_ORDER.map((s) =>
@@ -660,7 +679,7 @@ app.registerExtension({
       app.graphToPrompt = async function (...args) {
         const r = await g2p.apply(app, args);
         try {
-          if (injectRemakeEngine(r?.output)) console.info("[H3MD] plan.swapEngine synced from control-panel style 多人互换");
+          if (injectRemakeEngine(r?.output)) console.info("[H3MD] plan.swapEngine synced from the control-panel style remake");
           if (injectMotionTrigger(r?.output)) console.info("[H3MD] motion_transfer: added to the plan's global prompt (motion copy style)");
         }
         catch (e) { console.warn("[H3MD] motion trigger", e); }
@@ -673,7 +692,7 @@ app.registerExtension({
       app.queuePrompt = async function (...args) {
         const bad = panelProblems();
         if (bad.length) {
-          const msg = "H3MD Control Panel · 试镜: " + bad[0];
+          const msg = L("H3MD Control Panel · trial: ", "H3MD 总控台 · 试镜：") + bad[0];
           try { app.extensionManager?.toast?.add?.({ severity: "error", summary: "H3MD", detail: msg, life: 6000 }); }
           catch { /* older frontend */ }
           console.warn("[H3MD]", msg);
@@ -699,7 +718,8 @@ app.registerExtension({
       const r = executed?.apply(this, arguments);
       const p = this.__h3mdPanel, sk = out?.h3md_panel?.[0]?.skipped;
       if (p && Array.isArray(sk)) {
-        const note = sk.length ? `上次运行跳过了 ${sk.length} 个没下载的可选 LoRA，照常出片：${sk.map((n) => n.replace(/\.safetensors$/i, "")).join("、")} · skipped (not downloaded, optional)` : "";
+        const names = sk.map((n) => n.replace(/\.safetensors$/i, ""));
+        const note = sk.length ? L(`The last run skipped ${sk.length} optional LoRA(s) that are not downloaded (the video was made as usual): ${names.join(", ")}`, `上次运行跳过了 ${sk.length} 个没下载的可选 LoRA，照常出片：${names.join("、")}`) : "";
         if (note !== (p.skipNote || "")) { p.skipNote = note; p.render(); }
       }
       return r;

@@ -5,10 +5,11 @@
 // Changed values are highlighted.  A new shot starts with the previous shot's changes.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { L, onLocaleChange } from "./h3md_i18n.js";
 
 export const ADVANCE_CLASS = "H3MDDirectorAdvance";
 const PASSES = ["low", "high"];
-const PASS_LABEL = { low: "低清 low-res", high: "高清 high-res" };
+const PASS_LABEL = new Proxy({}, { get: (_, k) => (k === "low" ? L("low-res", "低清") : L("high-res", "高清")) });
 let installedPromise = null;
 
 const num = (x, d = 1) => (Number.isFinite(Number(x)) ? Number(x) : d);
@@ -139,21 +140,22 @@ export function renderShotLoras(editor, s, i, h) {
   const film = filmTable();
   const n = changeCount(s);
   const box = h("div", { class: "h3md-blora" });
-  box.append(h("div", { class: "head" }, h("b", {}, "LoRA 本镜头 (this shot)"),
-    n ? h("span", { class: "badge", title: "rows that differ from the film table (orange)" }, `${n} 处不同 changed`)
-      : h("span", { class: "hint" }, "= 跟全片一样 film table"),
+  box.append(h("div", { class: "head" }, h("b", {}, L("LoRAs of this shot", "本镜头 LoRA")),
+    n ? h("span", { class: "badge", title: L("rows that differ from the film table (orange)", "跟全片总表不同的行（橙色）") }, L(`${n} changed`, `${n} 处不同`))
+      : h("span", { class: "hint" }, L("= film table", "= 跟全片一样")),
     h("span", { class: "sp" }),
-    n ? h("button", { title: "put this whole shot back on the film table 整段恢复成全片设置",
-      onclick: () => { delete s.loras; editor.commit(); } }, "全部恢复 Reset all") : null));
+    n ? h("button", { title: L("put this whole shot back on the film table", "整段恢复成全片设置"),
+      onclick: () => { delete s.loras; editor.commit(); } }, L("Reset all", "全部恢复")) : null));
   if (!film.found) {
-    box.append(h("div", { class: "hint" }, "No H3MD Control Panel in this workflow: the film table is empty. 工作流里没有总控台，全片表是空的。"));
+    box.append(h("div", { class: "hint" }, L("No H3MD Control Panel in this workflow: the film table is empty.", "工作流里没有总控台，全片表是空的。")));
   }
   const cols = h("div", { class: "cols" });
   for (const w of PASSES) {
     const rows = effectiveRows(s, w, film);
     const tb = h("table", {});
     for (const r of rows) {
-      const tip = `${r.lora}\n${r.own ? `this shot 本段: ${r.value || "off 不用"} · film 全片: ${r.film || "off 不用"}` : "same as the film table 跟全片一样"}`;
+      const off = L("off", "不用");
+      const tip = `${r.lora}\n${r.own ? L(`this shot: ${r.value || off} · film: ${r.film || off}`, `本段：${r.value || off} · 全片：${r.film || off}`) : L("same as the film table", "跟全片一样")}`;
       const tr = h("tr", { class: r.own ? "own" : null, title: tip });
       const shown = r.value || (r.own && s.loras?.[w]?.find((x) => x.lora === r.lora)?.strength) || r.filmStrength;
       const on = h("input", { type: "checkbox", checked: r.value !== 0 ? true : null,
@@ -163,9 +165,9 @@ export function renderShotLoras(editor, s, i, h) {
       tr.append(h("td", { class: "cb" }, on), h("td", { class: "nm" }, r.lora), h("td", { class: "st" }, st));
       tb.append(tr);
     }
-    const add = h("select", { title: "add a LoRA to this shot only 只给这个镜头加（最好先加进全片总表）",
+    const add = h("select", { title: L("add a LoRA to this shot only (better: add it to the film table first)", "只给这个镜头加（最好先加进全片总表）"),
       onchange: (e) => { if (e.target.value) { setShotValue(s, w, e.target.value, 1, film); editor.commit(); } } },
-      h("option", { value: "" }, "+ 加 LoRA add"));
+      h("option", { value: "" }, L("+ add LoRA", "+ 加 LoRA")));
     installedLoras().then((names) => {
       const have = new Set(rows.map((r) => r.lora));
       for (const nm of names) if (!have.has(nm)) add.append(h("option", { value: nm }, nm));
@@ -222,30 +224,38 @@ function mountInitialPlan(node) {
     return e;
   };
   const root = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", padding: "4px", fontSize: "12px", color: "#ddd" } });
-  const msg = el("div", { style: { fontSize: "11px", opacity: "0.85", whiteSpace: "pre-wrap" } },
-    "连到 Advance 导演台的 plan 输出。设好每段的素材和 LoRA 后点按钮，不用运行工作流。\nConnect to the Advance Director's plan output; set each block's media and LoRAs, then click (no need to run the workflow).");
-  const pathBox = el("input", { type: "text", readonly: "readonly", placeholder: "保存后这里显示完整路径 · full path shows here",
+  const intro = () => L("Connect to the Advance Director's plan output; set each block's media and LoRAs, then click (no need to run the workflow).",
+    "连到 Advance 导演台的 plan 输出。设好每段的素材和 LoRA 后点按钮，不用运行工作流。");
+  const msg = el("div", { style: { fontSize: "11px", opacity: "0.85", whiteSpace: "pre-wrap" } }, intro());
+  let shown = false;   // msg shows a result (not the intro)
+  const pathBox = el("input", { type: "text", readonly: "readonly", placeholder: L("the full path shows here after saving", "保存后这里显示完整路径"),
     style: { flex: "1", minWidth: "0", background: "#1e1e1e", color: "#ddd", border: "1px solid #444", borderRadius: "3px", fontSize: "11px", padding: "3px 5px" } });
-  const copy = el("button", { title: "copy the path 复制路径", onclick: async () => {
-    try { await navigator.clipboard.writeText(pathBox.value); copy.textContent = "已复制 ✓"; } catch { pathBox.select(); document.execCommand("copy"); copy.textContent = "已复制 ✓"; }
-    setTimeout(() => { copy.textContent = "复制 Copy"; }, 1500);
-  } }, "复制 Copy");
+  const copy = el("button", { title: L("copy the path", "复制路径"), onclick: async () => {
+    try { await navigator.clipboard.writeText(pathBox.value); } catch { pathBox.select(); document.execCommand("copy"); }
+    copy.textContent = L("Copied ✓", "已复制 ✓");
+    setTimeout(() => { copy.textContent = L("Copy", "复制"); }, 1500);
+  } }, L("Copy", "复制"));
   const go = el("button", { style: { padding: "5px", fontWeight: "bold" }, onclick: async () => {
     const dir = linkedDirector(node);
-    if (!dir) { msg.textContent = "找不到 Advance 导演台：把它的 plan 输出连到这个节点。Connect the Advance Director's plan output."; return; }
+    if (!dir) { shown = true; msg.textContent = L("No Advance Director found: connect its plan output to this node.", "找不到 Advance 导演台：把它的 plan 输出连到这个节点。"); return; }
     const name = node.widgets?.find((w) => w.name === "name")?.value || "H3MD";
     go.disabled = true; go.textContent = "…";
     try {
       const j = await exportInitialPlan(dir.__h3md, name);
       pathBox.value = j.path;
-      const lines = ["已保存，把这个 zip 交给 AI · saved - give this zip to your AI."];
-      if ((j.unknown_triggers || []).length) lines.push(`本机没找到触发词（AI 会去查或问你）: ${j.unknown_triggers.join(", ")}`);
-      if ((j.not_packed || []).length) lines.push(`没找到的素材 media not found: ${j.not_packed.join(", ")}`);
-      if ((j.missing || []).length) lines.push(`models/loras 里没有 not installed: ${j.missing.join(", ")}`);
-      msg.textContent = lines.join("\n");
-    } catch (e) { msg.textContent = `失败 failed: ${e.message || e}`; }
-    go.disabled = false; go.textContent = "生成初始计划 Make initial plan";
-  } }, "生成初始计划 Make initial plan");
+      const lines = [L("Saved - give this zip to your AI.", "已保存，把这个 zip 交给 AI。")];
+      if ((j.unknown_triggers || []).length) lines.push(L("No trigger words found on this computer (the AI looks them up or asks you): ", "本机没找到触发词（AI 会去查或问你）：") + j.unknown_triggers.join(", "));
+      if ((j.not_packed || []).length) lines.push(L("Media not found: ", "没找到的素材：") + j.not_packed.join(", "));
+      if ((j.missing || []).length) lines.push(L("Not installed in models/loras: ", "models/loras 里没有：") + j.missing.join(", "));
+      shown = true; msg.textContent = lines.join("\n");
+    } catch (e) { shown = true; msg.textContent = L("Failed: ", "失败：") + (e.message || e); }
+    go.disabled = false; go.textContent = L("Make initial plan", "生成初始计划");
+  } }, L("Make initial plan", "生成初始计划"));
+  onLocaleChange(() => {
+    go.textContent = L("Make initial plan", "生成初始计划"); copy.textContent = L("Copy", "复制"); copy.title = L("copy the path", "复制路径");
+    pathBox.placeholder = L("the full path shows here after saving", "保存后这里显示完整路径");
+    if (!shown) msg.textContent = intro();
+  });
   root.append(go, el("div", { style: { display: "flex", gap: "4px" } }, pathBox, copy), msg);
   for (const ev of ["pointerdown", "wheel"]) root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
   node.addDOMWidget("h3md_initial_plan_ui", "h3md_initial_plan_ui", root, { serialize: false, getMinHeight: () => 130 });

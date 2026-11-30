@@ -285,7 +285,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "Note: Model links 模型下载",
+      "title": "Note: Model links",
       "properties": {},
       "widgets_values": [
         "Guide: H3MD Director README（ComfyUI-H3MD-Director）\n\n## 模型下载 Model Links\n\n**官方 ComfyUI 版（Comfy-Org）**\n- [Hugging Face: Comfy-Org/MiniMax-H3](https://huggingface.co/Comfy-Org/MiniMax-H3)\n\n**diffusion_models**\n- `minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors` — [smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models](https://huggingface.co/smhfacct/Minimax-H3-fl2va-ref2va-hybrid-models)（fl2va 画质 + ref2va 参考通路；推荐 b25-49）\n\n**text_encoders**（二选一）\n- `qwen3vl_32b_minimax_h3_int8_convrot.safetensors` — [Comfy-Org/MiniMax-H3 › text_encoders](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/text_encoders)（约 25 GB，提示词理解最准）\n- 省显存方案：`qwen3vl_4b_fp8_scaled.safetensors` — [Comfy-Org/Krea-2 › text_encoders](https://huggingface.co/Comfy-Org/Krea-2/tree/main/text_encoders) ＋ 投影 `mmh3-4b-ClipProj-v3.1-mlp.safetensors` — [NicoLab28/ClipProj-MiniMax-H3](https://huggingface.co/NicoLab28/ClipProj-MiniMax-H3)（放 `clip_projections/`，节点 [ComfyUI-ClipProj](https://github.com/nicolab28/ComfyUI-ClipProj)）\n\n**vae**\n- [minimax_h3_video_vae_fp16.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/tree/main/vae)\n- [minimax_h3_audio_vae_fp32.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/vae/minimax_h3_audio_vae_fp32.safetensors)\n\n**latent_upscale_models**（H3MD Loop 的 upscaler_model）\n- `h3_upscaler_lms_v0.1_fp32.safetensors` — [Alissonerdx/Minimax-H3-ComfyUI › latent_upscaler](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/tree/main/latent_upscaler)\n\n**loras · 加速 LoRA（必需）**\n- `minimax_h3_fl2v_turbo_4step_v1.2_768p_comfyui_bf16.safetensors` — LightX2V 768 加速 LoRA（唯一的加速 LoRA，1.0） — [lightx2v/Minimax-h3-Turbo](https://huggingface.co/lightx2v/Minimax-h3-Turbo/tree/main)\n\n**loras · 推荐 LoRA（可选，没有也能跑）**\n总控台里列的是推荐，不是必装：没下载的会显示「未下载·可选」并自动关闭，运行时跳过、照常出片。文件名用作者的原名；你自己改过名的同一个文件也认得出。\n- `H3_Combat_V2.safetensors` — [JOKER141/MiniMax-H3-Combat-Base-V2](https://huggingface.co/JOKER141/MiniMax-H3-Combat-Base-V2)\n- `Motion_Repair_V2.safetensors` — [Civitai: BUNNY General Motion Continuity Repair](https://civitai.com/models/2890788)（选 V2）\n- `H3-Licon-VBVR-I2V.safetensors` — [LiconStudio/Minimax-H3-VBVR](https://huggingface.co/LiconStudio/Minimax-H3-VBVR)\n- `MiniMaxH3_Enhancer_minimaxh3_3432130_epoch_10.safetensors` — [Civitai: MiniMaxH3 Enhancers](https://civitai.com/models/3025511)（Epoch10）\n- `h3-realism-people-t2v-i2v-r2v.safetensors` — [fal/MiniMax-H3-Realism-People-LoRA](https://huggingface.co/fal/MiniMax-H3-Realism-People-LoRA)（触发词 `r34l1sm`）\n- `minimax_h3_lms_v1.0_r64.safetensors` — [Alissonerdx/Minimax-H3-ComfyUI › loras](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI/tree/main/loras)\n- `Bunny_weapon_combatV1.safetensors`（高动态） — [JOKER141/MiniMax-H3-Weapon-Combat-LoRA](https://huggingface.co/JOKER141/MiniMax-H3-Weapon-Combat-LoRA)（触发词 `BUNNY`）\n- `H3_Fight_Flow_V1.safetensors`（默认关） — [JOKER141/H3-Fight-Flow-Fight-Interaction-LoRA](https://huggingface.co/JOKER141/H3-Fight-Flow-Fight-Interaction-LoRA)\n\n**修脸 face refine（可选，默认关）**\n- 找脸、跟脸、贴回都已内置在 H3MD 里，不用装别的插件。\n- 修复模型 VOSR 2.0（约 7 GB）在第一次打开修脸时自动下载到 `models/vosr2/VOSR2/`，来源 [CSWRY/VOSR](https://huggingface.co/CSWRY/VOSR)；下载不了就不修脸、照常保存，日志里会写明文件该放哪。\n\n**加速 SageAttention（可选，推荐）**\n- 装了 [ComfyUI-KJNodes](https://github.com/kijai/ComfyUI-KJNodes) 和 sageattention 2.x 就自动加速、省显存；没装也能跑，只是更慢、更吃显存。没装时总控台会显示一行提示，点「怎么装」有按你这台电脑生成的步骤。\n- 不要用稀疏注意力（sol 等）做长视频。\n\n**model_patches**（动作复刻 / 深度控制）\n- [minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors](https://huggingface.co/Comfy-Org/MiniMax-H3/blob/main/model_patches/minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors)\n\n**深度与抠人（H3MD Depth Control 自动调用）**\n- `depth_anything_v2_vitl.pth` — 由 comfyui_controlnet_aux 首次使用时自动下载\n- `sam3.1_multiplex_fp16.safetensors` — ComfyUI 核心 SAM3.1，放 `checkpoints/` — [Comfy-Org/sam3.1 › checkpoints](https://huggingface.co/Comfy-Org/sam3.1/tree/main/checkpoints)\n\n## 模型存放位置 Model Storage Location\n\n```\nComfyUI/\n├── models/\n│   ├── diffusion_models/\n│   │   └── minimax_h3_hybrid_fl2va_ref2va_b25-49-int8.safetensors\n│   ├── text_encoders/\n│   │   ├── qwen3vl_32b_minimax_h3_int8_convrot.safetensors\n│   │   └── qwen3vl_4b_fp8_scaled.safetensors        (省显存方案)\n│   ├── clip_projections/\n│   │   └── mmh3-4b-ClipProj-v3.1-mlp.safetensors    (省显存方案)\n│   ├── vae/\n│   │   ├── minimax_h3_video_vae_fp16.safetensors\n│   │   └── minimax_h3_audio_vae_fp32.safetensors\n│   ├── latent_upscale_models/\n│   │   └── h3_upscaler_lms_v0.1_fp32.safetensors\n│   ├── loras/\n│   │   └── (上面列出的 LoRA)\n│   ├── model_patches/\n│   │   └── minimax_h3_fun_controlnet_union_pruned_int8_convrot.safetensors\n│   └── checkpoints/\n│       └── sam3.1_multiplex_fp16.safetensors\n└── custom_nodes/\n    └── ComfyUI-H3MD-Director/\n```\n\n## 问题反馈 Report Issue\n- 先把 ComfyUI 更新到最新版，并确认模型都放对了文件夹。\n- H3MD 节点问题：GitHub `1113800942/comfy-h3md-director` › Issues\n- 基于 H3MD，作者 YJ（AGPL-3.0-or-later + 署名条款）\n"
@@ -761,7 +761,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "H3MD Live Preview 实时预览",
+      "title": "H3MD Live Preview",
       "properties": {
         "Node name for S&R": "H3MDLivePreviewWindow"
       },
@@ -783,7 +783,7 @@
       "mode": 0,
       "inputs": [],
       "outputs": [],
-      "title": "H3MD Director 多人换人 Remake",
+      "title": "H3MD Director Remake",
       "properties": {
         "h3md_role": "banner"
       },
@@ -2139,7 +2139,7 @@
                 ]
               }
             ],
-            "title": "H3 FL2VA 主模型 / Base Model（换人时管高清，保持开启 / swap: high-res pass, keep ON）",
+            "title": "H3 FL2VA Base Model (swap: high-res pass, keep ON)",
             "properties": {
               "cnr_id": "comfy-core",
               "ver": "0.35.0",
@@ -2205,7 +2205,7 @@
                 ]
               }
             ],
-            "title": "音频 VAE / Audio VAE",
+            "title": "Audio VAE",
             "properties": {
               "cnr_id": "comfy-core",
               "ver": "0.35.0",
@@ -2269,7 +2269,7 @@
                 ]
               }
             ],
-            "title": "视频 VAE / Video VAE",
+            "title": "Video VAE",
             "properties": {
               "cnr_id": "comfy-core",
               "ver": "0.35.0",
@@ -2423,7 +2423,7 @@
               "Node name for S&R": "H3MDSageAttention",
               "h3md_role": "sage_low"
             },
-            "title": "Sage 低清 / Sage low-res (用 TARA 时旁路 / bypass for TARA)"
+            "title": "Sage low-res (bypass for TARA)"
           },
           {
             "id": 302,
@@ -2636,7 +2636,7 @@
               "stack_mode": "replace_like_comfy",
               "chunk_tokens": 8192
             },
-            "title": "768 加速 · 低清 / 768 turbo low-res (bypass)（换人时用不上，别动 / not used for the swap, leave as is）"
+            "title": "768 turbo low-res (bypass; not used for the swap, leave as is)"
           },
           {
             "id": 117,
@@ -2725,7 +2725,7 @@
               "stack_mode": "replace_like_comfy",
               "chunk_tokens": 8192
             },
-            "title": "768 加速 · 高清 / 768 turbo high-res (bypass, follows the style)"
+            "title": "768 turbo high-res (bypass, follows the style)"
           },
           {
             "id": 323,
@@ -2815,12 +2815,12 @@
               "Node name for S&R": "H3MDSageAttention",
               "h3md_role": "sage_high"
             },
-            "title": "Sage 高清 / Sage high-res"
+            "title": "Sage high-res"
           },
           {
             "id": 343,
             "type": "LoraLoaderModelOnly",
-            "title": "TARA 动作复刻 LoRA / Motion Transfer TARA (第三方，用时打开 / third-party, enable to use)",
+            "title": "Motion Transfer TARA LoRA (third-party, enable to use)",
             "pos": [
               -770,
               -50
@@ -2881,7 +2881,7 @@
           {
             "id": 344,
             "type": "BFSMiniMaxH3NativeTemporal",
-            "title": "TARA 对齐（只接低清，第三方 ComfyUI-BFSNodes，用时打开）/ TARA low-res only",
+            "title": "TARA alignment (low-res only, third-party ComfyUI-BFSNodes, enable to use)",
             "pos": [
               1300,
               -410
@@ -2930,7 +2930,7 @@
           {
             "id": 345,
             "type": "Note",
-            "title": "动作复刻 TARA / Motion copy with TARA",
+            "title": "Motion copy with TARA",
             "pos": [
               -680,
               100
@@ -2965,7 +2965,7 @@
             "mode": 0,
             "inputs": [],
             "outputs": [],
-            "title": "Note: 两个底模都要开 Both models ON",
+            "title": "Note: Both models ON",
             "properties": {},
             "widgets_values": [
               "## 两个底模都要开，不冲突 / Both base models stay ON\n\n换人模式每一段分两遍：\n- **低清这一遍**：用 **Remake 换人模型**（本节点，接 Loop 的 `remake_model`），在这里按关键帧把人换掉。\n- **高清这一遍**：用 **H3 FL2VA 主模型**（混合底模 + 768 加速高清，在「模型与加速」里），只补细节。\n\n两个模型轮流用，不会同时进显存；**任何一个关掉都会出错**（缺 Remake：换人停下报错；缺主模型：高清没模型可用）。「768 加速 · 低清」那条线换人时用不上，但 Loop 的接线需要它，保持原样别动。\n不要把 Remake 模型接到主模型的位置，也不要在 Remake 模型上叠 Turbo 加速 LoRA：H3MD 会报错停下。\n\nEach segment runs twice: the **low-res pass uses the Remake swap model** (this node -> Loop `remake_model`), the **high-res pass uses the H3 FL2VA base** (hybrid + 768 turbo high-res, in 'Models & speed'). They take turns on the GPU, so they do not conflict - **turning either one off breaks the run**. The '768 turbo low-res' line is not used for the swap but the Loop wiring needs it: leave it as it is. Never wire the Remake model as the base or stack a Turbo LoRA on it (H3MD stops with an error)."
@@ -4373,7 +4373,7 @@
             "flags": {},
             "order": 2,
             "mode": 0,
-            "title": "Remake model 换人模型（只管低清，保持开启 / low-res pass only, keep ON）",
+            "title": "Remake model (low-res pass only, keep ON)",
             "inputs": [],
             "outputs": [
               {
@@ -4409,7 +4409,7 @@
             "mode": 0,
             "inputs": [],
             "outputs": [],
-            "title": "Note: 两个底模都要开 Both models ON",
+            "title": "Note: Both models ON",
             "properties": {},
             "widgets_values": [
               "## 两个底模都要开，不冲突 / Both base models stay ON\n\n换人模式每一段分两遍：\n- **低清这一遍**：用 **Remake 换人模型**（本节点，接 Loop 的 `remake_model`），在这里按关键帧把人换掉。\n- **高清这一遍**：用 **H3 FL2VA 主模型**（混合底模 + 768 加速高清，在「模型与加速」里），只补细节。\n\n两个模型轮流用，不会同时进显存；**任何一个关掉都会出错**（缺 Remake：换人停下报错；缺主模型：高清没模型可用）。「768 加速 · 低清」那条线换人时用不上，但 Loop 的接线需要它，保持原样别动。\n不要把 Remake 模型接到主模型的位置，也不要在 Remake 模型上叠 Turbo 加速 LoRA：H3MD 会报错停下。\n\nEach segment runs twice: the **low-res pass uses the Remake swap model** (this node -> Loop `remake_model`), the **high-res pass uses the H3 FL2VA base** (hybrid + 768 turbo high-res, in 'Models & speed'). They take turns on the GPU, so they do not conflict - **turning either one off breaks the run**. The '768 turbo low-res' line is not used for the swap but the Loop wiring needs it: leave it as it is. Never wire the Remake model as the base or stack a Turbo LoRA on it (H3MD stops with an error)."

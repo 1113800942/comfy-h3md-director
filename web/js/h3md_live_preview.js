@@ -4,12 +4,13 @@
 // in the workflow (outer graph or any subgraph) plays the latest one. No wires, not part of the run. The clip fills
 // the node (drag the corner to resize). Nothing is serialised.
 import { app } from "../../scripts/app.js";
+import { L, isZh } from "./h3md_i18n.js";
 import { api } from "../../scripts/api.js";
 
 const NODE = "H3MDLivePreviewWindow";
 const EVENT = "h3md.live_preview";
 const VIEW = "h3md_live_view";
-const TEXT_IDLE = "waiting for a run - the H3MD Loop's live preview plays here\n等待运行：H3MD Loop 的实时预览会在这里播放";
+const TEXT_IDLE = () => L("waiting for a run - the H3MD Loop's live preview plays here", "等待运行：H3MD Loop 的实时预览会在这里播放");
 
 let last = null;   // latest { video, label } (a window added during a run shows it at once)
 
@@ -26,7 +27,7 @@ function ensureView(node) {
   Object.assign(cap.style, { position: "absolute", left: "6px", top: "4px", color: "#eee", font: "11px sans-serif",
                              textShadow: "0 0 3px #000", pointerEvents: "none", display: "none" });
   const empty = document.createElement("div");
-  empty.textContent = TEXT_IDLE;
+  empty.textContent = TEXT_IDLE();
   Object.assign(empty.style, { color: "#888", font: "12px sans-serif", padding: "0 10px", textAlign: "center",
                                whiteSpace: "pre-line" });
   box.append(img, cap, empty);
@@ -43,7 +44,7 @@ function show(node, data) {
   if (!v) return;
   v.img.src = data.video;
   v.img.style.display = "block";
-  v.cap.textContent = (data.label || "") + "  ·  preview, not final quality / 预览，非最终画质";
+  v.cap.textContent = (data.label || "") + "  ·  " + L("preview, not final quality", "预览，非最终画质");
   v.cap.style.display = "block";
   v.empty.style.display = "none";
   node.setDirtyCanvas?.(true, true);

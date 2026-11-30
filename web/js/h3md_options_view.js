@@ -5,6 +5,7 @@
 // the background. "Advanced 高级选项" (node property h3md_advanced, saved with the workflow) shows everything and
 // leaves the values as you set them; switching back to basic restores the recommended values.
 import { app } from "../../scripts/app.js";
+import { L, isZh } from "./h3md_i18n.js";
 
 const NODE = "H3MDLoopOptions";
 const PROP = "h3md_advanced";
@@ -18,7 +19,7 @@ export const RECOMMENDED = {
   drift_lock_tokens: 2, seam_tone_strength: 1, seam_tone_global: 1, ref_image_size: "match",
   tiling_axis: "auto", tiling_overlap: 8,
 };
-const TOGGLE = "高级选项 advanced";
+const TOGGLE = "advanced";   // widget name (stable); the label follows the language
 
 function applyView(node) {
   const adv = !!(node.properties && node.properties[PROP]);
@@ -42,7 +43,8 @@ function ensureToggle(node) {
     node.properties = node.properties || {};
     node.properties[PROP] = !!v;
     applyView(node);
-  }, { on: "显示全部 show all", off: "推荐值 recommended", serialize: false });
+  }, { on: L("show all", "显示全部"), off: L("recommended", "推荐值"), serialize: false });
+  w.label = L("advanced", "高级选项");
   w.serialize = false;   // UI only: never part of widgets_values or the prompt
 }
 

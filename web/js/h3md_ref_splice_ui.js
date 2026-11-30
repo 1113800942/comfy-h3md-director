@@ -10,6 +10,7 @@
 //  * after a run: the cast panel of the keyframe Prepare node (drag a line from a picture to a person) and the report.
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
+import { L } from "./h3md_i18n.js";
 import { buildCast } from "./h3md_keyframe_ui.js";
 
 const NODE = "H3MDRefSplice";
@@ -121,32 +122,32 @@ function setupEditor(node) {
   video.title = "click: play / pause the edit";
   const timeLab = el("span", { color: "#aaa", minWidth: "90px" }, "0.00 s");
   const help = el("div", { color: "#999", fontSize: "11px" },
-    "Upper track: only the edges move (where a move starts / ends). Lower track: the order - drag, duplicate, add " +
-    "transitions. A transition with no words = the model links the two poses (≈1 s); one move (kneel...) ≈1.5 s; " +
-    "with words = its own short shot without the reference. Run = preview + plan package + the video output (connect Save Video to keep it). " +
-    "上轨只能拖边缘（起止）；下轨管顺序、复制、过渡。过渡不写字 = 自然衔接（约 1 秒）；写了字 = 单独生成一个不带参考视频的小镜头，一个动作约 1.5 秒。" +
-    "运行 = 预览 + 计划包 + 视频输出（接 Save Video 存成品）。");
+    L("Upper track: only the edges move (where a move starts / ends). Lower track: the order - drag, duplicate, add " +
+      "transitions. A transition with no words = the model links the two poses (≈1 s); one move (kneel...) ≈1.5 s; " +
+      "with words = its own short shot without the reference. Run = preview + plan package + the video output (connect Save Video to keep it).",
+      "上轨只能拖边缘（起止）；下轨管顺序、复制、过渡。过渡不写字 = 自然衔接（约 1 秒）；写了字 = 单独生成一个不带参考视频的小镜头，一个动作约 1.5 秒。" +
+      "运行 = 预览 + 计划包 + 视频输出（接 Save Video 存成品）。"));
   const trackA = el("div", { position: "relative", height: "34px", background: "#222", borderRadius: "4px", overflow: "hidden", cursor: "pointer" });
   const trackB = el("div", { position: "relative", height: "44px", background: "#222", borderRadius: "4px", overflowX: "auto",
     display: "flex", gap: "3px", padding: "3px", boxSizing: "border-box" });
   const insp = el("div", { display: "flex", flexDirection: "column", gap: "4px", minHeight: "28px" });
-  const playBtn = button("▶ Play the edit", () => (S.playing ? stopPlay() : playEdit()),
-    "plays the moves in the edit's order now, without running; a transition shows as a pause. To watch the original, "
-    + "use the Load Video node. / 按剪辑顺序直接播放（不用运行），过渡处停顿。看原片请用 Load Video 节点。");
+  const playBtn = button(L("▶ Play the edit", "▶ 播放剪辑"), () => (S.playing ? stopPlay() : playEdit()),
+    L("plays the moves in the edit's order now, without running; a transition shows as a pause. To watch the original, use the Load Video node.",
+      "按剪辑顺序直接播放（不用运行），过渡处停顿。看原片请用 Load Video 节点。"));
   playBtn.style.fontSize = "13px"; playBtn.style.padding = "3px 14px";
   video.onclick = (e) => { e.stopPropagation(); S.playing ? stopPlay() : playEdit(); };
   const controls = el("div", { display: "flex", gap: "8px", alignItems: "center" });
   controls.append(playBtn, timeLab);
   bar.append(
-    button("+ Clip at playhead", () => addClip(), "a 2 s clip from the current frame, added at the end"),
-    button("+ Transition after", () => addGap(), "a 1 s transition after the selected block"),
-    button("Run", () => app.queuePrompt?.(0, 1), "preview + plan package (first run with no clips = a draft)"),
-    button("↶ Undo", () => undo(), "take back the last change (up to 50) / 撤销上一步"),
-    button("↺ Reset", () => reset(), "throw this edit away and make a fresh draft (you can still Undo) / 重置为新草稿"));
+    button(L("+ Clip at playhead", "+ 在播放头加片段"), () => addClip(), L("a 2 s clip from the current frame, added at the end", "从当前画面取 2 秒片段，加在最后")),
+    button(L("+ Transition after", "+ 后面加过渡"), () => addGap(), L("a 1 s transition after the selected block", "在选中的色块后面加 1 秒过渡")),
+    button(L("Run", "运行"), () => app.queuePrompt?.(0, 1), L("preview + plan package (first run with no clips = a draft)", "预览 + 计划包（第一次没有片段时运行 = 自动出草稿）")),
+    button(L("↶ Undo", "↶ 撤销"), () => undo(), L("take back the last change (up to 50)", "撤销上一步（最多 50 步）")),
+    button(L("↺ Reset", "↺ 重置"), () => reset(), L("throw this edit away and make a fresh draft (you can still Undo)", "放弃这份剪辑、重新出草稿（还能撤销）")));
   const title = (s) => el("div", { color: "#bbb", fontSize: "11px", fontWeight: "bold" }, s);
   const keep = () => { for (const c of root.children) c.style.flexShrink = "0"; };
-  root.append(bar, video, title("原片位置 · 拖色块两头的白色条纹 = 改这段从几秒到几秒；黄线 = 播放头，拖它看任意画面 · drag the striped ENDS of a block to change it; the yellow line is the playhead"),
-    trackA, title("播放顺序 · the order they play in — drag blocks to reorder, click one to change it"), trackB, controls, insp, help);
+  root.append(bar, video, title(L("Source position · drag the striped ENDS of a block to change it; the yellow line is the playhead - drag it to see any frame", "原片位置 · 拖色块两头的白色条纹 = 改这段从几秒到几秒；黄线 = 播放头，拖它看任意画面")),
+    trackA, title(L("Play order · drag blocks to reorder, click one to change it", "播放顺序 · 拖色块改顺序，点一下修改")), trackB, controls, insp, help);
   keep();
   const w = node.addDOMWidget("h3md_splice_editor", "editor", root, { serialize: false, hideOnZoom: false,
     getMinHeight: () => 600, getMaxHeight: () => 600 });
@@ -184,7 +185,7 @@ function setupEditor(node) {
     S.model = parseEdit(prev); S.sel = -1; render(); node.setDirtyCanvas?.(true, true);
   }
   function reset() {
-    if (!confirm("Reset: throw this edit away and make a fresh draft from the video?\n重置：放弃现在的剪辑，按视频重新出一份草稿？")) return;
+    if (!confirm(L("Reset: throw this edit away and make a fresh draft from the video?", "重置：放弃现在的剪辑，按视频重新出一份草稿？"))) return;
     stopPlay();
     (S.undo = S.undo || []).push(editW.value);
     S.writing = true; editW.value = ""; editW.callback?.(""); S.writing = false;
@@ -242,7 +243,7 @@ function setupEditor(node) {
       head.append(el("div", { position: "absolute", left: "6px", top: 0, bottom: 0, width: "2px", background: "#ffd400", pointerEvents: "none" }),
         el("div", { position: "absolute", left: "1px", top: 0, width: 0, height: 0, borderLeft: "6px solid transparent",
           borderRight: "6px solid transparent", borderTop: "8px solid #ffd400", pointerEvents: "none" }));
-      head.title = "playhead (yellow): drag it to look at any frame; 'Split at playhead' cuts here / 播放头：拖动查看任意画面，切开就在这里";
+      head.title = L("playhead (yellow): drag it to look at any frame; 'Split at playhead' cuts here", "播放头（黄线）：拖动查看任意画面，「在播放头切开」就切在这里");
       head.onpointerdown = (e) => {
         e.preventDefault(); e.stopPropagation(); stopPlay();
         try { head.setPointerCapture(e.pointerId); } catch { /* ignore */ }
@@ -415,8 +416,8 @@ function setupEditor(node) {
     box.append(lab, inp);
     if (warnCjk) {   // 11-23: H3 follows one full English sentence best
       const w = el("div", { color: "#ffb347", fontSize: "12px", display: "none" },
-        "ℹ 写中文可以：交给 AI 按包补写时会翻译成英文。如果不经过 AI、直接拿包去导演台跑，建议写成英文完整句子（谁做什么、最后停在什么姿势）。" +
-        " Chinese is fine when an AI rewrites the package (it translates); run straight in the Director, one full English sentence works best.");
+        L("ℹ Chinese is fine when an AI rewrites the package (it translates); run straight in the Director, one full English sentence works best (who does what, the pose it ends in).",
+          "ℹ 写中文可以：交给 AI 按包补写时会翻译成英文。如果不经过 AI、直接拿包去导演台跑，建议写成英文完整句子（谁做什么、最后停在什么姿势）。"));
       const chk = () => { w.style.display = /[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/.test(inp.value) ? "block" : "none"; };
       inp.addEventListener("input", chk);
       chk();
@@ -462,7 +463,7 @@ function setupEditor(node) {
   function inspector() {
     insp.innerHTML = "";
     const i = S.sel, it = S.model.items[i];
-    if (!it) { insp.append(el("span", { color: "#888" }, "click a block on the lower track to change it / 点下轨的色块来修改")); return; }
+    if (!it) { insp.append(el("span", { color: "#888" }, L("click a block on the lower track to change it", "点下轨的色块来修改"))); return; }
     const row = el("div", { display: "flex", gap: "6px", alignItems: "center", flexWrap: "wrap" });
     insp.append(row);
     const del = button("Delete", () => {
@@ -478,8 +479,8 @@ function setupEditor(node) {
       const d = S.dur || 1e9;
       row.append(el("b", {}, `Move ${clipKeys(S.model.items)[i] + 1}`), ...num("from", it.a, 0.05, (v) => { it.a = snap(Math.max(0, Math.min(v, it.b - 5 / FPS))); }),
         ...num("to", it.b, 0.05, (v) => { it.b = snap(Math.min(d, Math.max(v, it.a + 5 / FPS))); }),
-        button("Split at playhead", () => splitMove(it), "cut this move in two at the frame shown in the player (move the playhead with the edges or by clicking the upper track) / 在播放器当前画面处切成两段"),
-        button("Merge with next move", () => mergeMove(it), "join this move with the move that follows it in the source / 和原片里紧接着的下一段合并"),
+        button(L("Split at playhead", "在播放头切开"), () => splitMove(it), L("cut this move in two at the frame shown in the player (move the playhead with the edges or by clicking the upper track)", "在播放器当前画面处切成两段")),
+        button(L("Merge with next move", "和下一段合并"), () => mergeMove(it), L("join this move with the move that follows it in the source", "和原片里紧接着的下一段合并")),
         button("Duplicate", () => {
           const sl = toSlots(S.model.items), k = sl.clips.indexOf(it), copy = { ...it };
           sl.clips.splice(k + 1, 0, copy); sl.gaps.splice(k, 0, { kind: "gap", sec: 1, text: "" });
@@ -487,9 +488,10 @@ function setupEditor(node) {
         }, "use this move again, right after it (with a 1 s transition)"),
         button("+ Transition after", () => addGap()), del);
     } else {
-      row.append(el("b", {}, "Transition 过渡"), ...num("seconds", it.sec, 0.5, (v) => { it.sec = Math.max(1 / FPS, v); }), del);
-      insp.append(txt("✎ 这段过渡里发生什么（填了就写进 H3 提示词）· What happens in this transition (goes into the prompt)",
-        it.text, "空着 = 自然衔接（Save Video 的成品里是淡化转场）· 填了 = 写进提示词，只写一个动作，例如：he drops onto one knee, then stands back up（约 1.5 秒）",
+      row.append(el("b", {}, L("Transition", "过渡")), ...num("seconds", it.sec, 0.5, (v) => { it.sec = Math.max(1 / FPS, v); }), del);
+      insp.append(txt(L("✎ What happens in this transition (goes into the H3 prompt)", "✎ 这段过渡里发生什么（填了就写进 H3 提示词）"),
+        it.text, L("empty = natural link (a dissolve in the Save Video output) · filled in = goes into the prompt; write one move, e.g. he drops onto one knee, then stands back up (about 1.5 s)",
+          "空着 = 自然衔接（Save Video 的成品里是淡化转场）· 填了 = 写进提示词，只写一个动作，例如：he drops onto one knee, then stands back up（约 1.5 秒）"),
         (v) => { it.text = v; }, true));
     }
   }

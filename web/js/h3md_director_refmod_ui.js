@@ -12,7 +12,8 @@ import * as M from "./h3md_plan.js";
 import { setPanelsFromRemake, setPanelsSize } from "./h3md_control_panel.js";
 import { PERF_CSS, videoThumb, attachHoverPlay, installMoveWatch, watchNode, unwatchNode } from "./h3md_director_perf.js";
 import { hideWidgets } from "./h3md_hide_widgets.js";
-import * as BLU from "./h3md_block_lora_ui.js";   // 0.6.7 H3MD Director Advance: LoRA table per shot
+import * as BLU from "./h3md_block_lora_ui.js";
+import { L } from "./h3md_i18n.js";   // 0.6.7 H3MD Director Advance: LoRA table per shot
 
 const NODE_CLASS = "H3MDDirectorRefMod";
 // v0.3 simple Director: rarely used buttons are hidden (code kept). Settings → H3MD → "Show advanced Director buttons".
@@ -696,7 +697,7 @@ class DirectorEditor {
       this.root.append(h("div", { class: "h3md-sec" },
         h("div", { "data-plan-error": this.parseError ? "1" : "0" }, this.parseError ? h("span", { class: "h3md-bad" }, `plan_json is invalid: ${String(this.parseError).replace(/^plan_json is not valid JSON\s*/, "").replace(/^\((.*)\)$/, "$1")}`) : "plan_json is empty."),
         h("div", { class: "h3md-row" }, h("button", { onclick: () => { this.plan = M.newPlan(); this.commit(); } }, "New plan 新建计划"),
-          h("span", { class: "h3md-small" }, "or click Import plan… to start from a saved plan 或者点 Import plan… 从保存的计划开始"))));
+          h("span", { class: "h3md-small" }, L("or click Import plan… to start from a saved plan", "或者点 Import plan… 从保存的计划开始")))));
       return;
     }
     this.val = this.validation();
@@ -750,11 +751,11 @@ class DirectorEditor {
         onclick: () => this.exportPlan(true) }, "Export plan + media"),
       h("button", { disabled: !can || st.busy, title: tip || "Plan and all node settings, no pictures / songs (to share)",
         onclick: () => this.exportPlan(false) }, "Export plan (no media)"),
-      h("label", { class: "h3md-small", title: "Leave the prompts in the report (needed to check them against the prompt skill rules). 报告里带上提示词（检查是否符合 skill 要用）" },
+      h("label", { class: "h3md-small", title: L("Leave the prompts in the report (needed to check them against the prompt skill rules).", "报告里带上提示词（检查是否符合 skill 要用）") },
         h("input", { type: "checkbox", checked: st.reportPrompts !== false, onchange: (e) => { st.reportPrompts = e.target.checked; } }),
         " prompts"),
-      h("button", { disabled: st.busy, title: "Diagnostic report for a bug report: environment (GPU, VRAM, versions), settings, plan check against the prompt skill, the last runs' H3MD log and errors. No user / computer names, no folders, no pictures / videos / audio; saved to output/H3MD_reports and downloaded, never sent anywhere. 诊断报告：报错时附上这个 zip",
-        onclick: () => this.makeReport() }, "Report 诊断报告"));
+      h("button", { disabled: st.busy, title: "Diagnostic report for a bug report: environment (GPU, VRAM, versions), settings, plan check against the prompt skill, the last runs' H3MD log and errors. No user / computer names, no folders, no pictures / videos / audio; saved to output/H3MD_reports and downloaded, never sent anywhere.",
+        onclick: () => this.makeReport() }, L("Report", "诊断报告")));
   }
   async makeReport() {
     const st = this.planIO;
@@ -1019,10 +1020,11 @@ class DirectorEditor {
         h("label", { title: "Window mode: continued shots are sampled together on one timeline (no continuation seams); " +
             "hard cuts stay cuts. Long plans are split into groups only at hard cuts. About 25% slower." +
             (remakeOn ? " Unavailable while Remake Swap is on (the backend already turns window mode off)." : "") },
-          box, h("b", {}, " Seamless long video 无接缝长视频（窗口模式）")),
+          box, h("b", {}, L(" Seamless long video (window mode)", " 无接缝长视频（窗口模式）"))),
         h("span", { class: "h3md-small" }, remakeOn
-          ? "换人模块打开时不可用（后端会关闭窗口模式）"
-          : "续接的分镜一起生成、没有接缝；硬切照常；太长时只在硬切处分组 · 约慢 25%")));
+          ? L("not available while multi-person swap is on (the backend turns window mode off)", "换人模块打开时不可用（后端会关闭窗口模式）")
+          : L("continued shots render together with no seams; hard cuts stay cuts; long plans are grouped only at hard cuts · about 25% slower",
+            "续接的分镜一起生成、没有接缝；硬切照常；太长时只在硬切处分组 · 约慢 25%"))));
   }
 
   // Remake Swap module (2026-11-15, experimental): plan.swapEngine "remake" or key absent.
@@ -1036,16 +1038,17 @@ class DirectorEditor {
       onchange: (e) => {
         M.setRemake(p, e.target.checked);
         this.commit();
-        try { setPanelsFromRemake(e.target.checked); } catch (err) { console.warn("[H3MD] sync control panel 多人互换", err); }
+        try { setPanelsFromRemake(e.target.checked); } catch (err) { console.warn("[H3MD] sync control panel (remake style)", err); }
       } });
     box.checked = on;
-    const helpOff = "默认关闭。打开后低清走 Remake 换人（需另接专用模型）。关闭时旧流程与存盘不变，不会覆盖或删除原有字段。Default off. When on, the low pass uses Remake swap; wire a dedicated remake_model on the Loop. Turning it off leaves the old flow and saved fields unchanged.";
-    const helpOn = "需在 H3MD Loop 单独接入 remake_model；本开关不会自动加载模型，也不会验证所接 MODEL 是否为 Remake 底模。未接线就开启会报错，不会回落到原底座或 Turbo。接法：先加载 FL2VA 底模，再用 Load LoRA (Bypass, Model Only) 套上 viggle_remake_swap_comfyui.safetensors（该文件即使位于 diffusion_models 也是 LoRA，不要用 UNET / 扩散模型加载器），把得到的 MODEL 接到 Loop 的 remake_model。低清六步与本机已有示例工作流「H3MD MultiSwap (exp).json」中 ManualSigmas 一致（1.0, 0.990476, 0.965243, 0.923077, 0.8, 0.631579, 0.0）。高清仍用原模型与原日程。低清走完到 0 后的高清再噪声交接尚未经 GPU 验证。不支持 edit 模式，此处不提供 edit 选项。打开本模块会关闭「无接缝长视频」窗口模式（换人仍按现有分段，不改自动拆段逻辑）。";
+    const helpOff = L("Default off. When on, the low pass uses Remake swap; wire a dedicated remake_model on the Loop. Turning it off leaves the old flow and saved fields unchanged.", "默认关闭。打开后低清走 Remake 换人（需另接专用模型）。关闭时旧流程与存盘不变，不会覆盖或删除原有字段。");
+    const helpOn = L("Wire remake_model on the H3MD Loop separately; this switch does not load or verify a model. Switched on without it = an error, never a fallback to the original base or Turbo. Load the FL2VA base, apply viggle_remake_swap_comfyui.safetensors with Load LoRA (Bypass, Model Only) (a LoRA even under diffusion_models - not a UNET loader), connect that MODEL to the Loop's remake_model. Turning this module on turns Seamless long video off.",
+      "需在 H3MD Loop 单独接入 remake_model；本开关不会自动加载模型，也不会验证所接 MODEL 是否为 Remake 底模。未接线就开启会报错，不会回落到原底座或 Turbo。接法：先加载 FL2VA 底模，再用 Load LoRA (Bypass, Model Only) 套上 viggle_remake_swap_comfyui.safetensors（该文件即使位于 diffusion_models 也是 LoRA，不要用 UNET / 扩散模型加载器），把得到的 MODEL 接到 Loop 的 remake_model。低清六步与本机已有示例工作流「H3MD MultiSwap (exp).json」中 ManualSigmas 一致（1.0, 0.990476, 0.965243, 0.923077, 0.8, 0.631579, 0.0）。高清仍用原模型与原日程。低清走完到 0 后的高清再噪声交接尚未经 GPU 验证。不支持 edit 模式，此处不提供 edit 选项。打开本模块会关闭「无接缝长视频」窗口模式（换人仍按现有分段，不改自动拆段逻辑）。");
     return h("div", { class: "h3md-sec h3md-remake", "data-remake-module": on ? "on" : "off" },
       h("div", { class: "h3md-row" },
         h("label", { title: "Remake Swap: when checked, the low-res pass uses the Remake path. Requires a separately wired remake_model. Default off. This switch does not auto-load or verify a base model." },
-          box, h("b", {}, " Remake Swap 换人模块")),
-        h("span", { class: "h3md-small" }, on ? "已打开（总控台「多人互换」） · 需另接 remake_model · 不会自动加载或验证底模" : "默认关闭；总控台入口是「多人互换」")),
+          box, h("b", {}, L(" Remake Swap", " 换人模块"))),
+        h("span", { class: "h3md-small" }, on ? L("on (Control Panel style Multi-person swap) · needs remake_model wired · does not load or verify a base model", "已打开（总控台「多人互换」） · 需另接 remake_model · 不会自动加载或验证底模") : L("off by default; the Control Panel switch is the Multi-person swap style", "默认关闭；总控台入口是「多人互换」"))),
       h("p", { class: "h3md-note h3md-remake-help" }, on ? helpOn : helpOff));
   }
 
@@ -1066,7 +1069,7 @@ class DirectorEditor {
         images.length
           ? images.map((it) => h("option", { value: it.id, selected: it.id === kf.image ? "selected" : null },
               it.id + (it.file ? `  (${String(it.file).split(/[\\/]/).pop()})` : "")))
-          : [h("option", { value: "", selected: "selected" }, "（请先在上方「图片 Images」添加素材）")]);
+          : [h("option", { value: "", selected: "selected" }, L("(add an image in the Images library above first)", "（请先在上方「图片」添加素材）"))]);
       const at = h("input", { type: "number", min: "0", max: String(maxAt), step: "0.01",
         "data-key": `remake-kf-at-${i}-${k}`, value: kf.at == null ? "" : String(kf.at),
         title: `seconds from the start of this shot (0–${maxAt.toFixed(2)} s)`,
@@ -1085,7 +1088,7 @@ class DirectorEditor {
     });
     const canAdd = images.length > 0 && kfs.length < M.REMAKE_MAX_KEYFRAMES;
     const add = h("button", { type: "button", "data-key": `remake-kf-add-${i}`, disabled: canAdd ? null : "disabled",
-      title: !images.length ? "Add an image in the 图片 Images library first" : (kfs.length >= M.REMAKE_MAX_KEYFRAMES ? "At most 4 keyframes" : "Add a swap keyframe"),
+      title: !images.length ? L("Add an image in the Images library first", "请先在「图片」素材库添加图片") : (kfs.length >= M.REMAKE_MAX_KEYFRAMES ? "At most 4 keyframes" : "Add a swap keyframe"),
       onclick: () => {
         const used = new Set(kfs.map((x) => String(x.image)));
         const pick = images.find((it) => !used.has(it.id)) || images[0];
@@ -1097,12 +1100,14 @@ class DirectorEditor {
         }
         M.addShotKeyframe(p, i, pick.id, at);
         this.commit();
-      } }, "+ 添加关键帧");
+      } }, L("+ Add keyframe", "+ 添加关键帧"));
     const hint = !images.length
-      ? "请先在上方「图片 Images」素材库添加图片，然后从下拉框选择。不会新建素材 ID，也不用手填路径。"
-      : `从「图片 Images」选择已添加的图，填写从本分镜 0 秒起的时间（0–${maxAt.toFixed(2)} s）。最多 ${M.REMAKE_MAX_KEYFRAMES} 张。重叠区内的针会被后端跳过。自动拆段逻辑保持不变。`;
+      ? L("Add pictures to the Images library above first, then pick one here. No new media id is made and no path is typed.",
+        "请先在上方「图片」素材库添加图片，然后从下拉框选择。不会新建素材 ID，也不用手填路径。")
+      : L(`Pick an added picture from Images and the time from the start of this shot (0–${maxAt.toFixed(2)} s). At most ${M.REMAKE_MAX_KEYFRAMES}. Pins inside the overlap are skipped by the backend; auto-split is unchanged.`,
+        `从「图片」选择已添加的图，填写从本分镜 0 秒起的时间（0–${maxAt.toFixed(2)} s）。最多 ${M.REMAKE_MAX_KEYFRAMES} 张。重叠区内的针会被后端跳过。自动拆段逻辑保持不变。`);
     return h("div", { class: "h3md-remake-kfs", "data-remake-kfs": i },
-      h("div", { class: "h3md-row" }, h("b", {}, "换位关键帧 Keyframes（本分镜）"), add),
+      h("div", { class: "h3md-row" }, h("b", {}, L("Swap keyframes (this shot)", "换位关键帧（本分镜）")), add),
       h("p", { class: "h3md-note h3md-small" }, hint),
       ...rows);
   }
@@ -1985,7 +1990,7 @@ class DirectorEditor {
     if (pill) {
       if (!a) { pill.textContent = ""; pill.title = ""; }
       else if (!a.ok) { pill.textContent = "budget ?"; pill.title = `autosplit preview unavailable: ${a.error || "?"}`; }
-      else if (!a.budget && this.plan.windowMode) { pill.textContent = "无接缝长视频 · 不拆段"; pill.title = "window mode: continued shots render together on one timeline; groups only at hard cuts"; }
+      else if (!a.budget && this.plan.windowMode) { pill.textContent = L("Seamless long video · no split", "无接缝长视频 · 不拆段"); pill.title = "window mode: continued shots render together on one timeline; groups only at hard cuts"; }
       else if (!a.budget) { pill.textContent = "autoSplit off"; pill.title = "plan_json has \"autoSplit\": false"; }
       else {
         const b = a.budgetInfo || {};
