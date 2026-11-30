@@ -893,26 +893,26 @@ class DirectorEditor {
     };
     const probs = j.problems || [];
     return h("div", { class: "h3md-pop h3md-importdlg", "data-import-dlg": "1", style: { top: "34px", left: "6px", right: "6px", maxHeight: "420px" } },
-      h("div", { class: "h3md-row one" }, h("b", {}, "Import H3MD plan"), h("span", { style: { flex: 1 } }), h("button", { onclick: close }, "✕")),
+      h("div", { class: "h3md-row one" }, h("b", {}, L("Import H3MD plan", "导入 H3MD 计划包")), h("span", { style: { flex: 1 } }), h("button", { onclick: close }, "✕")),
       h("div", { class: "h3md-row", style: { alignItems: "flex-start", gap: "10px" } },
         j.thumbnail ? h("img", { src: j.thumbnail, style: { maxWidth: "140px", maxHeight: "160px", borderRadius: "4px" } }) : null,
         h("div", { class: "h3md-small", style: { lineHeight: "1.5" } },
-          h("div", {}, h("b", {}, j.name), j.kind === "json" ? " · plan .json" : ` · H3MD ${man.h3md_version || "?"}`),
-          h("div", {}, `${lay.length} shot(s) · ${fmtF(frames)}${plan && plan.width ? ` · ${plan.width}×${plan.height}` : ""}${man.seed != null ? ` · seed ${man.seed}` : ""}`),
-          j.folder ? h("div", {}, `media → input/${j.folder}/`) : h("div", {}, man.with_media === false ? "no media in this plan: upload your own pictures / songs" : ""),
-          man.models && man.models.length ? h("div", { title: man.models.map((m) => m.name).join("\n") }, `${man.models.length} model file(s) named in the workflow`) : null)),
-      probs.length ? h("div", { class: "hd h3md-bad" }, `${probs.length} problem(s) – nothing was changed, fix them after importing`) : h("div", { class: "h3md-ok h3md-small" }, "✓ no problems found"),
-      probs.map((p) => h("div", { class: "ln h3md-bad" }, "✗ " + p)),
+          h("div", {}, h("b", {}, j.name), j.kind === "json" ? L(" · plan .json", " · 计划 .json") : ` · H3MD ${man.h3md_version || "?"}`),
+          h("div", {}, `${lay.length}${L(" shot(s)", " 段")} · ${fmtF(frames)}${plan && plan.width ? ` · ${plan.width}×${plan.height}` : ""}${man.seed != null ? ` · ${L("seed", "种子")} ${man.seed}` : ""}`),
+          j.folder ? h("div", {}, `${L("media", "素材")} → input/${j.folder}/`) : h("div", {}, man.with_media === false ? L("no media in this plan: upload your own pictures / songs", "这个计划包不带素材：请上传你自己的图片 / 歌") : ""),
+          man.models && man.models.length ? h("div", { title: man.models.map((m) => m.name).join("\n") }, L(`${man.models.length} model file(s) named in the workflow`, `工作流里用到 ${man.models.length} 个模型文件`)) : null)),
+      probs.length ? h("div", { class: "hd h3md-bad" }, L(`${probs.length} problem(s) – nothing was changed, fix them after importing`, `${probs.length} 个问题——没有自动修改，导入后再修`)) : h("div", { class: "h3md-ok h3md-small" }, L("✓ no problems found", "✓ 没有发现问题")),
+      probs.map((p) => h("div", { class: "ln h3md-bad" }, "✗ " + planProblemText(p))),
       this.renderPromptCheck(j),
       h("div", { class: "h3md-row", style: { marginTop: "6px" } },
-        h("button", { disabled: !plan, title: "Replace this Director's plan; keep this workflow's other settings", onclick: usePlan }, "Plan only"),
-        h("button", { disabled: !plan || !j.workflow, title: j.workflow ? "Open the saved workflow (all node settings) with this plan in a new tab" : "this file has no workflow (plan .json)",
-          onclick: useAll }, "Plan + all settings"),
+        h("button", { disabled: !plan, title: L("Replace this Director's plan; keep this workflow's other settings", "替换这个导演台的计划，工作流里其他设置不动"), onclick: usePlan }, L("Plan only", "只导入计划")),
+        h("button", { disabled: !plan || !j.workflow, title: j.workflow ? L("Open the saved workflow (all node settings) with this plan in a new tab", "在新标签页打开保存的工作流（全部节点设置）和这个计划") : L("this file has no workflow (plan .json)", "这个文件不带工作流（计划 .json）"),
+          onclick: useAll }, L("Plan + all settings", "计划 + 全部设置")),
         h("span", { style: { flex: 1 } }),
-        h("button", { onclick: close }, "Cancel")));
+        h("button", { onclick: close }, L("Cancel", "取消"))));
   }
 
-  // 0.6.7 prompt format check on import: official H3 format + H3MD rules only (task skills are the writer's job).
+  // 0.6.7 prompt format check on import (texts: promptCheckZh / planProblemText at the end of this file): official H3 format + H3MD rules only (task skills are the writer's job).
   // Nothing is blocked; the user can copy a message back to the AI that wrote the plan.
   renderPromptCheck(j) {
     const pc = j.prompt_check || [];
@@ -932,8 +932,8 @@ class DirectorEditor {
     return h("div", { "data-prompt-check": "1", style: { marginTop: "4px" } },
       h("div", { class: "hd h3md-warn" }, L(
         `${pc.length} prompt format issue(s) (official H3 / H3MD) - ask the AI to rewrite these shots`,
-        `${pc.length} 处提示词格式问题（H3 官方 / H3MD）——请让 AI 照规范重写这几段`)),
-      pc.map((f) => h("div", { class: "ln h3md-warn" }, `⚠ ${L("Shot", "第")} ${f.shot}${L("", " 段")}: ${f.msg}`)),
+        `${pc.length} 处提示词格式问题（H3 官方 / H3MD）——请让 AI 照规范重写这几段（复制的说明是英文，AI 都看得懂）`)),
+      pc.map((f) => h("div", { class: "ln h3md-warn" }, L(`⚠ Shot ${f.shot}: ${f.msg}`, `⚠ 第 ${f.shot} 段：${promptCheckZh(f)}`))),
       h("div", { class: "h3md-row", style: { marginTop: "4px" } },
         h("button", { title: L("Copy a message for the AI that wrote this plan", "复制一段给写计划包的 AI 的话"), onclick: copy },
           L("Copy for AI", "复制给 AI")), status));
@@ -2460,3 +2460,43 @@ app.registerExtension({
     };
   },
 });
+
+// ---- 0.6.7 import dialog: Chinese texts for the backend's English findings (never mixed in one line) ----
+const PC_ZH = {
+  fmt_missing: (a) => a.full
+    ? "【H3 格式】不是 H3 官方格式：要有 subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music 六段，顺序不能乱"
+    : "【H3 格式】不是 H3 官方格式：要有 integrated_multimodal_description / overall_soundscape / non_diegetic_music 三段，顺序不能乱",
+  no_prefix: () => "【H3 格式】summary 开头没有方括号写的任务类型，例如 [reference generation + audio reuse]",
+  no_def: (a) => `【H3 格式】用了 ${a.label}，但 subject_definitions 里没有它的定义行`,
+  no_ret: (a) => `【H3 格式】${a.label} 在 retention_analysis 里没有对应的一行`,
+  shot_numbers: (a) => `【H3 格式】镜头没有按 [Shot 1]、[Shot 2]…… 顺序编号（现在是 ${a.found}）`,
+  shot1_time: () => "【H3 格式】[Shot 1] 不写时间，只有后面的镜头以 At MM:SS.mmm 开头",
+  shot_no_time: (a) => `【H3 格式】[Shot ${a.n}] 开头没有写切镜时间 At MM:SS.mmm`,
+  times_order: (a) => `【H3MD】时间没有按先后顺序：${a.times} 秒`,
+  time_late: (a) => `【H3MD】${a.t} 秒超出了这一段的长度（${a.dur} 秒）；时间要从这一段开头算`,
+  cont_words: (a) => `【H3MD】续接段写了“${a.words}”：H3MD 会自动加续接句，这里改成直接描述接过来的状态`,
+  locked_no_copy: () => "【H3MD】这一段锁定了音频文件，但 retention_analysis 里没有 fully_copy / partially_copy",
+};
+function promptCheckZh(f) {
+  const fn = PC_ZH[f.code];
+  return fn ? fn(f.args || {}) : f.msg;
+}
+// check_plan / import problems come as English sentences; translate the known shapes
+const PROB_ZH = [
+  [/^the plan has no shots \(segments\)$/, () => "计划里没有任何段"],
+  [/^shot (\d+): not an object$/, (m) => `第 ${m[1]} 段：格式不对（不是对象）`],
+  [/^shot (\d+): length (.+) is not 5 \+ 17n frames.*$/, (m) => `第 ${m[1]} 段：长度 ${m[2]} 不是 5 + 17n 帧（例如 294、345、362、396）`],
+  [/^shot 1: overlapIn must be 0 \(got (.+)\)$/, (m) => `第 1 段：overlapIn 必须是 0（现在是 ${m[1]}）`],
+  [/^shot (\d+): overlapIn (.+) - use 39.*$/, (m) => `第 ${m[1]} 段：overlapIn ${m[2]} 不对，续接用 39 或 22，硬切用 0`],
+  [/^shot (\d+): prompt uses <(\w+) (\d+)> but the shot has (\d+) .*$/, (m) => `第 ${m[1]} 段：提示词用了 <${m[2]} ${m[3]}>，但这一段只有 ${m[4]} 个`],
+  [/^shot (\d+): (\w+) '(.+)' is not in media\.(\w+)$/, (m) => `第 ${m[1]} 段：素材 '${m[3]}' 不在 media.${m[4]} 里`],
+  [/^missing file: (.+) \((\w+) '(.+)'\) - upload it.*$/, (m) => `缺少文件：${m[1]}（'${m[3]}'），请上传后在素材库里选它`],
+  [/^ignored unexpected file in the zip: (.+)$/, (m) => `忽略了 zip 里多出来的文件：${m[1]}`],
+  [/^this plan was saved by a newer H3MD \((.*)\).*$/, (m) => `这个计划包是更新版本的 H3MD（${m[1]}）保存的，有东西缺失时请更新 H3MD`],
+];
+function planProblemText(p) {
+  const s = String(p);
+  if (L("en", "zh") !== "zh") return s;
+  for (const [re, fn] of PROB_ZH) { const m = s.match(re); if (m) return fn(m); }
+  return s;
+}

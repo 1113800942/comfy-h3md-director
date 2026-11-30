@@ -61,7 +61,7 @@ def main(argv):
     for k, seg in enumerate(plan.get("segments") or [], 1):
         locked = any(isinstance(a, dict) and a.get("mode") == "locked" for a in seg.get("audios") or [])
         t = task if only is None or k in only else "none"
-        probs = PC.check_segment(seg, fps) + task_checks(seg.get("prompt", ""), t, locked)
+        probs = [x["msg"] for x in PC.check_segment(seg, fps)] + task_checks(seg.get("prompt", ""), t, locked)
         bad += sum(1 for x in probs if not x.startswith(("note:", "check by reading")))
         print(f"segment {k}: " + ("OK" if not probs else ""))
         for x in probs:

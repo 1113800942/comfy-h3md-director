@@ -26,6 +26,10 @@ non_diegetic_music:
 SEG = {"length": 124, "overlapIn": 0, "images": ["a"], "audios": [{"id": "s", "mode": "locked"}]}
 
 
+def msgs(s):
+    return [f["msg"] for f in PC.check_segment(s)]
+
+
 def seg(prompt, **kw):
     d = dict(SEG, prompt=prompt)
     d.update(kw)
@@ -33,45 +37,45 @@ def seg(prompt, **kw):
 
 
 def test_good_prompt_passes():
-    assert PC.check_segment(seg(GOOD)) == []
+    assert msgs(seg(GOOD)) == []
 
 
 def test_empty_prompt_not_reported():
-    assert PC.check_segment(seg("")) == []
+    assert msgs(seg("")) == []
 
 
 def test_free_text_flagged():
-    out = PC.check_segment(seg("a man dances in a park"))
+    out = msgs(seg("a man dances in a park"))
     assert len(out) == 1 and "official H3 format" in out[0] and "six fields" in out[0]
 
 
 def test_base_format_without_media_ok():
     p = "integrated_multimodal_description: [Shot 1] A man waves.\n\noverall_soundscape: wind.\n\nnon_diegetic_music: N/A"
-    assert PC.check_segment({"length": 124, "overlapIn": 0, "prompt": p}) == []
+    assert msgs({"length": 124, "overlapIn": 0, "prompt": p}) == []
 
 
 def test_old_plan_002_style_issues():
     p = GOOD.replace("[reference generation + audio reuse] ", "").replace("<Audio 1> is the song track.\n", "")
-    out = " | ".join(PC.check_segment(seg(p)))
+    out = " | ".join(msgs(seg(p)))
     assert "task type in square brackets" in out and "<Audio 1> is used but has no line in subject_definitions" in out
 
 
 def test_times():
     p = GOOD.replace("At 00:02.000", "At 00:06.000")   # past 124 f = 5.17 s, and out of order
-    out = " | ".join(PC.check_segment(seg(p)))
+    out = " | ".join(msgs(seg(p)))
     assert "not in order" in out and "past the end" in out
     p2 = GOOD.replace("[Shot 1] A static", "[Shot 1] At 00:00.500 A static")
-    assert any("[Shot 1] must not have a time" in x for x in PC.check_segment(seg(p2)))
+    assert any("[Shot 1] must not have a time" in x for x in msgs(seg(p2)))
     p3 = GOOD.replace("[Shot 2] At 00:03.500, the camera", "[Shot 2] The camera")
-    assert any("does not start with its cut time" in x for x in PC.check_segment(seg(p3)))
+    assert any("does not start with its cut time" in x for x in msgs(seg(p3)))
 
 
 def test_continuation_words_and_locked_audio():
     p = GOOD.replace("Live-action footage.", "Continuing from the previous shot, live-action footage.")
-    assert any("continuity sentence" in x for x in PC.check_segment(seg(p, overlapIn=39)))
-    assert not any("continuity sentence" in x for x in PC.check_segment(seg(p, overlapIn=0)))
+    assert any("continuity sentence" in x for x in msgs(seg(p, overlapIn=39)))
+    assert not any("continuity sentence" in x for x in msgs(seg(p, overlapIn=0)))
     p2 = GOOD.replace("fully_copy", "reference")
-    assert any("fully_copy" in x for x in PC.check_segment(seg(p2)))
+    assert any("fully_copy" in x for x in msgs(seg(p2)))
 
 
 def test_plan_and_message():
@@ -81,3 +85,4 @@ def test_plan_and_message():
     msg = PC.ai_message(f, "PLAN_X_20261129_001")
     assert "PLAN_X_20261129_001" in msg and "h3-prompt-writing" in msg and "- shot 2:" in msg
     assert PC.ai_message([]) == ""
+    assert f[0]["code"] == "fmt_missing" and f[0]["args"] == {"full": True}

@@ -36,11 +36,15 @@ def _fields(p: str, names) -> dict | None:
 
 
 def check_segment(seg: dict, fps: int = 24) -> list:
-    """Findings for one shot (strings).  An empty prompt is not reported (plans may be filled in later)."""
+    """Findings for one shot: [{"code", "msg" (English), "args"}].  An empty prompt is not reported (plans may be filled in later)."""
     p = str(seg.get("prompt") or "")
     if not p.strip():
         return []
     out = []
+
+    def add(code, msg, **args):
+        out.append({"code": code, "msg": msg, "args": args})
+
     has_media = bool(seg.get("images") or seg.get("videos") or seg.get("audios") or seg.get("refmods"))
     full = _fields(p, FULL_FIELDS)
     base = _fields(p, BASE_FIELDS) if full is None else None
@@ -49,53 +53,57 @@ def check_segment(seg: dict, fps: int = 24) -> list:
         want = "the six fields subject_definitions / summary / retention_analysis / detailed_description / " \
                "overall_soundscape / non_diegetic_music" if has_media else \
                "integrated_multimodal_description / overall_soundscape / non_diegetic_music"
-        out.append(f"[H3 format] not in the official H3 format: needs {want}, in this order")
+        add("fmt_missing", f"[H3 format] not in the official H3 format: needs {want}, in this order",
+            full=bool(has_media))
         body = p
     elif full is not None:
         if not PREFIX_RE.search("summary:" + full["summary"].lstrip()):
-            out.append("[H3 format] summary does not start with a task type in square brackets, "
-                       "e.g. [reference generation + audio reuse]")
+            add("no_prefix", "[H3 format] summary does not start with a task type in square brackets, "
+                "e.g. [reference generation + audio reuse]")
         used = {f"<{k} {n}>" for k, n in LABEL_RE.findall(p)}
         for lab in sorted(used):
             if lab.startswith(("<Subject", "<Audio")):
                 if lab not in full["subject_definitions"]:
-                    out.append(f"[H3 format] {lab} is used but has no line in subject_definitions")
+                    add("no_def", f"[H3 format] {lab} is used but has no line in subject_definitions", label=lab)
                 if lab not in full["retention_analysis"]:
-                    out.append(f"[H3 format] {lab} has no line in retention_analysis")
+                    add("no_ret", f"[H3 format] {lab} has no line in retention_analysis", label=lab)
         body = full["detailed_description"]
     else:
         body = base["integrated_multimodal_description"]
     shots = [int(x) for x in SHOT_RE.findall(body)]
     if shots and shots != list(range(1, len(shots) + 1)):
-        out.append(f"[H3 format] shots are not numbered [Shot 1], [Shot 2], ... in order (found {shots})")
+        add("shot_numbers", f"[H3 format] shots are not numbered [Shot 1], [Shot 2], ... in order (found {shots})",
+            found=", ".join(str(s) for s in shots))
     m1 = re.search(r"\[Shot 1\]\s*At \d", body)
     if m1:
-        out.append("[H3 format] [Shot 1] must not have a time; only later shots start with 'At MM:SS.mmm'")
+        add("shot1_time", "[H3 format] [Shot 1] must not have a time; only later shots start with 'At MM:SS.mmm'")
     for m in re.finditer(r"\[Shot (\d+)\](?!\s*At \d)", body):
         if int(m.group(1)) > 1:
-            out.append(f"[H3 format] [Shot {m.group(1)}] does not start with its cut time 'At MM:SS.mmm'")
+            add("shot_no_time", f"[H3 format] [Shot {m.group(1)}] does not start with its cut time 'At MM:SS.mmm'",
+                n=int(m.group(1)))
     # ---- layer 2: H3MD Director rules
     times = [int(a) * 60 + float(b) for a, b in TIME_RE.findall(body)]
     length = seg.get("length")
     if times and times != sorted(times):
-        out.append(f"[H3MD] times are not in order: {', '.join(f'{t:.2f}' for t in times)} s")
+        tl = ", ".join(f"{t:.2f}" for t in times)
+        add("times_order", f"[H3MD] times are not in order: {tl} s", times=tl)
     if isinstance(length, int) and length > 0:
         dur = length / float(fps or 24)
         late = [t for t in times if t >= dur]
         if late:
-            out.append(f"[H3MD] time {late[0]:.2f} s is past the end of this shot ({dur:.2f} s); "
-                       "times count from the start of this shot")
+            add("time_late", f"[H3MD] time {late[0]:.2f} s is past the end of this shot ({dur:.2f} s); "
+                "times count from the start of this shot", t=f"{late[0]:.2f}", dur=f"{dur:.2f}")
     low = p.lower()
     if int(seg.get("overlapIn") or 0) > 0:
         for w in CONT_WORDS:
             if w in low:
-                out.append(f"[H3MD] continued shot says '{w}': H3MD adds the continuity sentence itself; "
-                           "describe the carried-over state in plain words instead")
+                add("cont_words", f"[H3MD] continued shot says '{w}': H3MD adds the continuity sentence itself; "
+                    "describe the carried-over state in plain words instead", words=w)
                 break
     locked = [a for a in seg.get("audios") or [] if isinstance(a, dict) and a.get("mode") == "locked"]
     if locked and full is not None and "<Audio" in full["retention_analysis"] \
             and "fully_copy" not in full["retention_analysis"] and "partially_copy" not in full["retention_analysis"]:
-        out.append("[H3MD] the shot has a locked audio file, but retention_analysis has no fully_copy / partially_copy")
+        add("locked_no_copy", "[H3MD] the shot has a locked audio file, but retention_analysis has no fully_copy / partially_copy")
     return out
 
 
@@ -105,7 +113,7 @@ def check_plan_prompts(plan: dict) -> list:
     fps = int(plan.get("fps") or 24)
     for i, s in enumerate(plan.get("segments") or [], 1):
         if isinstance(s, dict):
-            res += [{"shot": i, "msg": m} for m in check_segment(s, fps)]
+            res += [dict(f, shot=i) for f in check_segment(s, fps)]
     return res
 
 
