@@ -678,3 +678,38 @@ give the rewritten prompts segment by segment for the user to paste into the Dir
 Known limit (tell the user when it applies): the plain reference swap can let the source person come back for about a
 second in a wild move with the face hidden (low on the floor); another seed rarely helps - cut that move shorter or use
 the multi-person swap (Remake).
+
+## 15. Advance - ONLY for an initial plan from the `H3MD Director Advance` node (0.6.7)
+
+**Read this part only when the user hands you an initial plan (`H3MD_initial_plan_<date>_<NNN>.json`, `"type":
+"h3md_initial_plan"`) or a plan whose shots carry `loras`. In every other case ignore this part completely** - the
+normal rules above (trigger words in `globalPrompt`, keep the workflow's global prompt) stay as they are.
+
+The user has already split the film into rough **blocks** on the Advance Director and set each block's LoRAs and
+strengths there. Do not ask them for LoRA names or per-block LoRAs - they are in the file.
+
+**1. Read the initial plan.** `film` = the Control Panel's LoRA lists (the film table). `blocks[k].loras` = what block k
+really uses (low / high pass, strength, `changed` = differs from the film table); `blocks[k].changes` = the block's
+own changes (this is what goes into the plan). `blocks[k].note`, media ids, `globalPrompt` and the user's message =
+what the block should show. `loraInfo[name]` = sha256 and the trigger words found in the file (or none).
+
+**2. Trigger words.** Use `loraInfo[name].trigger`. The file name may also carry them (some users write the trigger
+and the recommended strength into the name). For a LoRA with none: look it up (search its sha256 on Civitai, or the
+name). Then list **in one message** the LoRAs still unknown and ask the user to paste each trigger or say "it has
+none"; wait for the answer before writing the plan. Do not ask about strengths - they are set.
+
+**3. Write the plan (normal rules 1-13 for every shot), plus:**
+- Every shot made from block k gets `"loras": <blocks[k].changes>` (copy it unchanged; `null` / missing = no key).
+  Splitting a block into several shots: each shot carries the same `loras`.
+- Each shot's trigger words go **at the start of that shot's prompt** (the triggers of every LoRA that is on in
+  that shot). Do not put them in `globalPrompt` (it reaches every shot); keep the user's `globalPrompt` as it is.
+- Where the LoRAs change between two shots the Director starts a new sampling run there. A style LoRA change
+  (e.g. photo-real to anime) needs a **hard cut** (`overlapIn` 0). A motion / camera LoRA change may continue
+  (`overlapIn` 22 or 39), then the continued shot must be longer than its overlap.
+- No continuous take (shots joined without a hard cut) longer than about **30 s**: put a hard cut (new angle, new
+  framing) at least every ~30 s, so small-RAM machines can split there without a seam.
+- Do not invent LoRAs, change strengths or add LoRAs the user did not set.
+
+**4. Before handing it over:** every shot of a block carries its block's `loras`; every LoRA that is on in a shot has
+its trigger in that shot's prompt (or the user said it has none); hard cut at every style-LoRA change; no take
+over ~30 s without a hard cut; continued shots longer than their overlap.
