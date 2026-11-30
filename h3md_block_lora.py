@@ -226,3 +226,144 @@ class SegmentModels:
             LOG.info("%s %s %s-res: %s", _TAG, where, which, ", ".join(done) or "no change")
         self._last[which] = (sig, out, model)
         return out
+
+
+# ------------------------------------------------------------------ initial plan (Advance "生成初始计划" button)
+_SHA_CACHE = {}   # (path, size, mtime_ns) -> sha256
+TRIGGER_KEYS = ("modelspec.trigger_phrase", "trigger_phrase", "trigger_words", "trigger_word", "activation_text",
+                "ss_trigger_words")
+
+
+def _sha256(path: str) -> str:
+    import hashlib
+    import os
+    st = os.stat(path)
+    k = (path, st.st_size, st.st_mtime_ns)
+    if k not in _SHA_CACHE:
+        h = hashlib.sha256()
+        with open(path, "rb") as f:
+            for chunk in iter(lambda: f.read(1 << 22), b""):
+                h.update(chunk)
+        _SHA_CACHE[k] = h.hexdigest()
+    return _SHA_CACHE[k]
+
+
+def _metadata(path: str) -> dict:
+    """safetensors header __metadata__ (no tensors are read)."""
+    import struct
+    try:
+        with open(path, "rb") as f:
+            n = struct.unpack("<Q", f.read(8))[0]
+            if n <= 0 or n > 100_000_000:
+                return {}
+            head = json.loads(f.read(n).decode("utf-8", "replace"))
+        return head.get("__metadata__") or {}
+    except Exception:
+        return {}
+
+
+def trigger_from_metadata(meta: dict):
+    """Trigger words an author wrote into the file (several conventions), or None.  Tag frequencies of the training
+    captions are NOT taken as triggers (they are guesses) - the AI looks those LoRAs up or asks the user."""
+    for k in TRIGGER_KEYS:
+        v = meta.get(k)
+        if isinstance(v, str) and v.strip():
+            return v.strip()
+    return None
+
+
+def lora_info(name: str) -> dict:
+    """{file, sha256, trigger} for one LoRA in models/loras ({file, missing: True} when it is not there)."""
+    import folder_paths
+    path = folder_paths.get_full_path("loras", name)
+    found = name
+    if path is None:   # a recommended LoRA listed under its official name, saved as a renamed copy
+        try:
+            try:
+                from . import h3md_control_panel as CP
+            except ImportError:
+                import h3md_control_panel as CP
+            found = CP.find_lora(name)
+            path = folder_paths.get_full_path("loras", found) if found else None
+        except Exception:
+            path = None
+    if path is None:
+        return {"file": name, "missing": True}
+    out = {"file": name} if found == name else {"file": name, "onDisk": found}
+    try:
+        out["sha256"] = _sha256(path)
+    except Exception as exc:
+        out["sha256_error"] = str(exc)
+    t = trigger_from_metadata(_metadata(path))
+    if t:
+        out["trigger"] = t
+    return out
+
+
+def save_initial_plan(body: dict) -> dict:
+    """Add the LoRA facts and write output/H3MD_initial_plan_YYYYMMDD_NNN.json (never overwrites)."""
+    import datetime
+    import os
+    import folder_paths
+    names = []
+    for w in PASSES:
+        names += [r.get("lora") for r in (body.get("film") or {}).get(w) or []]
+        for b in body.get("blocks") or []:
+            names += [r.get("lora") for r in (b.get("loras") or {}).get(w) or []]
+    seen, info = set(), {}
+    for nm in names:
+        if nm and nm not in seen:
+            seen.add(nm)
+            info[nm] = lora_info(nm)
+    body = dict(body, loraInfo=info,
+                instructions=("H3MD Director Advance initial plan. Write the full plan with the H3MD Director skill, "
+                              "section 'Advance': keep each block's LoRA table on the shots made from it (segment "
+                              "'loras' = the block's 'changes'), put each shot's trigger words into that shot's prompt "
+                              "(loraInfo.trigger; the file name may also carry them), design a hard cut or a "
+                              "continuation where the LoRAs change, no continuous take longer than ~30 s, a continued "
+                              "shot longer than its overlap. LoRAs without a trigger: look them up (sha256 / name), "
+                              "then list the ones still unknown and ask the user."))
+    out_dir = folder_paths.get_output_directory()
+    day = datetime.date.today().strftime("%Y%m%d")
+    k = 1
+    while True:
+        path = os.path.join(out_dir, f"H3MD_initial_plan_{day}_{k:03d}.json")
+        if not os.path.exists(path):
+            break
+        k += 1
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(body, f, ensure_ascii=False, indent=2)
+    unknown = sorted(nm for nm, v in info.items() if not v.get("trigger") and not v.get("missing"))
+    LOG.info("%s initial plan saved: %s (%d LoRAs, %d without trigger words in the file)", _TAG, path, len(info),
+             len(unknown))
+    return {"path": path, "unknown_triggers": unknown, "missing": sorted(nm for nm, v in info.items() if v.get("missing"))}
+
+
+def register_routes() -> bool:
+    try:
+        import asyncio
+        from aiohttp import web
+        from server import PromptServer
+        routes = PromptServer.instance.routes
+    except Exception:
+        return False
+
+    @routes.post("/h3md/block_lora/initial_plan")
+    async def h3md_block_lora_initial_plan(request):
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                return web.json_response({"error": "body must be a JSON object"}, status=400)
+            res = await asyncio.get_running_loop().run_in_executor(None, lambda: save_initial_plan(body))
+            return web.json_response(res)
+        except Exception as exc:
+            LOG.warning("%s initial plan failed: %s", _TAG, exc)
+            return web.json_response({"error": str(exc)}, status=500)
+
+    return True
+
+
+try:
+    register_routes()
+except Exception as _exc:  # never blocks node loading
+    LOG.warning("%s routes not registered: %s", _TAG, _exc)

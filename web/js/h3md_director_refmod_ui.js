@@ -12,6 +12,7 @@ import * as M from "./h3md_plan.js";
 import { setPanelsFromRemake, setPanelsSize } from "./h3md_control_panel.js";
 import { PERF_CSS, videoThumb, attachHoverPlay, installMoveWatch, watchNode, unwatchNode } from "./h3md_director_perf.js";
 import { hideWidgets } from "./h3md_hide_widgets.js";
+import * as BLU from "./h3md_block_lora_ui.js";   // 0.6.7 H3MD Director Advance: LoRA table per shot
 
 const NODE_CLASS = "H3MDDirectorRefMod";
 // v0.3 simple Director: rarely used buttons are hidden (code kept). Settings → H3MD → "Show advanced Director buttons".
@@ -722,6 +723,17 @@ class DirectorEditor {
       // refmod_reference_fps as read-only text (the real widget is hidden and locked at 24 by lockFps)
       h("span", { class: "h3md-small", "data-refmod-fps": "1", style: { whiteSpace: "pre" }, title: "H3 uses 24 fps (fixed, not editable)" }, "refmod reference fps  24"),
       this.plan ? h("span", { class: "h3md-small", "data-as-budget": "1" }) : null,
+      // 0.6.7 Advance: the blocks with their LoRA tables (+ trigger words found locally) for the user's AI
+      this.node.__h3mdAdvance && this.plan ? h("button", { title: "Save the initial plan for your AI: every block (shot) with its LoRAs, strengths and the trigger words found on this computer. Saved in ComfyUI's output folder (date + number, never overwritten). 生成初始计划：每块的 LoRA、强度和本机能找到的触发词，存到 output 文件夹，交给 AI 写完整计划。",
+        onclick: async (e) => {
+          const b = e.target; b.disabled = true; const old = b.textContent; b.textContent = "…";
+          try {
+            const j = await BLU.exportInitialPlan(this);
+            const miss = (j.unknown_triggers || []).length ? `\ntrigger words not found 没找到触发词: ${j.unknown_triggers.join(", ")} (your AI will look them up or ask you)` : "";
+            this.setPlanIOMsg(`initial plan saved 初始计划已保存: ${j.path}${miss}`);
+          } catch (err) { this.setPlanIOMsg(`initial plan failed: ${err.message || err}`, true); }
+          b.disabled = false; b.textContent = old;
+        } }, "生成初始计划 Initial plan") : null,
       h("span", { class: "sp" }));
   }
 
@@ -2065,7 +2077,7 @@ class DirectorEditor {
       h("button", { title: "switch to the previous shot (does not reorder)", disabled: i === 0 ? true : null, onclick: () => this.selectShot(i - 1) }, "◂"),
       h("button", { title: "switch to the next shot (does not reorder)", disabled: i === n - 1 ? true : null, onclick: () => this.selectShot(i + 1) }, "▸"),
       h("button", { title: "duplicate", onclick: () => { this.selShot = M.duplicateSegment(p, i); this.commit(); } }, "⧉"),
-      h("button", { title: "insert a new shot after this one", onclick: () => { this.selShot = M.addSegment(p, i); this.commit(); } }, "+"),
+      h("button", { title: "insert a new shot after this one", onclick: () => { this.selShot = M.addSegment(p, i); if (this.node.__h3mdAdvance) BLU.inheritFrom(p, i, this.selShot); this.commit(); } }, "+"),
       h("button", { title: "delete shot", disabled: n === 1 ? true : null, onclick: () => { M.deleteSegment(p, i); this.selShot = Math.max(0, Math.min(i, p.segments.length - 1)); this.commit(); } }, "✕"));
     // card title = drag handle with the tab's payload (only the selected card is rendered: drop it on a tab)
     head.addEventListener("dragstart", (e) => {
@@ -2111,6 +2123,7 @@ class DirectorEditor {
     if (rpx) refs.style.height = `${rpx}px`;
     this.trackResize(refs, "shot-refs");
     card.append(refs);
+    if (this.node.__h3mdAdvance) card.append(BLU.renderShotLoras(this, s, i, h));   // 0.6.7 Advance
     if (M.remakeOn(p)) card.append(this.renderRemakeKeyframes(s, i));
     // labels + prompt
     const ta = this.promptField({ rows: 6, key: `prompt-${i}`, sizeKey: "prompt", value: s.prompt || "", strict: true,
@@ -2392,11 +2405,13 @@ app.registerExtension({
   },
   async beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData?.name === LOOP_CLASS) { hideLoopWidgets(nodeType); return; }
-    if (nodeData?.name !== NODE_CLASS) return;
+    if (nodeData?.name !== NODE_CLASS && nodeData?.name !== BLU.ADVANCE_CLASS) return;
+    const isAdvance = nodeData.name === BLU.ADVANCE_CLASS;   // 0.6.7: same editor + LoRA table per shot
     const onCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const r = onCreated?.apply(this, arguments);
       try {
+        this.__h3mdAdvance = isAdvance;
         this.__h3md = new DirectorEditor(this);
         watchNode(this);
         installMoveWatch(app);   // no-op once installed (covers a canvas created after setup)

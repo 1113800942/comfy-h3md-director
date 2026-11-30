@@ -98,3 +98,17 @@ def test_segment_sig():
     assert BL.segment_sig({"low": [1]}, {}) == {"low": [1]}
     s = BL.segment_sig({"low": [1]}, {"loras": BL.normalize(ORBIT)})
     assert s["low"] == [1] and s["block_low"] == [("orbit.safetensors", 0.8)] and s["block_high"] == []
+
+
+def test_trigger_from_metadata():
+    assert BL.trigger_from_metadata({"modelspec.trigger_phrase": " h3dnc "}) == "h3dnc"
+    assert BL.trigger_from_metadata({"ss_tag_frequency": "{...}"}) is None   # caption tags are not triggers
+
+
+def test_safetensors_header(tmp_path):
+    import json as _j
+    import struct
+    head = _j.dumps({"__metadata__": {"trigger_words": "orbit cam"}}).encode()
+    p = tmp_path / "x.safetensors"
+    p.write_bytes(struct.pack("<Q", len(head)) + head)
+    assert BL.trigger_from_metadata(BL._metadata(str(p))) == "orbit cam"

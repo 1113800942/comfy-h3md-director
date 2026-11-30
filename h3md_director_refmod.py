@@ -760,12 +760,23 @@ try:
 except Exception as _exc:  # never blocks node loading
     LOG.warning("[H3MD] RefMod routes not registered: %s", _exc)
 
+
+class H3MDDirectorAdvance(H3MDDirectorRefMod):
+    """0.6.7 H3MD Director Advance: the same Director (same code, same plan format, same outputs), plus a LoRA table
+    per shot in the editor and the 'initial plan' export for the AI.  Shot tables are segment 'loras' (changes to the
+    Control Panel's film table, see h3md_block_lora); the Loop applies them.  The simple Director stays unchanged."""
+    DESCRIPTION = ("H3MD Director Advance: the H3MD Director plus a LoRA table per shot (changes to the Control "
+                   "Panel's LoRA lists) and an initial-plan export for your AI. Connect like the H3MD Director.")
+
+
 NODE_CLASS_MAPPINGS = {
+    "H3MDDirectorAdvance": H3MDDirectorAdvance,
     "H3MDDirectorRefMod": H3MDDirectorRefMod,
     "H3MDLoopSamplerRefMod": H3MDLoopSamplerRefMod,
     "H3MDSegmentEncodeRefMod": H3MDSegmentEncodeRefMod,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "H3MDDirectorAdvance": "H3MD Director Advance",
     "H3MDDirectorRefMod": "H3MD Director + RefMod",
     "H3MDLoopSamplerRefMod": "H3MD Loop Sampler + RefMod",
     "H3MDSegmentEncodeRefMod": "H3MD Segment Encode + RefMod",
