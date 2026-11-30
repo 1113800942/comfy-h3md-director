@@ -48,6 +48,15 @@ const EXACT = {
   "video audio": ["视频原声", "video audio"], "soundtrack": ["原声参考", "soundtrack"], "lock": ["锁定", "lock"],
   "empty – double-click an audio in the library, or drag it here": ["空 – 在素材库双击音频，或拖到这里", "empty – double-click an audio in the library, or drag it here"],
   "empty – double-click a RefMod in the library, or drag it here": ["空 – 在素材库双击 RefMod，或拖到这里", "empty – double-click a RefMod in the library, or drag it here"],
+  // 0.6.7: placeholders that were still English in Chinese
+  "empty – double-click an image in the library, or drag it here": ["空 - 在素材库双击图片，或拖到这里", "empty - double-click an image in the library, or drag it here"],
+  "empty – double-click a video in the library, or drag it here": ["空 - 在素材库双击视频，或拖到这里", "empty - double-click a video in the library, or drag it here"],
+  "empty · drop files here or click ＋": ["空 · 把文件拖到这里或点 ＋", "empty · drop files here or click ＋"],
+  "empty · drop files here or click ＋ (.safetensors = RefMod)": ["空 · 把文件拖到这里或点 ＋（.safetensors = RefMod）", "empty · drop files here or click ＋ (.safetensors = RefMod)"],
+  "empty · type/pick a RefMod name and Add, Upload… a .safetensors, or drop it here": ["空 · 输入或选择 RefMod 名再点添加，上传 .safetensors，或拖到这里", "empty · type/pick a RefMod name and Add, Upload… a .safetensors, or drop it here"],
+  "no references yet": ["还没有引用", "no references yet"],
+  "no media in this shot yet (double-click a library item)": ["这个分镜还没有素材（在素材库双击添加）", "no media in this shot yet (double-click a library item)"],
+  "no media used by any shot yet": ["还没有分镜用到素材", "no media used by any shot yet"],
   "references 引用:": ["引用：", "references:"],
   "Global 全局提示词": ["全局提示词", "Global prompt"],
   "applies to every shot · prepended to each shot prompt (trigger words, style … or leave empty)":

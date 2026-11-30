@@ -166,6 +166,16 @@ code: it calls KJNodes' own SageAttention patch node when that pack is installed
 `MiniMaxChunkFeedForward` 的做法。同一文件里的 H3MD Sage Attention 不含 KJNodes 的代码：装了 KJNodes 就调用它的
 SageAttention 补丁节点，没装就什么都不做。
 
+## 2h. H3MD Resolution node design (since 0.6.7) / 分辨率节点的界面（0.6.7 起）
+
+The look and behaviour of the H3MD Resolution node (`h3md_resolution.py`, `web/js/h3md_resolution_ui.js`) follow the
+AspectRatio node of **ComfyUI-Dehypnotic** by Dehypnotic (<https://github.com/Dehypnotic/ComfyUI-Dehypnotic>,
+**MIT License, Copyright (c) 2026 Dehypnotic**, see `LICENSES/Dehypnotic-MIT.txt`). The code is our own and has none of
+its image / VAE / latent / scaling parts.
+
+H3MD 分辨率节点的界面和用法参照 Dehypnotic 的 ComfyUI-Dehypnotic 里的 AspectRatio 节点（MIT 许可，见
+`LICENSES/Dehypnotic-MIT.txt`）；代码是我们自己写的，不含它的图片 / VAE / latent / 缩放部分。
+
 ## 3. Runtime dependencies (not included) / 运行时依赖（不包含在本包里）
 
 | Project | Status (checked 2026-10-19) | How H3MD uses it |

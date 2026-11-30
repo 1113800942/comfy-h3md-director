@@ -62,7 +62,7 @@ class ProgressStore:
             if keep_low:
                 LOG.info("%s only high-res settings changed - the low-res pass in %s is kept", _TAG, self.dir)
             elif base_changed:
-                LOG.info("%s the base model changed - old progress in %s discarded. 底模换了，旧的进度缓存作废。", _TAG,
+                LOG.info("%s the base model changed - old progress in %s discarded.", _TAG,
                          self.dir)
             elif old is not None:
                 LOG.info("%s settings changed - old progress in %s discarded", _TAG, self.dir)

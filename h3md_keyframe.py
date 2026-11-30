@@ -73,12 +73,11 @@ def parse_mapping(text: str) -> dict:
             ks.append(k)
     if not out:
         raise KeyframeError(f"{TAG} mapping: leave it empty (automatic: picture 1 = the first person to appear, "
-                            "picture 2 = the next ...) or write e.g. 图1换3号 / 'picture 1 -> 3' with the numbers of "
-                            "the cast sheet. 留空 = 自动；或写 图1换3号（演员表上的编号）。")
+                            "picture 2 = the next ...) or write e.g.")
     ks = [k for v in out.values() for k in v]
     dup = sorted({k for k in ks if ks.count(k) > 1})
     if dup:
-        raise KeyframeError(f"{TAG} person {dup} is given to two pictures. 同一个人对了两张图：{dup} 号。")
+        raise KeyframeError(f"{TAG} person {dup} is given to two pictures.")
     return {p: sorted(v) for p, v in sorted(out.items())}
 
 
@@ -703,7 +702,7 @@ def cast(frames, min_s=CAST_MIN_S):
     -> [{"id", "first", "last", "side" (where first seen), "seen" s, "presence", "best" (frame index: largest, not
     at an edge)}]"""
     if not frames:
-        raise KeyframeError(f"{TAG} nobody was found in the video. 视频里没找到人。")
+        raise KeyframeError(f"{TAG} nobody was found in the video.")
     step = (frames[-1]["at"] - frames[0]["at"]) / (len(frames) - 1) if len(frames) > 1 else 1.0
     acc = {}
     for i, f in enumerate(frames):
@@ -723,7 +722,7 @@ def cast(frames, min_s=CAST_MIN_S):
                 a["_k"], a["best"] = k, i
     people = [a for a in acc.values() if a["n"] * step >= min_s - 1e-6]
     if not people:
-        raise KeyframeError(f"{TAG} nobody is seen clearly for {min_s:.0f} s in the video. 视频里没有清楚出现的人。")
+        raise KeyframeError(f"{TAG} nobody is seen clearly for {min_s:.0f} s in the video.")
     # people who show up within CAST_TOGETHER_S of each other count as appearing together: left to right (a viewer
     # sees one opening shot with two men, not "the one detected 0.7 s earlier")
     people.sort(key=lambda a: a["first"])
@@ -747,8 +746,7 @@ def auto_cast(people, pictures):
     -> {picture: person number}"""
     pics = sorted(pictures)
     if len(pics) > len(people):
-        raise KeyframeError(f"{TAG} {len(pics)} pictures but only {len(people)} people are seen clearly in the clip. "
-                            f"接了 {len(pics)} 张角色图，片子里只清楚出现 {len(people)} 个人。")
+        raise KeyframeError(f"{TAG} {len(pics)} pictures but only {len(people)} people are seen clearly in the clip.")
     return {p: [n] for n, p in enumerate(pics, 1)}
 
 
@@ -759,8 +757,7 @@ def resolve(mapping: dict, people: list) -> list:
     for p, ks in mapping.items():
         for k in (ks if isinstance(ks, (list, tuple)) else [ks]):
             if k > len(people):
-                raise KeyframeError(f"{TAG} only {len(people)} people are on the cast sheet, #{k} does not exist. "
-                                    f"演员表里只有 {len(people)} 个人，没有 {k} 号。")
+                raise KeyframeError(f"{TAG} only {len(people)} people are on the cast sheet, #{k} does not exist.")
             out.append((p, k, people[k - 1]["id"]))
     return out
 
@@ -936,7 +933,7 @@ def mark_dark(frames, light, rel=DARK_REL):
     spans.append((a, b))
     return [f"too dark for a keyframe (people lit below {rel:.0%} of the clip's usual {ref:.2f}): "
             + ", ".join(f"{frames[x]['at']:.2f}" + ("" if x == y else f"-{frames[y]['at']:.2f}") for x, y in spans)
-            + " s - the nearest lit frames are used. 太暗的帧不当关键帧，取前后最近的亮帧。"]
+            + " s - the nearest lit frames are used."]
 
 
 def score(frames, i, chosen_ids):
@@ -1227,8 +1224,7 @@ def ensure_identity(frames, moments, chosen, duration, min_h=ID_MIN_H, apart=ID_
                 and all(abs(f["at"] - t) >= apart for t in ts)]
         if not cand:
             warns.append(f"picture {p} (person #{k}) is never seen large and clear (best {have:.2f} of the frame height): "
-                         "the video may not look like this character in close-ups. 图{0} 在原片里一直没有大而清楚的"
-                         "镜头，近景可能不像。".format(p))
+                         "the video may not look like this character in close-ups.")
             continue
         best = max(cand, key=lambda i: (round(clear_height(frames[i], pid), 2), score(frames, i, ids)))
         out.append((best, "swap"))
@@ -1238,7 +1234,7 @@ def ensure_identity(frames, moments, chosen, duration, min_h=ID_MIN_H, apart=ID_
                      f"clear ({h:.2f} of the frame height; the others showed {have:.2f})")
         if h < min_h:
             warns.append(f"picture {p} (person #{k}) is at most {h:.2f} of the frame height in the clip: close-ups may not "
-                         "look like this character. 图{0} 在原片里最大也只有 {1:.2f} 画面高，近景可能不像。".format(p, h))
+                         "look like this character.")
     return sorted(out, key=lambda m: frames[m[0]]["at"]), added, notes, warns
 
 
@@ -1403,7 +1399,7 @@ def parse_redo(text, n):
     nums = [int(x) for x in re.findall(r"\d+", str(text or ""))]
     sel = sorted({k for k in nums if 1 <= k <= n})
     if nums and not sel:
-        raise KeyframeError(f"{TAG} redo: keyframes are numbered 1 to {n}. 重做的编号是 1 到 {n}。")
+        raise KeyframeError(f"{TAG} redo: keyframes are numbered 1 to {n}.")
     return sel or None
 
 
@@ -1436,7 +1432,7 @@ def parse_prompts(text, n):
                 out[cur] = (out[cur] + " " + line.strip()).strip()
     bad = [k for k in out if not 1 <= k <= n]
     if bad:
-        raise KeyframeError(f"{TAG} prompts: keyframes are numbered 1 to {n}, got {bad}. 提示词编号应为 1 到 {n}。")
+        raise KeyframeError(f"{TAG} prompts: keyframes are numbered 1 to {n}, got {bad}.")
     return {k: v for k, v in out.items() if v}
 
 
@@ -1528,14 +1524,18 @@ The folder _h3md/ is for the nodes - leave it as it is.
 """
 
 
+# 0.6.7 (user 22:06): the package TYPE comes first, so a folder of hundreds of packages sorts into groups
+KIND_PREFIX = {"initial_plan": "INIT", "keyframe_export": "KF", "multiswap_plan": "PLAN", "plan": "PLAN"}
+
+
 def stamp_name(folder, name, kind, ext, today=None):
-    """0.5.91 (user 22:52): '<name>_<kind>_<YYYYMMDD>_<NNN><ext>' in `folder`, NNN = next free number of that day
-    for that name and kind (any extension), so a package is never overwritten and the export / import / plan of one
-    run share date and number"""
+    """'<TYPE>_<name>_<YYYYMMDD>_<NNN><ext>' in `folder` (TYPE = INIT / KF / PLAN, see KIND_PREFIX; an unknown kind
+    is used as it is), NNN = next free number of that day for that type and name (any extension), so a package is
+    never overwritten.  (0.5.91 - 0.6.6: '<name>_<kind>_<date>_<NNN>')"""
     import datetime
     import os
     day = today or datetime.date.today().strftime("%Y%m%d")
-    pre = f"{name}_{kind}_{day}_"
+    pre = f"{KIND_PREFIX.get(kind, kind)}_{name}_{day}_"
     used = []
     if os.path.isdir(folder):
         for f in os.listdir(folder):
@@ -1567,7 +1567,7 @@ def plan_length(n_frames: int) -> int:
     """largest 5 + 17n not past the source's end (the Director would round UP and run past it)"""
     if n_frames < MIN_FRAMES:
         raise KeyframeError(f"{TAG} the video has {n_frames} frames; Remake needs at least {MIN_FRAMES} "
-                            f"({MIN_FRAMES / FPS:.2f} s). 视频太短。")
+                            f"({MIN_FRAMES / FPS:.2f} s).")
     return 5 + 17 * ((n_frames - 5) // 17)
 
 

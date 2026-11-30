@@ -64,11 +64,13 @@ try:
     from . import h3md_autosplit as AS   # H3MD autosplit (2026-10-27)
     from . import h3md_paths as PATHS    # v0.2.1: shared-ComfyUI path limits
     from . import h3md_window as WIN     # window-exp branch (2026-11-07)
+    from . import h3md_block_lora as BL  # 0.6.7: per-block LoRA tables (Advance)
 except ImportError:  # flat import (tests)
     import h3md_vram
     import h3md_autosplit as AS
     import h3md_paths as PATHS
     import h3md_window as WIN
+    import h3md_block_lora as BL
 
 LOG = logging.getLogger("H3MD")
 
@@ -414,8 +416,7 @@ def _remake_size(w: int, h: int, pw: int, ph: int, notes: list) -> tuple:
             # orientation wins, the panel's tier stays (1664x960 -> 960x1664, 2560x1472 -> 1472x2560)
             notes.append(f"multi-person swap: size {w}x{h} -> {h}x{w} (the plan is "
                          f"{'portrait' if ph > pw else 'landscape'})")
-            LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d to match the plan's orientation. "
-                        "多人互换：尺寸 %dx%d 改成 %dx%d，跟计划的横竖一致。", w, h, h, w, w, h, h, w)
+            LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d to match the plan's orientation.", w, h, h, w)
             return h, w
         return w, h
     if (pw, ph) in REMAKE_SIZES:
@@ -424,7 +425,7 @@ def _remake_size(w: int, h: int, pw: int, ph: int, notes: list) -> tuple:
         nw, nh = (960, 1664) if h > w else (1664, 960)
     notes.append(f"multi-person swap: size {w}x{h} -> {nw}x{nh} (Remake only runs at 1664x960 / 960x1664 / 2560x1472)")
     LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d (Remake was trained on 1664x960 / 960x1664 / "
-                "2560x1472). 多人互换：尺寸 %dx%d 自动改成 %dx%d（Remake 只认这几个尺寸）。", w, h, nw, nh, w, h, nw, nh)
+                "2560x1472).", w, h, nw, nh)
     return nw, nh
 
 
@@ -458,8 +459,7 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
     if int(width or 0) > 0 and int(height or 0) > 0 and pw > 0 and ph > 0 and (pw, ph) != (w, h):
         # 0.3.4: the node's width / height (usually wired from the Control Panel) win over the plan's size
         notes.append(f"size {w}x{h} from the node / Control Panel (the plan says {pw}x{ph}; the Control Panel wins)")
-        LOG.info("[H3MD Director] size %dx%d from the node / Control Panel; the plan's %dx%d is ignored. 尺寸以总控台为准"
-                 "（%dx%d），计划里的 %dx%d 不用。", w, h, pw, ph, w, h, pw, ph)
+        LOG.info("[H3MD Director] size %dx%d from the node / Control Panel; the plan's %dx%d is ignored.", w, h, pw, ph)
     if w <= 0 or h <= 0:
         raise ValueError("H3MD Director: width/height missing (set them in plan_json or on the node)")
     if w % SIZE_ALIGN or h % SIZE_ALIGN:
@@ -666,6 +666,10 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
         }
         if not seg["prompt"]:
             raise ValueError(f"H3MD Director: segment {n} has no prompt (segment prompt and globalPrompt empty)")
+        if s.get(BL.KEY) is not None:   # 0.6.7 Advance: this shot's changes to the film LoRA table (absent = none)
+            t = BL.normalize(s.get(BL.KEY), n, notes)
+            if t is not None:
+                seg[BL.KEY] = t
         if s.get("windowPrompts"):
             if window_mode is None:
                 notes.append(f"segment {n}: windowPrompts ignored (windowMode is off)")
@@ -836,6 +840,15 @@ def group_window_segments(segments: list, window_mode: dict, notes: list, contin
             notes.append(f"window mode: shot {seg['index'] + 1} has its own sound track (lock source / offset / mode "
                          f"differs from shot {cur[0]['index'] + 1}), so a new group starts there"
                          + ("" if int(seg["overlapIn"]) == 0 else " (it continues the previous shot: a seam there)"))
+            groups.append(cur)
+            cur = [seg]
+            continue
+        if not BL.same(cur[0], seg):
+            # 0.6.7 Advance: a group is ONE sampling run with one model, so a shot with other LoRAs starts a group
+            notes.append(f"window mode: shot {seg['index'] + 1} uses other LoRAs than shot {cur[0]['index'] + 1} "
+                         f"({BL.describe(seg.get(BL.KEY))}), so a new group starts there"
+                         + ("" if int(seg["overlapIn"]) == 0 else " (it continues the previous shot: a seam there - "
+                            "a hard cut there would avoid it)"))
             groups.append(cur)
             cur = [seg]
             continue

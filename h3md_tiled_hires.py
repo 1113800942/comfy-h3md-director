@@ -785,9 +785,7 @@ def _run(executor, state, req, stats, noise, latent_image, sampler, sigmas, deno
                 raise HighResOutOfMemory(
                     f"{_TAG} out of GPU memory in the high-res pass even with {tiles} strips and feed-forward chunking. "
                     "Lower the resolution or the segment length, use fewer / smaller reference images or videos, or "
-                    "start ComfyUI with --lowvram / --reserve-vram. "
-                    f"高清阶段显存不足：已切到 {tiles} 条并启用前馈分块仍放不下。请降低分辨率或缩短段长、减少参考素材，"
-                    "或用 --lowvram / --reserve-vram 启动 ComfyUI。") from exc
+                    "start ComfyUI with --lowvram / --reserve-vram.") from exc
             stats["retries"].append({"attempt": attempt, "tiles": tiles, "next": step})
             LOG.warning("%s CUDA out of memory in the high-res pass at %d strip(s) (attempt %d): %s. Recorded in the "
                         "local calibration; the low-res result is kept.", _TAG, tiles, attempt, step)

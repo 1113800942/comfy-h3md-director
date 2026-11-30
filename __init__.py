@@ -84,6 +84,11 @@ def _m_h3md_speed_patches():
     from . import h3md_speed_patches as m
     return m
 
+def _m_h3md_resolution():
+    from . import h3md_resolution as m
+    return m
+
+
 def _m_h3md_director_refmod():
     from . import h3md_director_refmod as m
     return m
@@ -108,6 +113,7 @@ for _name, _load in (
         ("h3md_live_preview", _m_h3md_live_preview),
         ("h3md_sigma_refiner", _m_h3md_sigma_refiner),
         ("h3md_speed_patches", _m_h3md_speed_patches),
+        ("h3md_resolution", _m_h3md_resolution),
         ("h3md_director_refmod", _m_h3md_director_refmod),
 ):
     try:
@@ -149,7 +155,7 @@ def _read_version():
 
 
 H3MD_VERSION = _read_version()
-for _k in ("H3MDDirectorRefMod", "H3MDDirector", "H3MDKeyframePrepare", "H3MDKeyframeExport", "H3MDKeyframeImport", "H3MDKeyframeRecast", "H3MDKeyframeRedo", "H3MDKeyframeAssemble"):   # display name only: node ids, widgets and caches unchanged
+for _k in ("H3MDDirectorAdvance", "H3MDInitialPlan", "H3MDResolution", "H3MDDirectorRefMod", "H3MDDirector", "H3MDKeyframePrepare", "H3MDKeyframeExport", "H3MDKeyframeImport", "H3MDKeyframeRecast", "H3MDKeyframeRedo", "H3MDKeyframeAssemble"):   # display name only: node ids, widgets and caches unchanged
     if _k in NODE_DISPLAY_NAME_MAPPINGS:
         NODE_DISPLAY_NAME_MAPPINGS[_k] = f"{NODE_DISPLAY_NAME_MAPPINGS[_k]} v{H3MD_VERSION}"
 logging.info("[H3MD] H3MD Director v%s loaded", H3MD_VERSION)

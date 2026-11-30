@@ -13,6 +13,7 @@
 //    tracker split off (a new number after a cut / turn / crossing): both numbers become one person.  A person still
 //    belongs to one picture only.
 import { app } from "../../scripts/app.js";
+import { L, isZh } from "./h3md_i18n.js";
 import { api } from "../../scripts/api.js";
 
 const IMPORT = "H3MDKeyframeImport";
@@ -101,7 +102,7 @@ export function parseCastMapping(text) {           // picture -> [person numbers
 export function castMappingText(map) {
   const lines = [];
   for (const p of Object.keys(map).map(Number).sort((a, b) => a - b))
-    for (const k of [...map[p]].sort((a, b) => a - b)) lines.push(`图${p}换${k}号`);
+    for (const k of [...map[p]].sort((a, b) => a - b)) lines.push(L(`picture ${p} -> ${k}`, `图${p}换${k}号`));
   return lines.join("\n");
 }
 

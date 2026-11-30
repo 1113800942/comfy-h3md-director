@@ -226,15 +226,14 @@ class H3MDLivePreviewWindow:
     CATEGORY = "MiniMax H3/H3MD"
     DESCRIPTION = ("Shows the H3MD Loop's live preview while a run samples: drop it anywhere (also outside the subgraph "
                    "that holds the Loop), no wires needed. Settings: live_preview / live_preview_from_step in H3MD Loop "
-                   "Options.\n跑的时候显示 H3MD Loop 的实时预览：放在画布任何地方都行（Loop 在子图里也行），不用连线。"
-                   "设置在 H3MD Loop Options 的 live_preview / live_preview_from_step。")
+                   "Options.")
 
     def noop(self):
         return ()
 
 
 NODE_CLASS_MAPPINGS = {"H3MDLivePreviewWindow": H3MDLivePreviewWindow}
-NODE_DISPLAY_NAME_MAPPINGS = {"H3MDLivePreviewWindow": "H3MD Live Preview 实时预览"}
+NODE_DISPLAY_NAME_MAPPINGS = {"H3MDLivePreviewWindow": "H3MD Live Preview"}
 
 
 def show(stage: str, step: int, total: int, denoised, shapes=None):

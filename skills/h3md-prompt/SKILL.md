@@ -414,7 +414,7 @@ depth or H3 mask repaint for this.
 **Local users: use the keyframe workflow (0.6.0).** `example_workflows/H3MD_Keyframe_MultiSwap_0.6.0.json`, two
 groups:
 1. **Keyframe Export**: H3MD Keyframe Prepare (numbering, cuts, moments - at least one keyframe in every shot)
-   + H3MD Keyframe Export write `<name>_keyframe_export_<date>_<no>.zip`.
+   + H3MD Keyframe Export write `KF_<name>_<date>_<no>.zip`.
    - **Cast panel**: Prepare guesses who gets which picture; the user checks it and drags lines from a picture to the
      numbered people. **One picture can take several numbers**: when the tracker split one person into two numbers
      (after a cut, a turn, a crossing), the user drags a second line from the same picture and both numbers become one
@@ -425,7 +425,7 @@ groups:
 2. An agent reads the package with **the H3MD keyframe skill (`skills/h3md-keyframe`)** and answers with a `.h3kf`
    (or `.json`) holding one MiniMax H3 Image prompt per keyframe.
 3. **Keyframe Import**: Import (button) -> Recast (H3 Image, ~25 s a keyframe) -> Compare (original | new). The Redo
-   node redoes single keyframes. Assemble writes `<name>_multiswap_plan_<date>_<no>.zip` for this Director.
+   node redoes single keyframes. Assemble writes `PLAN_<name>_<date>_<no>.zip` for this Director.
 
 Character descriptions are optional: the agent writing the keyframe prompts describes each character from the picture,
 head to toe, and **asks the user** for what the picture does not show but a keyframe needs (a half-body picture:
@@ -590,6 +590,33 @@ Picture number**. Define each Subject by look and by the performer it replaces; 
 - [ ] When the user wants to import: one valid plan JSON block whose lengths, overlaps, offsets and prompts match the shots above.
 - [ ] Plan .zip: `manifest.json` + `plan.json` + flat `media/` with every picture / song the plan names, no `workflow.json`.
 
+## 13b. Required check before handing over any plan package (hard gate)
+
+A plan package (`PLAN_...zip`, every revision included) is **not handed over** until all of this is done. No
+writing from memory or by feel; the package is checked, then delivered.
+
+1. **Read the three skills, item by item**: the official H3 format (`h3-prompt-writing`), this skill, and the task's
+   own skill (dance: `h3-dance-director`; fight: the fight director skill; keyframes: `h3md-keyframe`; motion copy:
+   `h3md-motion-copy`). Go through each prompt against each one.
+2. **Things that were missed before - check each by hand**:
+   - summary starts with the `[task type]` prefix; every `<Subject N>` / `<Audio N>` has a definition line and a
+     retention line; a picture that only defines a subject has no line of its own.
+   - A locked full song (`fully_copy`) is the whole audio: the soundscape says it is the only sound (no birds,
+     footsteps); if the song has vocals, say whether the person sings or not.
+   - A `[Shot N]` only where the camera really cuts to something new; same framing = one shot with timed actions.
+   - Camera in the official words (static shot, arc shot with small amplitude at slow speed, ...).
+   - Framing written so it cannot drift: shot size, where the frame cuts the body (feet in or out), face size.
+   - Dance: BPM **measured from the song**, actions on the real beat times, hit-stop freezes, "without slow motion",
+     the full outfit including the lower half.
+3. **Run the script** on the finished package and fix until it exits 0:
+   `python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance --shots 1` (`--task fight` / `none`;
+   `--shots` = the segments the task skill applies to). Then import it once (`h3md_plan_io.import_plan` or the
+   Director's Import plan) - 0 problems and no prompt format issues. The Director's import checks only the official
+   H3 format and the H3MD rules (the same as the script without `--task`); task skills are the writer's own check.
+4. **Hand over with the check table**: skill → item → result / what was changed. An item not met (for example the
+   350-500 word guide) is named in the table, never left out.
+5. Found a problem after a run? It was a check that should have caught it: add it to step 2 and to the script.
+
 ## 14. Ref Splice — ONLY when the user uses the H3MD Ref Splice node (0.6.2)
 
 **Read this part only when the user uses the `H3MD Ref Splice` node (cut several moves out of one reference video
@@ -678,3 +705,42 @@ give the rewritten prompts segment by segment for the user to paste into the Dir
 Known limit (tell the user when it applies): the plain reference swap can let the source person come back for about a
 second in a wild move with the face hidden (low on the floor); another seed rarely helps - cut that move shorter or use
 the multi-person swap (Remake).
+
+## 15. Advance - ONLY for an initial plan from the `H3MD Director Advance` node (0.6.7)
+
+**Read this part only when the user hands you an initial plan (`INIT_<name>_<date>_<NNN>.zip`, `"type":
+"h3md_initial_plan"`) or a plan whose shots carry `loras`. In every other case ignore this part completely** - the
+normal rules above (trigger words in `globalPrompt`, keep the workflow's global prompt) stay as they are.
+
+The user has already split the film into rough **blocks** on the Advance Director and set each block's LoRAs and
+strengths there. Do not ask them for LoRA names or per-block LoRAs - they are in the file.
+
+**1. Read the initial plan.** `film` = the Control Panel's LoRA lists (the film table). `blocks[k].loras` = what block k
+really uses (low / high pass, strength, `changed` = differs from the film table); `blocks[k].changes` = the block's
+own changes (this is what goes into the plan). Media ids, `globalPrompt` and the user's message = what the block should show. The
+initial plan carries **no prompt text** on purpose (an old one could be left over from an earlier plan): write
+every shot new; ask when a block's content is not clear. (Older packages may still have `note` = the old prompt:
+ignore it.) **Changing an existing plan is not this part:** the user exports it from the Director (Export plan ->
+`PLAN_` package with all prompts); change only the shots they name, keep every other shot exactly as it is, and
+hand back a new `PLAN_` package (next number). `loraInfo[name]` = sha256 and the trigger words found in the file (or none).
+
+**2. Trigger words.** Use `loraInfo[name].trigger`. The file name may also carry them (some users write the trigger
+and the recommended strength into the name). For a LoRA with none: look it up (search its sha256 on Civitai, or the
+name). Then list **in one message** the LoRAs still unknown and ask the user to paste each trigger or say "it has
+none"; wait for the answer before writing the plan. Do not ask about strengths - they are set.
+
+**3. Write the plan (normal rules 1-13 for every shot), plus:**
+- Every shot made from block k gets `"loras": <blocks[k].changes>` (copy it unchanged; `null` / missing = no key).
+  Splitting a block into several shots: each shot carries the same `loras`.
+- Each shot's trigger words go **at the start of that shot's prompt** (the triggers of every LoRA that is on in
+  that shot). Do not put them in `globalPrompt` (it reaches every shot); keep the user's `globalPrompt` as it is.
+- Where the LoRAs change between two shots the Director starts a new sampling run there. A style LoRA change
+  (e.g. photo-real to anime) needs a **hard cut** (`overlapIn` 0). A motion / camera LoRA change may continue
+  (`overlapIn` 22 or 39), then the continued shot must be longer than its overlap.
+- No continuous take (shots joined without a hard cut) longer than about **30 s**: put a hard cut (new angle, new
+  framing) at least every ~30 s, so small-RAM machines can split there without a seam.
+- Do not invent LoRAs, change strengths or add LoRAs the user did not set.
+
+**4. Before handing it over:** every shot of a block carries its block's `loras`; every LoRA that is on in a shot has
+its trigger in that shot's prompt (or the user said it has none); hard cut at every style-LoRA change; no take
+over ~30 s without a hard cut; continued shots longer than their overlap.

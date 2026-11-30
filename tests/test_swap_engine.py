@@ -139,7 +139,7 @@ class Isolation(unittest.TestCase):
             SWAP.require_remake_model(None, object(), object())
         msg = str(ctx.exception)
         self.assertIn("remake_model", msg)
-        self.assertIn("回落", msg)
+        self.assertIn("never a silent fallback", msg)
         low = object()
         high = object()
         with self.assertRaises(ValueError):

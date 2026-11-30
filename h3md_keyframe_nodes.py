@@ -62,10 +62,10 @@ def resolve_video(video: str) -> str:
     v = (video or "").strip().strip('"')
     if not v:
         raise K.KeyframeError(f"{TAG} write the source video's path inside ComfyUI's input folder "
-                              "(e.g. my_clips/dance.mp4). 填原片在 input 文件夹里的路径。")
+                              "(e.g. my_clips/dance.mp4).")
     p = v if os.path.isabs(v) else os.path.join(folder_paths.get_input_directory(), v)
     if not os.path.isfile(p):
-        raise K.KeyframeError(f"{TAG} video not found: {p}. 找不到原片。")
+        raise K.KeyframeError(f"{TAG} video not found: {p}.")
     return p
 
 
@@ -80,7 +80,7 @@ def source_clip(video=None, path=None, start_s=0.0, end_s=0.0, out_dir=None, ste
     start_s, end_s = max(0.0, float(start_s or 0.0)), max(0.0, float(end_s or 0.0))
     if end_s and end_s <= start_s:
         raise K.KeyframeError(f"{TAG} end_s ({end_s:g}) must be after start_s ({start_s:g}), or 0 for the end of "
-                              "the video. 结束秒要大于起始秒（0 = 到片尾）。")
+                              "the video.")
     src = None
     if video is not None:
         s = video.get_stream_source() if hasattr(video, "get_stream_source") else None
@@ -88,8 +88,7 @@ def source_clip(video=None, path=None, start_s=0.0, end_s=0.0, out_dir=None, ste
     elif path:
         src = path
     else:
-        raise K.KeyframeError(f"{TAG} connect a Load Video node (drag the source video into it). "
-                              "接一个「加载视频」节点，把原片拖进去。")
+        raise K.KeyframeError(f"{TAG} connect a Load Video node (drag the source video into it).")
     trim = start_s > 0 or end_s > 0
     if src is not None and not trim:
         return src
@@ -99,11 +98,11 @@ def source_clip(video=None, path=None, start_s=0.0, end_s=0.0, out_dir=None, ste
     if trim:
         if not hasattr(video, "as_trimmed"):
             raise K.KeyframeError(f"{TAG} cutting a part (start_s / end_s) needs a newer ComfyUI (Trim Video); "
-                                  "update ComfyUI. 截取片段需要更新 ComfyUI。")
+                                  "update ComfyUI.")
         part = video.as_trimmed(start_s, (end_s - start_s) if end_s else 0.0)
         if part is None:
             raise K.KeyframeError(f"{TAG} could not cut {start_s:g}-{end_s or 'end'} s from the video "
-                                  f"(it is {video.get_duration():.2f} s long). 截取失败，检查起止秒。")
+                                  f"(it is {video.get_duration():.2f} s long).")
         video = part
     os.makedirs(out_dir, exist_ok=True)
     base = os.path.splitext(os.path.basename(src))[0] if src else (stem or "source")
@@ -306,7 +305,7 @@ def load_sam3():
     path = folder_paths.get_full_path("checkpoints", SAM3_CKPT)
     if not path:
         raise FileNotFoundError(f"{TAG} SAM3 checkpoint '{SAM3_CKPT}' not found in models/checkpoints (ComfyUI's core "
-                                "SAM3.1, used to find and follow the people). 缺 SAM3.1 模型。")
+                                "SAM3.1, used to find and follow the people).")
     out = comfy.sd.load_checkpoint_guess_config(path, output_vae=False, output_clip=True,
                                                 embedding_directory=folder_paths.get_folder_paths("embeddings"))
     return out[0], out[1]
@@ -678,14 +677,13 @@ class H3MDKeyframePrepare:
 
     @classmethod
     def INPUT_TYPES(cls):
-        pics = {f"picture_{i}": ("IMAGE", {"tooltip": f"Character picture {i} (图{i}): the look this person gets."})
+        pics = {f"picture_{i}": ("IMAGE", {"tooltip": f"Character picture {i}: the look this person gets."})
                 for i in range(1, 6)}
         return {
             "required": {
                 "video": ("STRING", {"default": "", "tooltip":
                                      "Only when no Load Video node is connected to source_video: the source video's "
-                                     "path inside ComfyUI's input folder (older workflows). 没接加载视频时才用：原片在 "
-                                     "input 里的路径。"}),
+                                     "path inside ComfyUI's input folder (older workflows)."}),
                 "mapping": ("STRING", {"multiline": True, "default": "", "tooltip":
                                        "Empty = automatic (recommended): picture 1 goes to the first person who "
                                        "appears in the clip, picture 2 to the next, and so on; once given, a person "
@@ -693,7 +691,7 @@ class H3MDKeyframePrepare:
                                        "themselves. The cast sheet (people_sheet) shows who got which picture. To "
                                        "choose yourself: after a run click the people on the buttons below (first "
                                        "click = picture 1 ...) and run again (the tracking is reused: seconds), or "
-                                       "write '图1换3号' / 'picture 1 -> 3'. 留空 = 自动；跑一次后点下面的人来挑。"}),
+                                       "write e.g. 'picture 1 -> 3'."}),
                 "descriptions": ("STRING", {"multiline": True, "default": "", "tooltip":
                                             "Optional. Leave empty: the AI that writes the keyframe prompts "
                                             "describes every character from its picture and asks you what the picture "
@@ -703,13 +701,13 @@ class H3MDKeyframePrepare:
                                             "it is. English."}),
                 "people_at_start": ("STRING", {"multiline": True, "default": "", "tooltip":
                                     "Optional: one line per person of the cast sheet (#1, #2 ... = order of first appearance), what "
-                                    "they look like now (e.g. 'the woman with wavy dark-brown hair in a red crop top'). "
-                                    "Helps the Remake prompt keep the others. 可选：原片里从左到右每人一行，现在的样子。"}),
+                                    "they look like now (e.g. 'the woman with wavy dark-brown hair in a red crop top'). Helps the "
+                                    "Remake prompt keep the others."}),
                 "max_gap_s": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 60.0, "step": 0.5, "tooltip":
                                         "0 (default) = keyframes only where the picture needs one: the start, a shot "
                                         "cut, a person coming in or back, people changing places, one large clear "
                                         "one per person. A number = also never more than this many seconds apart "
-                                        "(for a long stretch that drifts). 0 = 只在画面需要时放关键帧。"}),
+                                        "(for a long stretch that drifts)."}),
                 "threshold": ("FLOAT", {"default": 0.4, "min": 0.05, "max": 0.95, "step": 0.05,
                                         "tooltip": "SAM3 detection threshold for 'person'"}),
                 "max_people": ("INT", {"default": 8, "min": 1, "max": 20}),
@@ -717,13 +715,12 @@ class H3MDKeyframePrepare:
             # 0.5.5 (appended last; old workflows keep the typed path): drag the video into a Load Video node
             "optional": dict(pics, source_video=("VIDEO", {"tooltip":
                              "The source video: connect a Load Video node and drag the file into it. When it is "
-                             "connected the 'video' path box is ignored. 原片：接「加载视频」节点，把视频拖进去。"}),
+                             "connected the 'video' path box is ignored."}),
                              start_s=("FLOAT", {"default": 0.0, "min": 0.0, "max": 36000.0, "step": 0.1,
-                                                "tooltip": "Recast only from this second on (0 = from the start). "
-                                                           "只换这一秒之后的部分。"}),
+                                                "tooltip": "Recast only from this second on (0 = from the start)."}),
                              end_s=("FLOAT", {"default": 0.0, "min": 0.0, "max": 36000.0, "step": 0.1,
                                               "tooltip": "...up to this second (0 = to the end). The part is cut with "
-                                                         "its sound and becomes the plan's source. 到这一秒（0 = 片尾）。"})),
+                                                         "its sound and becomes the plan's source."})),
         }
 
     RETURN_TYPES = ("IMAGE", "H3MD_KEYFRAME_JOB", "IMAGE", "STRING")
@@ -748,18 +745,16 @@ class H3MDKeyframePrepare:
         mp = K.parse_mapping(mapping)
         for p in mp:
             if pics.get(f"picture_{p}") is None:
-                raise K.KeyframeError(f"{TAG} picture {p} is used in the mapping but picture_{p} is not connected. "
-                                      f"图{p} 没接。")
+                raise K.KeyframeError(f"{TAG} picture {p} is used in the mapping but picture_{p} is not connected.")
         # 0.5.91 (user 01:52): no mapping = every connected picture, given out in order of first appearance
         picset = sorted(mp) if mp else sorted(i for i in range(1, 6) if pics.get(f"picture_{i}") is not None)
         if not picset:
-            raise K.KeyframeError(f"{TAG} connect at least one character picture (picture_1 ...). 至少接一张角色图。")
+            raise K.KeyframeError(f"{TAG} connect at least one character picture (picture_1 ...).")
         descs = K.parse_descriptions(descriptions, picset)
         # 0.5.91 (02:49): an old mapping text left in the box silently dropped pictures 4 and 5
         unused = [i for i in range(1, 6) if mp and pics.get(f"picture_{i}") is not None and i not in mp]
         pre_warns = ([f"picture(s) {unused} are connected but not in 'mapping', so they are not used. Clear 'mapping' "
-                      "for automatic, or drag them to people on the cast panel. 有接上但没写进 mapping 的图："
-                      f"{unused}，没有用上。"] if unused else [])
+                      "for automatic, or drag them to people on the cast panel."] if unused else [])
         looks = {k: s for k, s in enumerate(K.parse_people(people_at_start), 1)}
         import folder_paths
         typed = resolve_video(video) if source_video is None else None
@@ -887,12 +882,11 @@ class H3MDKeyframePrepare:
         if reid_unsure and face_app() is None:
             warnings.append("people were lost after cuts and InsightFace is not installed: with it (models/insightface/"
                             "models/antelopev2 or buffalo_l, as for ReActor / PuLID) people are told apart by their "
-                            "faces. 装上 InsightFace 可以按人脸认人。")
+                            "faces.")
         for u in reid_unsure:
             warnings.append(f"at {u['at']:.1f} s a person came back (after a cut, a blackout or a turn) who could be "
                             f"any of tracks {[c[0] for c in u['candidates']]} (look {[c[1] for c in u['candidates']]}): "
-                            "not joined. Move start_s / end_s past this moment if someone is then missed. "
-                            "这里有人重新出现但认不出是谁，没有接上。")
+                            "not joined. Move start_s / end_s past this moment if someone is then missed.")
         seen_last = {pid: max([f["at"] for f in frames if any(w[0] == pid for w in f["who"])] or [0.0])
                      for pid in ids}
         for p, k, pid in chosen:
@@ -965,7 +959,7 @@ class H3MDKeyframePrepare:
             LOG.warning("%s %s", TAG, w)
         LOG.info("%s %d keyframes, %d people to recast", TAG, len(job_moments), len(pictures))
         if not pictures:
-            raise K.KeyframeError(f"{TAG} none of the chosen people was found at any keyframe. 一个要换的人都没找到。")
+            raise K.KeyframeError(f"{TAG} none of the chosen people was found at any keyframe.")
         cast_ui = {"pictures": picset, "people": [
             {"person": n, "first": round(a["first"], 1), "last": round(a["last"], 1),
              "picture": next((p for p, k, _ in links if k == n), None)} for n, a in enumerate(people, 1)]}
@@ -988,7 +982,7 @@ class H3MDKeyframeAssemble:
             "required": {
                 "job": ("H3MD_KEYFRAME_JOB", {"tooltip": "From H3MD Keyframe 1b: Recast (the job with the keyframes)"}),
                 "name": ("STRING", {"default": "multiswap", "tooltip": "Plan name (English, no spaces): keyframes go to input/"
-                                    "H3MD_keyframes/<name>/, the zip to output/H3MD_plans/<name>_multiswap_plan_"
+                                    "H3MD_keyframes/<name>/, the zip to output/H3MD_plans/PLAN_<name>_"
                                     "<date>_<number>.zip (never overwritten)"}),
                 "save_zip": ("BOOLEAN", {"default": True, "tooltip": "Also write the plan zip (source video + "
                                          "keyframes + plan) for the Director's Import plan / RunningHub."}),
@@ -1010,8 +1004,7 @@ class H3MDKeyframeAssemble:
         import folder_paths
         from PIL import Image
         if not job.get("recast_frames"):
-            raise K.KeyframeError(f"{TAG} no keyframes in the job: connect H3MD Keyframe 1b: Recast's job output. "
-                                  "请接 Recast 的 job 输出。")
+            raise K.KeyframeError(f"{TAG} no keyframes in the job: connect H3MD Keyframe 1b: Recast's job output.")
         name = _plan_io().safe_name(name or "multiswap", "multiswap")
         W, H = job["size"]
         inp = folder_paths.get_input_directory()
@@ -1070,7 +1063,7 @@ class H3MDKeyframeExport:
                 "pictures": ("IMAGE", {"tooltip": "Prepare's pictures output"}),
                 "name": ("STRING", {"default": "multiswap", "tooltip":
                                     "Package name (English, no spaces): output/H3MD_keyframes/"
-                                    "<name>_keyframe_export_<date>_<number>.zip - never overwritten."}),
+                                    "KF_<name>_<date>_<number>.zip - never overwritten."}),
             }
         }
 
@@ -1095,7 +1088,7 @@ class H3MDKeyframeExport:
         todo = [m for m in job["moments"] if m["items"]]
         zp = K.stamp_name(_pkg_dir(), name, EXPORT_KIND, ".zip")
         stem = os.path.splitext(os.path.basename(zp))[0]
-        imp = stem.replace("_" + EXPORT_KIND + "_", "_" + IMPORT_KIND + "_")
+        imp = stem + "_answer"   # 0.6.7: KF_<name>_<date>_<NNN>_answer.h3kf, sorts next to its package
         os.makedirs(os.path.dirname(zp), exist_ok=True)
         req, saved, n, shown, labels = [], {}, 0, [], []
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1168,7 +1161,7 @@ def read_package(path):
             stem = ""
         if not stem:
             raise K.KeyframeError(f"{TAG} {os.path.basename(path)} does not say which export package it answers "
-                                  '("package": "<name>_keyframe_export_<date>_<number>"). Ask the AI for the .h3kf '
+                                  '("package": "KF_<name>_<date>_<number>"). Ask the AI for the .h3kf '
                                   "file, or add the package name.")
         zpath = os.path.join(_pkg_dir(), os.path.basename(stem) + ".zip")
         if not os.path.isfile(zpath):
@@ -1272,8 +1265,7 @@ class H3MDKeyframeImport:
             raise K.KeyframeError(
                 f"{TAG} the answer does not describe character picture(s) {missing}: ask the AI to add "
                 '"characters": {"N": "one sentence, head to toe"} to prompts.json (the numbers of '
-                "character_picture_N.png), or write their descriptions on Prepare. 回包里缺角色图 "
-                f"{missing} 的描述，请让 AI 在 prompts.json 里补上 characters。")
+                "character_picture_N.png), or write their descriptions on Prepare.")
         shown = [job["frames"][m["at"]] for m in todo]
         labels = [f"#{k}  {m['at']:.2f} s" for k, m in enumerate(todo, 1)]
         info = (f"{os.path.basename(path)}: {len(todo)} keyframes, prompts for {sorted(given)}"
@@ -1385,7 +1377,7 @@ class H3MDKeyframeRecast:
         need = sum(len(m["items"]) for m in job["moments"])
         if len(pics) != need:
             raise K.KeyframeError(f"{TAG} {len(pics)} picture(s) for {need} recast person(s): connect Prepare's "
-                                  "pictures. 请接上 Prepare 的 pictures。")
+                                  "pictures.")
         W, H = job["size"]
         gw, gh = K.h3_size(W, H, mp=mp)
         todo = [m for m in job["moments"] if m["items"]]

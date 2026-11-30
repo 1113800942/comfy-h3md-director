@@ -885,6 +885,13 @@ def temp_directory():
     return folder_paths.get_temp_directory()
 
 
+def lowres_prefix(filename_prefix, info) -> str:
+    """0.6.7 试镜 low-res only: the saved file gets '_lowres' after the usual name, so trial takes can be told apart
+    from finished videos when comparing (the counter numbering stays ComfyUI's own)."""
+    p = str(filename_prefix or "")
+    return p + "_lowres" if isinstance(info, dict) and info.get("lowres") and not p.endswith("_lowres") else p
+
+
 def save_path(filename_prefix, output_folder, width, height, ext="mp4", temp=False):
     """-> (full path, filename, subfolder for /view or None when outside ComfyUI's folder, 'output' | 'temp').
     temp (save_output off): ComfyUI's temp folder, output_folder ignored."""
@@ -934,12 +941,9 @@ DRIFT_INPUTS = {
                       "back segment by segment. A hard cut starts a new reference; inside a shot a segment whose "
                       "brightness, colour or layout clearly changed (night falls, a new room, someone walks in) is "
                       "left alone and becomes the new reference. Shots of 1-2 segments are not touched. The cache is "
-                      "not changed: switch off and save again to compare. Decisions: <video>_drift.json.\n"
-                      "auto：保存时把一段段累积的漂移（饱和度变高、画面变软）拉回来。硬切换新参照；同一镜头里亮度、"
-                      "色调或构图明显变了的段（天黑、换地方、有人进来）不调，并成为新参照；1-2 段的短镜头不动。"
-                      "缓存不变：关掉再存一次就能对比。每段的判断写在 <视频>_drift.json。"}),
+                      "not changed: switch off and save again to compare. Decisions: <video>_drift.json."}),
     "drift_strength": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip":
-                       "drift_correct = auto: 1 = match the reference, 0.5 = half way. 校正力度。"}),
+                       "drift_correct = auto: 1 = match the reference, 0.5 = half way."}),
 }
 
 
@@ -1258,8 +1262,8 @@ class H3MDSaveVideoInterp:
         src = SegmentSource(info)
         w, h, n_est = src.w, src.h, src.total
         src.close()
-        path, file, subfolder, kind = save_path(filename_prefix, output_folder, w, h, EXTENSIONS[fmt],
-                                                temp=not save_output)
+        path, file, subfolder, kind = save_path(lowres_prefix(filename_prefix, info), output_folder, w, h,
+                                                EXTENSIONS[fmt], temp=not save_output)
         meta = None
         try:
             from comfy.cli_args import args

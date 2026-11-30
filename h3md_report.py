@@ -28,8 +28,8 @@ _TAG = "[H3MD Report]"
 REPORT_SUBDIR = "H3MD_reports"
 MAX_LINES = 4000
 SEV = {"error": 0, "warn": 1, "info": 2}
-CATEGORIES = {"env": "environment 环境", "settings": "settings 设置", "plan": "plan 计划",
-              "skill": "prompt skill rule 不符合 skill", "run": "run error 运行出错"}
+CATEGORIES = {"env": "environment", "settings": "settings", "plan": "plan",
+              "skill": "prompt skill rule", "run": "run error"}
 
 # H3MD-related node packs: (label, marker node classes) - nothing else is listed
 PACKS = [
@@ -528,37 +528,37 @@ def _settings_part(workflow, plan, include_prompts, env):
 
 def to_markdown(r: dict) -> str:
     e = r["environment"]
-    L = [f"# H3MD diagnostic report / 诊断报告", "",
+    L = [f"# H3MD diagnostic report", "",
          f"Created {r['created']} · H3MD {e.get('h3md')} · prompts {'included' if r['prompts_included'] else 'left out'}",
          "", "> Privacy: no user or computer names, no folders, no pictures / videos / audio; paths are cut to file "
-             "names. 不含用户名、电脑名、文件夹和任何图片视频音频；路径只留文件名。", ""]
-    L += ["## 1. Summary 结论", ""]
+             "names.", ""]
+    L += ["## 1. Summary", ""]
     if not r["findings"]:
-        L += ["No problems found. 没有发现问题。", ""]
+        L += ["No problems found.", ""]
     else:
-        L += ["| | category 类别 | where 位置 | finding 问题 |", "|---|---|---|---|"]
+        L += ["| | category | where | finding |", "|---|---|---|---|"]
         icon = {"error": "❌", "warn": "⚠️", "info": "ℹ️"}
         for f in r["findings"]:
             L.append(f"| {icon.get(f['sev'], '')} | {CATEGORIES.get(f['cat'], f['cat'])} | {f['where']} | "
                      f"{str(f['text']).replace('|', '/').replace(chr(10), ' ')} |")
         L.append("")
     L += _settings_md(r)
-    L += ["## 2. Environment 环境", ""]
+    L += ["## 2. Environment", ""]
     for k in ("comfyui", "frontend", "python", "torch", "cuda", "os", "gpu", "vram_total_gb", "vram_free_now_gb",
               "vram_peak_reserved_gb", "vram_peak_allocated_gb", "ram_total_gb", "ram_free_now_gb", "vram_mode",
               "comfy_reserved_gb", "comfy_flags"):
         if k in e:
             L.append(f"- **{k}**: {e[k]}")
-    L += ["", "| node pack 节点包 | installed 已装 | version 版本 |", "|---|---|---|"]
+    L += ["", "| node pack | installed | version |", "|---|---|---|"]
     for p in e.get("node_packs") or []:
         L.append(f"| {p['pack']} | {'yes' if p['installed'] else 'no'} | {p['version'] or ''} |")
-    L += ["", "Models the workflow uses 工作流用到的模型:", ""]
+    L += ["", "Models the workflow uses:", ""]
     for m in r["models"]:
         L.append(f"- {m['name']}: {'found (' + str(m.get('folder')) + ')' if m.get('found') else 'NOT FOUND' if m.get('found') is False else '?'}")
     s = r["plan_summary"]
-    L += ["", "## 3. Plan 计划", "", "- " + ", ".join(f"{k}: {v}" for k, v in s.items()), "",
-          "Full plan: plan.json · every node and setting 全部节点和参数: settings.md / settings.json", ""]
-    L += ["## 4. Recent runs 最近的运行", ""]
+    L += ["", "## 3. Plan", "", "- " + ", ".join(f"{k}: {v}" for k, v in s.items()), "",
+          "Full plan: plan.json · every node and setting: settings.md / settings.json", ""]
+    L += ["## 4. Recent runs", ""]
     for i, run in enumerate(r["recent_runs"], 1):
         L.append(f"- run {i}: {run.get('status')} {str(run.get('seconds', '?')) + ' s' if run.get('seconds') else ''}"
                  f"{' (interrupted)' if run.get('interrupted') else ''}")
@@ -566,7 +566,7 @@ def to_markdown(r: dict) -> str:
             er = run["error"]
             L += [f"  - error in **{er.get('node_type')}** (node {er.get('node_id')}): {er.get('type')}: {er.get('message')}",
                   "", "```text", er.get("traceback") or "", "```"]
-    L += ["", "## 5. Log 日志 (H3MD lines + errors)", "", "```text"] + r["log"][-600:] + ["```", ""]
+    L += ["", "## 5. Log (H3MD lines + errors)", "", "```text"] + r["log"][-600:] + ["```", ""]
     return "\n".join(L)
 
 
@@ -578,29 +578,29 @@ def _cell(v, n=120):
 def _settings_md(r: dict) -> list:
     L = []
     if r.get("key_switches"):
-        L += ["## 1a. Key switches 关键开关", "", "| switch 开关 | value 值 |", "|---|---|"]
+        L += ["## 1a. Key switches", "", "| switch | value |", "|---|---|"]
         L += [f"| {k} | {_cell(v, 200)} |" for k, v in r["key_switches"]]
         L.append("")
     d = r.get("settings_diff")
     if d is not None:
-        L += [f"## 1b. Differences from the example workflow 和示例工作流不同的地方", "",
-              f"Compared with 对照: `{r.get('example_workflow')}` (the shipped example closest to this workflow 随包示例里最像的一个)", ""]
+        L += [f"## 1b. Differences from the example workflow", "",
+              f"Compared with: `{r.get('example_workflow')}` (the shipped example closest to this workflow)", ""]
         if not any(d.get(k) for k in ("switched", "missing", "added", "changed")):
-            L += ["Same as the example (apart from per-run values) 和示例一样（每次运行会变的值除外）", ""]
+            L += ["Same as the example (apart from per-run values)", ""]
         if d.get("switched"):
-            L += ["**Nodes switched on / off 开关不同的节点**", "", "| node 节点 | example 示例 | here 这里 |", "|---|---|---|"]
+            L += ["**Nodes switched on / off**", "", "| node | example | here |", "|---|---|---|"]
             L += [f"| {_cell(x['node'])} | {x['example']} | **{x['now']}** |" for x in d["switched"]] + [""]
         if d.get("changed"):
-            L += ["**Changed settings 改过的参数**", "", "| node 节点 | parameter 参数 | example 示例 | here 这里 |",
+            L += ["**Changed settings**", "", "| node | parameter | example | here |",
                   "|---|---|---|---|"]
             L += [f"| {_cell(x['node'])} | {x['param']} | {_cell(x['example'])} | **{_cell(x['now'])}** |"
                   for x in d["changed"]] + [""]
         if d.get("missing"):
-            L += ["**In the example, not here 示例里有、这里没有**: " + "; ".join(_cell(x["node"]) for x in d["missing"]), ""]
+            L += ["**In the example, not here**: " + "; ".join(_cell(x["node"]) for x in d["missing"]), ""]
         if d.get("added"):
-            L += ["**Added here 这里多加的**: " + "; ".join(f"{_cell(x['node'])} ({x['state']})" for x in d["added"]), ""]
+            L += ["**Added here**: " + "; ".join(f"{_cell(x['node'])} ({x['state']})" for x in d["added"]), ""]
         if d.get("run"):
-            L += ["Per-run values 本次运行的值 (normal 正常): " + "; ".join(
+            L += ["Per-run values (normal): " + "; ".join(
                 f"{x['param']} = {_cell(x['now'], 60)}" for x in d["run"][:40]), ""]
     return L
 

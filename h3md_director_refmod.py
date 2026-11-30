@@ -760,12 +760,51 @@ try:
 except Exception as _exc:  # never blocks node loading
     LOG.warning("[H3MD] RefMod routes not registered: %s", _exc)
 
+
+class H3MDDirectorAdvance(H3MDDirectorRefMod):
+    """0.6.7 H3MD Director Advance: the same Director (same code, same plan format, same outputs), plus a LoRA table
+    per shot in the editor and the 'initial plan' export for the AI.  Shot tables are segment 'loras' (changes to the
+    Control Panel's film table, see h3md_block_lora); the Loop applies them.  The simple Director stays unchanged."""
+    DESCRIPTION = ("H3MD Director Advance: the H3MD Director plus a LoRA table per shot (changes to the Control "
+                   "Panel's LoRA lists). Connect like the H3MD Director; the H3MD Initial Plan node next to it makes "
+                   "the initial plan for your AI.")
+
+
+class H3MDInitialPlan:
+    """0.6.7 Advance: makes the initial plan package for the AI with a button (like the keyframe export): the
+    Advance Director's blocks with their own media and the LoRAs that are on.  The work is done by the button (route
+    /h3md/block_lora/initial_plan); running the workflow does nothing here."""
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "plan": (D.PLAN_TYPE, {"tooltip": "From H3MD Director Advance (plan output). Only shows which Director."}),
+            "name": ("STRING", {"default": "H3MD", "tooltip":
+                     "Package name (English, no spaces): output/H3MD_plans/INIT_<name>_<date>_<number>.zip, "
+                     "never overwritten."}),
+        }}
+
+    RETURN_TYPES = ()
+    FUNCTION = "noop"
+    CATEGORY = D.CATEGORY
+    DESCRIPTION = ("H3MD Initial Plan (Advance): click its button to save the initial plan for your AI - every block "
+                   "with its own media and the LoRAs that are on - as one zip in output/H3MD_plans, with the full path "
+                   "and a copy button. No need to run the workflow.")
+
+    def noop(self, plan=None, name="H3MD"):
+        return ()
+
+
 NODE_CLASS_MAPPINGS = {
+    "H3MDInitialPlan": H3MDInitialPlan,
+    "H3MDDirectorAdvance": H3MDDirectorAdvance,
     "H3MDDirectorRefMod": H3MDDirectorRefMod,
     "H3MDLoopSamplerRefMod": H3MDLoopSamplerRefMod,
     "H3MDSegmentEncodeRefMod": H3MDSegmentEncodeRefMod,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
+    "H3MDDirectorAdvance": "H3MD Director Advance",
+    "H3MDInitialPlan": "H3MD Initial Plan",
     "H3MDDirectorRefMod": "H3MD Director + RefMod",
     "H3MDLoopSamplerRefMod": "H3MD Loop Sampler + RefMod",
     "H3MDSegmentEncodeRefMod": "H3MD Segment Encode + RefMod",

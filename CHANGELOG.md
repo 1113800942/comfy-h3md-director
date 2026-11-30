@@ -2,6 +2,57 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.7] - 2026-11-30
+
+### Added / 新增
+- **Per-shot LoRA: `H3MD Director Advance`** (GitHub request). A new workflow and Director node: every shot has its
+  own LoRA table - tick + strength on top of the Control Panel's film-wide lists, changed rows highlighted, a new shot
+  starts with the previous shot's ticks. The plan stores per-block LoRA tables; the Loop applies them per segment, a
+  change of LoRA set ends a seamless window there, and the cache key includes the LoRA set (only the changed group and
+  the groups continued from it rerun). The simple / Remake workflows and the normal Director are unchanged.
+  每段独立 LoRA：新的 Advance 工作流和导演台节点，每个镜头一张 LoRA 表（在全片表上勾选 + 调强度，改过的高亮）；
+  LoRA 组合变化处无接缝长视频自动断组；缓存按 LoRA 组合区分。清爽版、Remake 和原导演台不变。
+- **`H3MD Initial Plan` node**: one button saves `INIT_<name>_<date>_<NNN>.zip` for an AI - each block's media, the
+  ticked LoRAs and strengths, file names + SHA256, trigger words found locally (H3MD's list, LoRA Manager / Civitai
+  sidecar files) - and copies the path. Always clean: no prompt text from earlier runs. The AI writes the prompts
+  (skill section 15) and returns a `PLAN_` package.
+  初始计划节点：一键保存给 AI 的初始包（素材、勾上的 LoRA、强度、哈希、本机找到的触发词）并复制路径；不带旧提示词。
+- **Trial, low-res only** (GitHub request): a checkbox above the Control Panel's trial row. Ticked, the trial segment
+  runs only the low-res pass and is saved as `..._lowres.mp4`; unticked, low + high res as before. Either way the
+  result is cached and reused by the full run.
+  试镜只跑低清：总控台试镜上面一个勾选框；结果进缓存，正式跑复用。
+- **`H3MD Resolution` node**: aspect-ratio presets, custom ratio or custom size, short side / long side / megapixels,
+  snap off / 8 / 16 / 32 / 64, live preview, sums in the boxes (`1024*1.5`). Wired to the Control Panel in every
+  example workflow; Import plan writes the plan's size into it (a later change by hand wins). Design after the
+  AspectRatio node of ComfyUI-Dehypnotic (MIT, LICENSES/Dehypnotic-MIT.txt), own code.
+  分辨率节点：比例 / 大小 / 对齐倍数，接在总控台上，导入计划包时跟着计划改。
+- **Prompt check on Import plan**: the prompts are checked against the official H3 format and the H3MD rules (six
+  fields or base fields in order, the `[task type]` summary prefix, every `<Subject N>` / `<Audio N>` defined and in
+  retention, shot numbers and times inside the shot, continuation wording, locked audio). Findings are listed, nothing
+  is blocked; **Copy for AI** copies a message asking the AI to rewrite those shots as a new `PLAN_` package (next free
+  number, never overwriting). Task skills (dance, fight ...) are not checked by the Director.
+  导入计划包时检查提示词（只查 H3 官方格式和 H3MD 规则），可一键复制一段话给 AI 重写。
+- `skills/h3md-prompt/check_prompts.py` (same rules + `--task dance|fight`, `--shots`) and section 13b of the skill:
+  a plan package is checked against the official H3 skill, the H3MD skill and the task skill before it is handed over.
+  skill 第 13b 节：交计划包前必须按三层 skill 检查，并跑检查脚本。
+
+### Changed / 变更
+- **Package names start with their type**: `INIT_` (initial plan), `KF_` (keyframe export; the AI's answer
+  `KF_..._answer.h3kf`), `PLAN_` (any plan to import, Export plan included), then `<name>_<YYYYMMDD>_<NNN>`.
+  包名以类型开头：INIT_ / KF_ / PLAN_。
+- **One language per text**: node texts, buttons, tooltips and messages are English, with a Chinese localization that
+  follows ComfyUI's language setting (`locales/zh/nodeDefs.json`, the Director, Control Panel, Advance and import
+  dialogs); logs, errors and the report are English. Example workflow titles are English.
+  界面文字不再中英混排：英文为主，中文跟随 ComfyUI 语言切换；日志和报错只用英文。
+- Example workflows: the size reference table note is replaced by the `H3MD Resolution` node (simple, Advance,
+  Remake); the full `H3MD Director.json` uses it instead of the Dehypnotic AspectRatio node (one dependency less).
+  示例工作流：尺寸参考表换成分辨率节点；完整版不再需要 Dehypnotic。
+
+### Fixed / 修复
+- Control Panel: after switching tabs or lists the LoRA list could be cut off at the bottom (the node now follows the
+  height of its content).
+  总控台切换页签后 LoRA 列表被截断。
+
 ## [0.6.6] - 2026-11-28
 
 ### Added / 新增

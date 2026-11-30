@@ -212,7 +212,7 @@ class EndToEnd(unittest.TestCase):
             subj = S.subject_lines({"people": [{"first": 0.0, "side": "left"}, {"first": 0.0, "side": "right"}]},
                                    [(1, 2)])
             res = S.export(src, BASIC.replace("subject:", "#subject:"), out, "my_splice", {1: pic}, subj)
-            self.assertTrue(res["stem"].startswith("my_splice_") and res["stem"].endswith("_001"))
+            self.assertTrue(res["stem"].startswith("PLAN_my_splice_") and res["stem"].endswith("_001"))
             self.assertTrue(os.path.isfile(res["zip"]) and os.path.isfile(res["preview"]))
             info = S.probe(res["preview"])
             self.assertAlmostEqual(info["duration"] * 24, 48 + 39 + 114 + S.END_PAD, delta=1.5)

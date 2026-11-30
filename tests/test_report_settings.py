@@ -76,8 +76,8 @@ def test_findings_and_key_switches():
     assert any(f["sev"] == "warn" and "tiling is off" in f["text"] for f in F)
     assert any(f["sev"] == "error" and "Remake model loader is missing" in f["text"] for f in F)
     keys = dict(RS.key_switches(user, {"windowMode": {"length": 175}}))
-    assert keys["High-res tiling 高清分块"] is False and keys["Seamless long video 无接缝长视频 (plan)"] is True
-    assert keys["Semantic bridge 语义桥"].startswith("not in workflow")
+    assert keys["High-res tiling"] is False and keys["Seamless long video (plan)"] is True
+    assert keys["Semantic bridge"].startswith("not in workflow")
 
 
 def test_shipped_examples_compare_clean_and_flag_changes():
@@ -120,9 +120,9 @@ def test_report_zip_has_settings_md(monkeypatch):
     r = R.build({"version": 1, "segments": []}, w, include_prompts=False)
     assert r["example_workflow"] in ("H3MD Director simple.json", "H3MD Director Remake.json")
     keys = dict(r["key_switches"])
-    assert keys["High-res tiling 高清分块"] is True and keys["Style 风格"] == "balanced"
+    assert keys["High-res tiling"] is True and keys["Style"] == "balanced"
     md = R.to_markdown(r)
-    assert "Key switches 关键开关" in md and "Differences from the example" in md
+    assert "Key switches" in md and "Differences from the example" in md
     z = zipfile.ZipFile(io.BytesIO(R.write_zip(r)))
     assert "settings.md" in z.namelist()
     s = z.read("settings.md").decode("utf-8")

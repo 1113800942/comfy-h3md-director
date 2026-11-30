@@ -12,6 +12,8 @@ import * as M from "./h3md_plan.js";
 import { setPanelsFromRemake, setPanelsSize } from "./h3md_control_panel.js";
 import { PERF_CSS, videoThumb, attachHoverPlay, installMoveWatch, watchNode, unwatchNode } from "./h3md_director_perf.js";
 import { hideWidgets } from "./h3md_hide_widgets.js";
+import * as BLU from "./h3md_block_lora_ui.js";
+import { L } from "./h3md_i18n.js";   // 0.6.7 H3MD Director Advance: LoRA table per shot
 
 const NODE_CLASS = "H3MDDirectorRefMod";
 // v0.3 simple Director: rarely used buttons are hidden (code kept). Settings → H3MD → "Show advanced Director buttons".
@@ -695,7 +697,7 @@ class DirectorEditor {
       this.root.append(h("div", { class: "h3md-sec" },
         h("div", { "data-plan-error": this.parseError ? "1" : "0" }, this.parseError ? h("span", { class: "h3md-bad" }, `plan_json is invalid: ${String(this.parseError).replace(/^plan_json is not valid JSON\s*/, "").replace(/^\((.*)\)$/, "$1")}`) : "plan_json is empty."),
         h("div", { class: "h3md-row" }, h("button", { onclick: () => { this.plan = M.newPlan(); this.commit(); } }, "New plan 新建计划"),
-          h("span", { class: "h3md-small" }, "or click Import plan… to start from a saved plan 或者点 Import plan… 从保存的计划开始"))));
+          h("span", { class: "h3md-small" }, L("or click Import plan… to start from a saved plan", "或者点 Import plan… 从保存的计划开始")))));
       return;
     }
     this.val = this.validation();
@@ -722,7 +724,7 @@ class DirectorEditor {
       // refmod_reference_fps as read-only text (the real widget is hidden and locked at 24 by lockFps)
       h("span", { class: "h3md-small", "data-refmod-fps": "1", style: { whiteSpace: "pre" }, title: "H3 uses 24 fps (fixed, not editable)" }, "refmod reference fps  24"),
       this.plan ? h("span", { class: "h3md-small", "data-as-budget": "1" }) : null,
-      h("span", { class: "sp" }));
+      h("span", { class: "sp" }));   // 0.6.7: the initial plan is made by its own node (H3MD Initial Plan)
   }
 
   // ---------------------------------------------------------------- v0.2.0 plan export / import (row above the plan header)
@@ -749,11 +751,11 @@ class DirectorEditor {
         onclick: () => this.exportPlan(true) }, "Export plan + media"),
       h("button", { disabled: !can || st.busy, title: tip || "Plan and all node settings, no pictures / songs (to share)",
         onclick: () => this.exportPlan(false) }, "Export plan (no media)"),
-      h("label", { class: "h3md-small", title: "Leave the prompts in the report (needed to check them against the prompt skill rules). 报告里带上提示词（检查是否符合 skill 要用）" },
+      h("label", { class: "h3md-small", title: L("Leave the prompts in the report (needed to check them against the prompt skill rules).", "报告里带上提示词（检查是否符合 skill 要用）") },
         h("input", { type: "checkbox", checked: st.reportPrompts !== false, onchange: (e) => { st.reportPrompts = e.target.checked; } }),
         " prompts"),
-      h("button", { disabled: st.busy, title: "Diagnostic report for a bug report: environment (GPU, VRAM, versions), settings, plan check against the prompt skill, the last runs' H3MD log and errors. No user / computer names, no folders, no pictures / videos / audio; saved to output/H3MD_reports and downloaded, never sent anywhere. 诊断报告：报错时附上这个 zip",
-        onclick: () => this.makeReport() }, "Report 诊断报告"));
+      h("button", { disabled: st.busy, title: "Diagnostic report for a bug report: environment (GPU, VRAM, versions), settings, plan check against the prompt skill, the last runs' H3MD log and errors. No user / computer names, no folders, no pictures / videos / audio; saved to output/H3MD_reports and downloaded, never sent anywhere.",
+        onclick: () => this.makeReport() }, L("Report", "诊断报告")));
   }
   async makeReport() {
     const st = this.planIO;
@@ -891,22 +893,50 @@ class DirectorEditor {
     };
     const probs = j.problems || [];
     return h("div", { class: "h3md-pop h3md-importdlg", "data-import-dlg": "1", style: { top: "34px", left: "6px", right: "6px", maxHeight: "420px" } },
-      h("div", { class: "h3md-row one" }, h("b", {}, "Import H3MD plan"), h("span", { style: { flex: 1 } }), h("button", { onclick: close }, "✕")),
+      h("div", { class: "h3md-row one" }, h("b", {}, L("Import H3MD plan", "导入 H3MD 计划包")), h("span", { style: { flex: 1 } }), h("button", { onclick: close }, "✕")),
       h("div", { class: "h3md-row", style: { alignItems: "flex-start", gap: "10px" } },
         j.thumbnail ? h("img", { src: j.thumbnail, style: { maxWidth: "140px", maxHeight: "160px", borderRadius: "4px" } }) : null,
         h("div", { class: "h3md-small", style: { lineHeight: "1.5" } },
-          h("div", {}, h("b", {}, j.name), j.kind === "json" ? " · plan .json" : ` · H3MD ${man.h3md_version || "?"}`),
-          h("div", {}, `${lay.length} shot(s) · ${fmtF(frames)}${plan && plan.width ? ` · ${plan.width}×${plan.height}` : ""}${man.seed != null ? ` · seed ${man.seed}` : ""}`),
-          j.folder ? h("div", {}, `media → input/${j.folder}/`) : h("div", {}, man.with_media === false ? "no media in this plan: upload your own pictures / songs" : ""),
-          man.models && man.models.length ? h("div", { title: man.models.map((m) => m.name).join("\n") }, `${man.models.length} model file(s) named in the workflow`) : null)),
-      probs.length ? h("div", { class: "hd h3md-bad" }, `${probs.length} problem(s) – nothing was changed, fix them after importing`) : h("div", { class: "h3md-ok h3md-small" }, "✓ no problems found"),
-      probs.map((p) => h("div", { class: "ln h3md-bad" }, "✗ " + p)),
+          h("div", {}, h("b", {}, j.name), j.kind === "json" ? L(" · plan .json", " · 计划 .json") : ` · H3MD ${man.h3md_version || "?"}`),
+          h("div", {}, `${lay.length}${L(" shot(s)", " 段")} · ${fmtF(frames)}${plan && plan.width ? ` · ${plan.width}×${plan.height}` : ""}${man.seed != null ? ` · ${L("seed", "种子")} ${man.seed}` : ""}`),
+          j.folder ? h("div", {}, `${L("media", "素材")} → input/${j.folder}/`) : h("div", {}, man.with_media === false ? L("no media in this plan: upload your own pictures / songs", "这个计划包不带素材：请上传你自己的图片 / 歌") : ""),
+          man.models && man.models.length ? h("div", { title: man.models.map((m) => m.name).join("\n") }, L(`${man.models.length} model file(s) named in the workflow`, `工作流里用到 ${man.models.length} 个模型文件`)) : null)),
+      probs.length ? h("div", { class: "hd h3md-bad" }, L(`${probs.length} problem(s) – nothing was changed, fix them after importing`, `${probs.length} 个问题——没有自动修改，导入后再修`)) : h("div", { class: "h3md-ok h3md-small" }, L("✓ no problems found", "✓ 没有发现问题")),
+      probs.map((p) => h("div", { class: "ln h3md-bad" }, "✗ " + planProblemText(p))),
+      this.renderPromptCheck(j),
       h("div", { class: "h3md-row", style: { marginTop: "6px" } },
-        h("button", { disabled: !plan, title: "Replace this Director's plan; keep this workflow's other settings", onclick: usePlan }, "Plan only"),
-        h("button", { disabled: !plan || !j.workflow, title: j.workflow ? "Open the saved workflow (all node settings) with this plan in a new tab" : "this file has no workflow (plan .json)",
-          onclick: useAll }, "Plan + all settings"),
+        h("button", { disabled: !plan, title: L("Replace this Director's plan; keep this workflow's other settings", "替换这个导演台的计划，工作流里其他设置不动"), onclick: usePlan }, L("Plan only", "只导入计划")),
+        h("button", { disabled: !plan || !j.workflow, title: j.workflow ? L("Open the saved workflow (all node settings) with this plan in a new tab", "在新标签页打开保存的工作流（全部节点设置）和这个计划") : L("this file has no workflow (plan .json)", "这个文件不带工作流（计划 .json）"),
+          onclick: useAll }, L("Plan + all settings", "计划 + 全部设置")),
         h("span", { style: { flex: 1 } }),
-        h("button", { onclick: close }, "Cancel")));
+        h("button", { onclick: close }, L("Cancel", "取消"))));
+  }
+
+  // 0.6.7 prompt format check on import (texts: promptCheckZh / planProblemText at the end of this file): official H3 format + H3MD rules only (task skills are the writer's job).
+  // Nothing is blocked; the user can copy a message back to the AI that wrote the plan.
+  renderPromptCheck(j) {
+    const pc = j.prompt_check || [];
+    if (!pc.length) return h("div", { class: "h3md-ok h3md-small" }, L("✓ prompts follow the H3 and H3MD formats", "✓ 提示词符合 H3 官方和 H3MD 格式"));
+    const status = h("span", { class: "h3md-small" });
+    const copy = async () => {
+      const txt = j.prompt_message || "";
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch {
+        try {
+          const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+          ok = document.execCommand("copy"); ta.remove();
+        } catch { ok = false; }
+      }
+      status.textContent = ok ? L("copied - paste it to your AI", "已复制，粘贴给 AI") : L("copy failed", "复制失败");
+    };
+    return h("div", { "data-prompt-check": "1", style: { marginTop: "4px" } },
+      h("div", { class: "hd h3md-warn" }, L(
+        `${pc.length} prompt format issue(s) (official H3 / H3MD) - ask the AI to rewrite these shots`,
+        `${pc.length} 处提示词格式问题（H3 官方 / H3MD）——请让 AI 照规范重写这几段（复制的说明是英文，AI 都看得懂）`)),
+      pc.map((f) => h("div", { class: "ln h3md-warn" }, L(`⚠ Shot ${f.shot}: ${f.msg}`, `⚠ 第 ${f.shot} 段：${promptCheckZh(f)}`))),
+      h("div", { class: "h3md-row", style: { marginTop: "4px" } },
+        h("button", { title: L("Copy a message for the AI that wrote this plan", "复制一段给写计划包的 AI 的话"), onclick: copy },
+          L("Copy for AI", "复制给 AI")), status));
   }
 
   // plan check messages: the full report is the Director's plan_info output; the editor only shows a small
@@ -1018,10 +1048,11 @@ class DirectorEditor {
         h("label", { title: "Window mode: continued shots are sampled together on one timeline (no continuation seams); " +
             "hard cuts stay cuts. Long plans are split into groups only at hard cuts. About 25% slower." +
             (remakeOn ? " Unavailable while Remake Swap is on (the backend already turns window mode off)." : "") },
-          box, h("b", {}, " Seamless long video 无接缝长视频（窗口模式）")),
+          box, h("b", {}, L(" Seamless long video (window mode)", " 无接缝长视频（窗口模式）"))),
         h("span", { class: "h3md-small" }, remakeOn
-          ? "换人模块打开时不可用（后端会关闭窗口模式）"
-          : "续接的分镜一起生成、没有接缝；硬切照常；太长时只在硬切处分组 · 约慢 25%")));
+          ? L("not available while multi-person swap is on (the backend turns window mode off)", "换人模块打开时不可用（后端会关闭窗口模式）")
+          : L("continued shots render together with no seams; hard cuts stay cuts; long plans are grouped only at hard cuts · about 25% slower",
+            "续接的分镜一起生成、没有接缝；硬切照常；太长时只在硬切处分组 · 约慢 25%"))));
   }
 
   // Remake Swap module (2026-11-15, experimental): plan.swapEngine "remake" or key absent.
@@ -1035,16 +1066,17 @@ class DirectorEditor {
       onchange: (e) => {
         M.setRemake(p, e.target.checked);
         this.commit();
-        try { setPanelsFromRemake(e.target.checked); } catch (err) { console.warn("[H3MD] sync control panel 多人互换", err); }
+        try { setPanelsFromRemake(e.target.checked); } catch (err) { console.warn("[H3MD] sync control panel (remake style)", err); }
       } });
     box.checked = on;
-    const helpOff = "默认关闭。打开后低清走 Remake 换人（需另接专用模型）。关闭时旧流程与存盘不变，不会覆盖或删除原有字段。Default off. When on, the low pass uses Remake swap; wire a dedicated remake_model on the Loop. Turning it off leaves the old flow and saved fields unchanged.";
-    const helpOn = "需在 H3MD Loop 单独接入 remake_model；本开关不会自动加载模型，也不会验证所接 MODEL 是否为 Remake 底模。未接线就开启会报错，不会回落到原底座或 Turbo。接法：先加载 FL2VA 底模，再用 Load LoRA (Bypass, Model Only) 套上 viggle_remake_swap_comfyui.safetensors（该文件即使位于 diffusion_models 也是 LoRA，不要用 UNET / 扩散模型加载器），把得到的 MODEL 接到 Loop 的 remake_model。低清六步与本机已有示例工作流「H3MD MultiSwap (exp).json」中 ManualSigmas 一致（1.0, 0.990476, 0.965243, 0.923077, 0.8, 0.631579, 0.0）。高清仍用原模型与原日程。低清走完到 0 后的高清再噪声交接尚未经 GPU 验证。不支持 edit 模式，此处不提供 edit 选项。打开本模块会关闭「无接缝长视频」窗口模式（换人仍按现有分段，不改自动拆段逻辑）。";
+    const helpOff = L("Default off. When on, the low pass uses Remake swap; wire a dedicated remake_model on the Loop. Turning it off leaves the old flow and saved fields unchanged.", "默认关闭。打开后低清走 Remake 换人（需另接专用模型）。关闭时旧流程与存盘不变，不会覆盖或删除原有字段。");
+    const helpOn = L("Wire remake_model on the H3MD Loop separately; this switch does not load or verify a model. Switched on without it = an error, never a fallback to the original base or Turbo. Load the FL2VA base, apply viggle_remake_swap_comfyui.safetensors with Load LoRA (Bypass, Model Only) (a LoRA even under diffusion_models - not a UNET loader), connect that MODEL to the Loop's remake_model. Turning this module on turns Seamless long video off.",
+      "需在 H3MD Loop 单独接入 remake_model；本开关不会自动加载模型，也不会验证所接 MODEL 是否为 Remake 底模。未接线就开启会报错，不会回落到原底座或 Turbo。接法：先加载 FL2VA 底模，再用 Load LoRA (Bypass, Model Only) 套上 viggle_remake_swap_comfyui.safetensors（该文件即使位于 diffusion_models 也是 LoRA，不要用 UNET / 扩散模型加载器），把得到的 MODEL 接到 Loop 的 remake_model。低清六步与本机已有示例工作流「H3MD MultiSwap (exp).json」中 ManualSigmas 一致（1.0, 0.990476, 0.965243, 0.923077, 0.8, 0.631579, 0.0）。高清仍用原模型与原日程。低清走完到 0 后的高清再噪声交接尚未经 GPU 验证。不支持 edit 模式，此处不提供 edit 选项。打开本模块会关闭「无接缝长视频」窗口模式（换人仍按现有分段，不改自动拆段逻辑）。");
     return h("div", { class: "h3md-sec h3md-remake", "data-remake-module": on ? "on" : "off" },
       h("div", { class: "h3md-row" },
         h("label", { title: "Remake Swap: when checked, the low-res pass uses the Remake path. Requires a separately wired remake_model. Default off. This switch does not auto-load or verify a base model." },
-          box, h("b", {}, " Remake Swap 换人模块")),
-        h("span", { class: "h3md-small" }, on ? "已打开（总控台「多人互换」） · 需另接 remake_model · 不会自动加载或验证底模" : "默认关闭；总控台入口是「多人互换」")),
+          box, h("b", {}, L(" Remake Swap", " 换人模块"))),
+        h("span", { class: "h3md-small" }, on ? L("on (Control Panel style Multi-person swap) · needs remake_model wired · does not load or verify a base model", "已打开（总控台「多人互换」） · 需另接 remake_model · 不会自动加载或验证底模") : L("off by default; the Control Panel switch is the Multi-person swap style", "默认关闭；总控台入口是「多人互换」"))),
       h("p", { class: "h3md-note h3md-remake-help" }, on ? helpOn : helpOff));
   }
 
@@ -1065,7 +1097,7 @@ class DirectorEditor {
         images.length
           ? images.map((it) => h("option", { value: it.id, selected: it.id === kf.image ? "selected" : null },
               it.id + (it.file ? `  (${String(it.file).split(/[\\/]/).pop()})` : "")))
-          : [h("option", { value: "", selected: "selected" }, "（请先在上方「图片 Images」添加素材）")]);
+          : [h("option", { value: "", selected: "selected" }, L("(add an image in the Images library above first)", "（请先在上方「图片」添加素材）"))]);
       const at = h("input", { type: "number", min: "0", max: String(maxAt), step: "0.01",
         "data-key": `remake-kf-at-${i}-${k}`, value: kf.at == null ? "" : String(kf.at),
         title: `seconds from the start of this shot (0–${maxAt.toFixed(2)} s)`,
@@ -1084,7 +1116,7 @@ class DirectorEditor {
     });
     const canAdd = images.length > 0 && kfs.length < M.REMAKE_MAX_KEYFRAMES;
     const add = h("button", { type: "button", "data-key": `remake-kf-add-${i}`, disabled: canAdd ? null : "disabled",
-      title: !images.length ? "Add an image in the 图片 Images library first" : (kfs.length >= M.REMAKE_MAX_KEYFRAMES ? "At most 4 keyframes" : "Add a swap keyframe"),
+      title: !images.length ? L("Add an image in the Images library first", "请先在「图片」素材库添加图片") : (kfs.length >= M.REMAKE_MAX_KEYFRAMES ? "At most 4 keyframes" : "Add a swap keyframe"),
       onclick: () => {
         const used = new Set(kfs.map((x) => String(x.image)));
         const pick = images.find((it) => !used.has(it.id)) || images[0];
@@ -1096,12 +1128,14 @@ class DirectorEditor {
         }
         M.addShotKeyframe(p, i, pick.id, at);
         this.commit();
-      } }, "+ 添加关键帧");
+      } }, L("+ Add keyframe", "+ 添加关键帧"));
     const hint = !images.length
-      ? "请先在上方「图片 Images」素材库添加图片，然后从下拉框选择。不会新建素材 ID，也不用手填路径。"
-      : `从「图片 Images」选择已添加的图，填写从本分镜 0 秒起的时间（0–${maxAt.toFixed(2)} s）。最多 ${M.REMAKE_MAX_KEYFRAMES} 张。重叠区内的针会被后端跳过。自动拆段逻辑保持不变。`;
+      ? L("Add pictures to the Images library above first, then pick one here. No new media id is made and no path is typed.",
+        "请先在上方「图片」素材库添加图片，然后从下拉框选择。不会新建素材 ID，也不用手填路径。")
+      : L(`Pick an added picture from Images and the time from the start of this shot (0–${maxAt.toFixed(2)} s). At most ${M.REMAKE_MAX_KEYFRAMES}. Pins inside the overlap are skipped by the backend; auto-split is unchanged.`,
+        `从「图片」选择已添加的图，填写从本分镜 0 秒起的时间（0–${maxAt.toFixed(2)} s）。最多 ${M.REMAKE_MAX_KEYFRAMES} 张。重叠区内的针会被后端跳过。自动拆段逻辑保持不变。`);
     return h("div", { class: "h3md-remake-kfs", "data-remake-kfs": i },
-      h("div", { class: "h3md-row" }, h("b", {}, "换位关键帧 Keyframes（本分镜）"), add),
+      h("div", { class: "h3md-row" }, h("b", {}, L("Swap keyframes (this shot)", "换位关键帧（本分镜）")), add),
       h("p", { class: "h3md-note h3md-small" }, hint),
       ...rows);
   }
@@ -1984,7 +2018,7 @@ class DirectorEditor {
     if (pill) {
       if (!a) { pill.textContent = ""; pill.title = ""; }
       else if (!a.ok) { pill.textContent = "budget ?"; pill.title = `autosplit preview unavailable: ${a.error || "?"}`; }
-      else if (!a.budget && this.plan.windowMode) { pill.textContent = "无接缝长视频 · 不拆段"; pill.title = "window mode: continued shots render together on one timeline; groups only at hard cuts"; }
+      else if (!a.budget && this.plan.windowMode) { pill.textContent = L("Seamless long video · no split", "无接缝长视频 · 不拆段"); pill.title = "window mode: continued shots render together on one timeline; groups only at hard cuts"; }
       else if (!a.budget) { pill.textContent = "autoSplit off"; pill.title = "plan_json has \"autoSplit\": false"; }
       else {
         const b = a.budgetInfo || {};
@@ -2065,7 +2099,7 @@ class DirectorEditor {
       h("button", { title: "switch to the previous shot (does not reorder)", disabled: i === 0 ? true : null, onclick: () => this.selectShot(i - 1) }, "◂"),
       h("button", { title: "switch to the next shot (does not reorder)", disabled: i === n - 1 ? true : null, onclick: () => this.selectShot(i + 1) }, "▸"),
       h("button", { title: "duplicate", onclick: () => { this.selShot = M.duplicateSegment(p, i); this.commit(); } }, "⧉"),
-      h("button", { title: "insert a new shot after this one", onclick: () => { this.selShot = M.addSegment(p, i); this.commit(); } }, "+"),
+      h("button", { title: "insert a new shot after this one", onclick: () => { this.selShot = M.addSegment(p, i); if (this.node.__h3mdAdvance) BLU.inheritFrom(p, i, this.selShot); this.commit(); } }, "+"),
       h("button", { title: "delete shot", disabled: n === 1 ? true : null, onclick: () => { M.deleteSegment(p, i); this.selShot = Math.max(0, Math.min(i, p.segments.length - 1)); this.commit(); } }, "✕"));
     // card title = drag handle with the tab's payload (only the selected card is rendered: drop it on a tab)
     head.addEventListener("dragstart", (e) => {
@@ -2111,6 +2145,7 @@ class DirectorEditor {
     if (rpx) refs.style.height = `${rpx}px`;
     this.trackResize(refs, "shot-refs");
     card.append(refs);
+    if (this.node.__h3mdAdvance) card.append(BLU.renderShotLoras(this, s, i, h));   // 0.6.7 Advance
     if (M.remakeOn(p)) card.append(this.renderRemakeKeyframes(s, i));
     // labels + prompt
     const ta = this.promptField({ rows: 6, key: `prompt-${i}`, sizeKey: "prompt", value: s.prompt || "", strict: true,
@@ -2392,11 +2427,13 @@ app.registerExtension({
   },
   async beforeRegisterNodeDef(nodeType, nodeData) {
     if (nodeData?.name === LOOP_CLASS) { hideLoopWidgets(nodeType); return; }
-    if (nodeData?.name !== NODE_CLASS) return;
+    if (nodeData?.name !== NODE_CLASS && nodeData?.name !== BLU.ADVANCE_CLASS) return;
+    const isAdvance = nodeData.name === BLU.ADVANCE_CLASS;   // 0.6.7: same editor + LoRA table per shot
     const onCreated = nodeType.prototype.onNodeCreated;
     nodeType.prototype.onNodeCreated = function () {
       const r = onCreated?.apply(this, arguments);
       try {
+        this.__h3mdAdvance = isAdvance;
         this.__h3md = new DirectorEditor(this);
         watchNode(this);
         installMoveWatch(app);   // no-op once installed (covers a canvas created after setup)
@@ -2423,3 +2460,43 @@ app.registerExtension({
     };
   },
 });
+
+// ---- 0.6.7 import dialog: Chinese texts for the backend's English findings (never mixed in one line) ----
+const PC_ZH = {
+  fmt_missing: (a) => a.full
+    ? "【H3 格式】不是 H3 官方格式：要有 subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music 六段，顺序不能乱"
+    : "【H3 格式】不是 H3 官方格式：要有 integrated_multimodal_description / overall_soundscape / non_diegetic_music 三段，顺序不能乱",
+  no_prefix: () => "【H3 格式】summary 里没有方括号写的任务类型，例如 [reference generation + audio reuse]",
+  no_def: (a) => `【H3 格式】用了 ${a.label}，但 subject_definitions 里没有它的定义行`,
+  no_ret: (a) => `【H3 格式】${a.label} 在 retention_analysis 里没有对应的一行`,
+  shot_numbers: (a) => `【H3 格式】镜头没有按 [Shot 1]、[Shot 2]…… 顺序编号（现在是 ${a.found}）`,
+  shot1_time: () => "【H3 格式】[Shot 1] 不写时间，只有后面的镜头以 At MM:SS.mmm 开头",
+  shot_no_time: (a) => `【H3 格式】[Shot ${a.n}] 开头没有写切镜时间 At MM:SS.mmm`,
+  times_order: (a) => `【H3MD】各镜头的切镜时间没有依次变大：${a.times} 秒`,
+  time_late: (a) => `【H3MD】${a.t} 秒超出了这一段的长度（${a.dur} 秒）；时间要从这一段开头算`,
+  cont_words: (a) => `【H3MD】续接段写了“${a.words}”：H3MD 会自动加续接句，这里改成直接描述接过来的状态`,
+  locked_no_copy: () => "【H3MD】这一段锁定了音频文件，但 retention_analysis 里没有 fully_copy / partially_copy",
+};
+function promptCheckZh(f) {
+  const fn = PC_ZH[f.code];
+  return fn ? fn(f.args || {}) : f.msg;
+}
+// check_plan / import problems come as English sentences; translate the known shapes
+const PROB_ZH = [
+  [/^the plan has no shots \(segments\)$/, () => "计划里没有任何段"],
+  [/^shot (\d+): not an object$/, (m) => `第 ${m[1]} 段：格式不对（不是对象）`],
+  [/^shot (\d+): length (.+) is not 5 \+ 17n frames.*$/, (m) => `第 ${m[1]} 段：长度 ${m[2]} 不是 5 + 17n 帧（例如 294、345、362、396）`],
+  [/^shot 1: overlapIn must be 0 \(got (.+)\)$/, (m) => `第 1 段：overlapIn 必须是 0（现在是 ${m[1]}）`],
+  [/^shot (\d+): overlapIn (.+) - use 39.*$/, (m) => `第 ${m[1]} 段：overlapIn ${m[2]} 不对，续接用 39 或 22，硬切用 0`],
+  [/^shot (\d+): prompt uses <(\w+) (\d+)> but the shot has (\d+) .*$/, (m) => `第 ${m[1]} 段：提示词用了 <${m[2]} ${m[3]}>，但这一段只有 ${m[4]} 个`],
+  [/^shot (\d+): (\w+) '(.+)' is not in media\.(\w+)$/, (m) => `第 ${m[1]} 段：素材 '${m[3]}' 不在 media.${m[4]} 里`],
+  [/^missing file: (.+) \((\w+) '(.+)'\) - upload it.*$/, (m) => `缺少文件：${m[1]}（'${m[3]}'），请上传后在素材库里选它`],
+  [/^ignored unexpected file in the zip: (.+)$/, (m) => `忽略了 zip 里多出来的文件：${m[1]}`],
+  [/^this plan was saved by a newer H3MD \((.*)\).*$/, (m) => `这个计划包是更新版本的 H3MD（${m[1]}）保存的，有东西缺失时请更新 H3MD`],
+];
+function planProblemText(p) {
+  const s = String(p);
+  if (L("en", "zh") !== "zh") return s;
+  for (const [re, fn] of PROB_ZH) { const m = s.match(re); if (m) return fn(m); }
+  return s;
+}

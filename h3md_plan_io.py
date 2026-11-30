@@ -447,9 +447,21 @@ def import_plan(data: bytes, input_dir: str, filename: str = "") -> dict:
     if manifest.get("plan_version", PLAN_VERSION) > PLAN_VERSION:
         problems.append(f"this plan was saved by a newer H3MD ({manifest.get('h3md_version')}); "
                         f"update H3MD if something is missing")
+    # 0.6.7: prompt format check (official H3 + H3MD rules only; task skills are the writer's job)
+    try:
+        try:
+            from . import h3md_prompt_check as PC
+        except ImportError:
+            import h3md_prompt_check as PC
+        prompt_check = PC.check_plan_prompts(plan)
+        prompt_msg = PC.ai_message(prompt_check, name)
+    except Exception as e:  # never let the check break an import
+        LOG.warning("H3MD plan import: prompt check failed: %s", e)
+        prompt_check, prompt_msg = [], ""
     return {"ok": True, "kind": info["kind"], "name": name, "folder": folder_rel,
             "plan_json": json.dumps(plan, ensure_ascii=False), "workflow": info["workflow"],
-            "manifest": manifest, "thumbnail": info["thumbnail"], "problems": problems}
+            "manifest": manifest, "thumbnail": info["thumbnail"], "problems": problems,
+            "prompt_check": prompt_check, "prompt_message": prompt_msg}
 
 
 # ------------------------------------------------------------------ routes
@@ -493,7 +505,12 @@ def register() -> bool:
         except Exception as exc:
             LOG.warning("%s export failed: %s", _TAG, exc)
             return web.json_response({"error": str(exc)}, status=400)
-        fname = manifest["name"] + (" (plan + media)" if manifest["with_media"] else " (plan)") + ".zip"
+        # 0.6.7: PLAN_<name>_<date>_<time>[_nomedia].zip - the type first, no spaces (a browser download: the time
+        # keeps two exports of one day apart)
+        import datetime
+        stamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+        base = re.sub(r"^PLAN_", "", str(manifest["name"]), flags=re.I)
+        fname = f"PLAN_{base}_{stamp}" + ("" if manifest["with_media"] else "_nomedia") + ".zip"
         return web.Response(body=data, content_type="application/zip", headers={
             "Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(fname)})
 

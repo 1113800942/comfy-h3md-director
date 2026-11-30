@@ -51,15 +51,15 @@ class H3MDSigmaRefiner:
     @classmethod
     def INPUT_TYPES(cls):
         return {"required": {
-            "sigmas": ("SIGMAS", {"tooltip": "The sigma schedule to refine. 要加细的 sigma 序列。"}),
+            "sigmas": ("SIGMAS", {"tooltip": "The sigma schedule to refine."}),
             "extra_steps": ("INT", {"default": 1, "min": 0, "max": 15, "step": 1, "tooltip":
-                            "Steps added at the low-noise end (0 = unchanged). 在低噪声段多加几步（0 = 不改）。"}),
+                            "Steps added at the low-noise end (0 = unchanged)."}),
             "start_at_sigma": ("FLOAT", {"default": 0.7, "min": 0.0, "max": 20.0, "step": 0.01, "tooltip":
-                               "Refine from the first sigma at or below this. 从第一个不大于这个值的 sigma 开始加细。"}),
+                               "Refine from the first sigma at or below this."}),
             "end_at_sigma": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 5.0, "step": 0.01, "tooltip":
-                             "Where the refined part ends (usually 0). 加细到哪个 sigma 为止（一般 0）。"}),
+                             "Where the refined part ends (usually 0)."}),
             "spacing": (SPACINGS, {"default": "cosine", "tooltip":
-                        "How the refined steps are spaced; cosine puts more of them near the end. 步子的分布方式。"}),
+                        "How the refined steps are spaced; cosine puts more of them near the end."}),
         }}
 
     RETURN_TYPES = ("SIGMAS",)
@@ -67,12 +67,11 @@ class H3MDSigmaRefiner:
     FUNCTION = "run"
     CATEGORY = "MiniMax H3/H3MD"
     DESCRIPTION = ("Extra denoising steps at the low-noise end of a sigma schedule (more fine detail). The same "
-                   "computation as H3 Sigma Refiner of ComfyUI-YCNodes-MiniMax-H3 (yc, MIT), built into H3MD. "
-                   "在采样末段（低噪声段）多加几步，细节更足；算法同 YCNodes 的 H3 Sigma Refiner，已内置。")
+                   "computation as H3 Sigma Refiner of ComfyUI-YCNodes-MiniMax-H3 (yc, MIT), built into H3MD.")
 
     def run(self, sigmas, extra_steps, start_at_sigma, end_at_sigma, spacing):
         return (refine(sigmas, extra_steps, start_at_sigma, end_at_sigma, spacing),)
 
 
 NODE_CLASS_MAPPINGS = {"H3MDSigmaRefiner": H3MDSigmaRefiner}
-NODE_DISPLAY_NAME_MAPPINGS = {"H3MDSigmaRefiner": "H3MD Sigma Refiner 末段加步"}
+NODE_DISPLAY_NAME_MAPPINGS = {"H3MDSigmaRefiner": "H3MD Sigma Refiner"}
