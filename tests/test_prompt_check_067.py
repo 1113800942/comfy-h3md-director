@@ -84,5 +84,6 @@ def test_plan_and_message():
     assert [x["shot"] for x in f] == [2]
     msg = PC.ai_message(f, "PLAN_X_20261129_001")
     assert "PLAN_X_20261129_001" in msg and "h3-prompt-writing" in msg and "- shot 2:" in msg
+    assert "NEW plan package" in msg and "one higher than the highest number" in msg and "never overwrite" in msg
     assert PC.ai_message([]) == ""
     assert f[0]["code"] == "fmt_missing" and f[0]["args"] == {"full": True}

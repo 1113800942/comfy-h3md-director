@@ -125,7 +125,10 @@ def ai_message(findings: list, plan_name: str = "") -> str:
              "Please rewrite the prompts of the shots below so they follow (1) the official MiniMax H3 prompt "
              "format (h3-prompt-writing) and (2) the H3MD Director prompt rules (ComfyUI-H3MD-Director, "
              "skills/h3md-prompt/SKILL.md), plus any task skill you used (dance, fight, ...). "
-             "Keep everything else in the plan unchanged and return it as a new PLAN_ package with the next number.",
+             "Keep everything else in the plan unchanged and return it as a NEW plan package.",
+             "Name it PLAN_<name>_<today as YYYYMMDD>_<NNN>.zip, where NNN is one higher than the highest number "
+             "already used for this name (other packages may have been made since this one, e.g. ..._003 and "
+             "..._004 may already exist). Never reuse an existing package name and never overwrite an old package.",
              ""]
     lines += [f"- shot {f['shot']}: {f['msg']}" for f in findings]
     return "\n".join(lines)
