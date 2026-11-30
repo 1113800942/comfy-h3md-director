@@ -49,6 +49,9 @@ def _row(r: dict) -> dict | None:
     for k in ("key", "sha256", "trigger"):
         if r.get(k):
             out[k] = str(r[k])
+    if r.get("hidden"):          # 0.6.8: removed from this shot in the editor (off, not shown)
+        out["hidden"] = True
+        out["on"] = False
     return out
 
 

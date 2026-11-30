@@ -148,3 +148,10 @@ def test_initial_plan_package(tmp_path, monkeypatch):
     assert plan["segments"][0]["prompt"] == "dance"   # the Director's own plan is not touched
     assert ini["blocks"][1]["changes"] == ORBIT and "orbit.safetensors" in ini["loraInfo"]
     assert ini["loraInfo"]["orbit.safetensors"].get("missing") is True   # not installed here: listed, not fatal
+
+
+def test_hidden_row_is_off_and_kept():
+    import h3md_block_lora as BL
+    out = BL.normalize({"low": [{"lora": "a.safetensors", "strength": 0.7, "on": True, "hidden": True}], "high": []})
+    assert out["low"][0]["on"] is False and out["low"][0]["hidden"] is True
+
