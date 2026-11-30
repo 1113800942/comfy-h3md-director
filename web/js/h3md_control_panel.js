@@ -573,10 +573,14 @@ class Panel {
     if (!w) return null;   // older node definition
     const tip = L("Off (default): the trial parts run low-res + high-res. On: they stop after the low-res pass (quick look; saved as *_lowres). With seamless long video the full run later reuses that low-res pass and only adds the high-res pass.",
       "不勾（默认）：试镜的段低清、高清都跑；勾上：只跑低清就停（快速看一眼，存成 *_lowres）。开着无接缝长视频时，之后出整片会直接接着用这次的低清结果，只补跑高清。");
+    // 0.6.7 (user 21:59): in the left label column, left-aligned with "redraw" / "trial", the words right after the box
+    // (not the .field row: its input rule stretched the checkbox to the middle and pushed the words to the far right)
     const cb = el("input", { type: "checkbox", checked: !!w.value, title: tip,
+      style: { flex: "none", width: "13px", height: "13px", margin: "0", cursor: "pointer" },
       onchange: (e) => { w.value = !!e.target.checked; w.callback?.(w.value); this.render(); } });
     const has = !!String(W(this.node, "segments_to_run")?.value ?? "").trim();
-    return el("label", { class: "field", title: tip, style: { gap: "6px", opacity: has ? "1" : "0.6" } }, cb,
+    return el("label", { title: tip, style: { display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px",
+      padding: "0 4px", margin: "2px 0", color: "#bcd", fontSize: "11px", cursor: "pointer", opacity: has ? "1" : "0.6" } }, cb,
       el("span", {}, L("trial: low-res only", "试镜只跑低清") + (w.value && !has ? L(" (no effect while the trial box is empty)", "（试镜框空着时不起作用）") : "")));
   }
 
