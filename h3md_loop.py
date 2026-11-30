@@ -1386,6 +1386,8 @@ class H3MDLoopSampler:
             del tail_lat, tail_low
             if dseg is not None and depth.last_report is not None:  # H3MD depth (no key when depth is not used)
                 report[-1]["depth"] = depth.last_report
+            if seg.get(BL.KEY) is not None:   # 0.6.7 Advance: this part's own LoRAs (per-shot table in the report)
+                report[-1]["loras"] = BL.describe(seg[BL.KEY])
             self._sb.annotate(report[-1])  # H3MD semantic-bridge hook
             if rw_info is not None:  # H3MD refwindow hook
                 report[-1]["ref_window"] = rw_info

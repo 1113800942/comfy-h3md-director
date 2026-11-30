@@ -668,8 +668,10 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
         }
         if not seg["prompt"]:
             raise ValueError(f"H3MD Director: segment {n} has no prompt (segment prompt and globalPrompt empty)")
-        if s.get(BL.KEY) is not None:   # 0.6.7 Advance: this shot's own LoRA table (absent = film default)
-            seg[BL.KEY] = BL.normalize(s.get(BL.KEY), n, notes)
+        if s.get(BL.KEY) is not None:   # 0.6.7 Advance: this shot's changes to the film LoRA table (absent = none)
+            t = BL.normalize(s.get(BL.KEY), n, notes)
+            if t is not None:
+                seg[BL.KEY] = t
         if s.get("windowPrompts"):
             if window_mode is None:
                 notes.append(f"segment {n}: windowPrompts ignored (windowMode is off)")

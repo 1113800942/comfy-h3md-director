@@ -72,6 +72,16 @@ def test_delta_turns_panel_into_table():
     assert d == {"combat_renamed.safetensors": -0.2, "vbvr.safetensors": -1.0, "orbit.safetensors": 0.8}, d
     assert BL.delta(panel, [{"lora": "combat_renamed.safetensors", "strength": 0.7},
                             {"lora": "vbvr.safetensors", "strength": 1.0}]) == []
+    # override semantics: film LoRAs the shot does not list keep the film value
+    assert BL.delta(panel, [{"lora": "orbit.safetensors", "strength": 0.8}]) == [("orbit.safetensors", 0.8)]
+
+
+def test_off_row_counts_and_empty_table_is_film():
+    off = BL.normalize({"low": [{"lora": "vbvr.safetensors", "strength": 1.0, "on": False}]})
+    assert BL.signature(off) != BL.signature(None)
+    assert BL.normalize({"low": [], "high": []}) is None
+    plan = D.parse_plan(_plan(True, (None, {"low": [], "high": []}, None)), 1088, 1920, True)
+    assert len(plan["segments"]) == 1
 
 
 def test_cache_signature_only_for_tables():

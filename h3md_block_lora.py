@@ -6,13 +6,15 @@ Plan format (only Advance plans carry it; every other plan is unchanged and keep
                               "sha256": "...", "trigger": "..."}, ...],
                     "high": [ ... ]}
 
-A segment's table is a full SNAPSHOT of what that shot uses on each pass (Advance: the film table with this
-block's own switches / strengths); a LoRA not in the list, or with on=false / strength 0, is off for that shot.
-A segment without "loras" uses the film default (the Control Panel lists), exactly as before.
+A segment's table holds this shot's CHANGES to the film table (the Control Panel lists): a listed LoRA that is in
+the film table gets this row's switch / strength; a listed LoRA that is not in it is added; a film LoRA that is not
+listed keeps the film's value - so changing the film table later reaches every shot that did not change that LoRA
+(the Advance rule "only items changed in a block are its own").  on=false or strength 0 = off for this shot.
+A segment without "loras" uses the film table exactly as before.
 Also accepted (GitHub issue form): a flat list [{"lora", "strength", "pass": "low|high|both"}].
 
-How the Loop applies a table (apply_delta): the Control Panel records the rows it put on each model
-(model_options "h3md_panel_rows").  For a shot with its own table the Loop clones that model and adds each LoRA
+How the Loop applies a table: the Control Panel records the rows it put on each model (model_options
+"h3md_panel_rows").  For a shot with its own table the Loop clones that model and adds each changed LoRA
 again with strength (wanted - already on).  A LoRA's weight change is linear in its strength, so adding -s
 removes a panel LoRA and +d changes its strength, while every other patch on the model (speed LoRA, attention
 patches of nodes between the panel and the Loop) stays as it is.  Nothing else in the graph has to change.
@@ -82,6 +84,8 @@ def normalize(value, n: int = 0, notes: list | None = None):
                     out[w].append(row)
     else:
         raise ValueError(f"H3MD Director: segment {n} loras must be an object {{low, high}} or a list")
+    if not out["low"] and not out["high"]:   # no changes = the film table (same group, same cache keys)
+        return None
     return out
 
 
@@ -95,11 +99,21 @@ def active(rows) -> dict:
     return act
 
 
+def overrides(rows) -> dict:
+    """{lora name: strength} of a shot table (override semantics: an 'off' row is kept, as strength 0 - it switches a
+    film LoRA off; the last row of a name wins)."""
+    out = {}
+    for r in rows or ():
+        s = _f(r.get("strength", 1.0))
+        out[r["lora"]] = round(s, 6) if r.get("on", True) else 0.0
+    return out
+
+
 def signature(loras):
     """Canonical form of a segment table for comparing and cache keys (None = film default)."""
     if loras is None:
         return None
-    return {w: sorted(active(loras.get(w)).items()) for w in PASSES}
+    return {w: sorted(overrides(loras.get(w)).items()) for w in PASSES}
 
 
 def same(a: dict, b: dict) -> bool:
@@ -112,19 +126,26 @@ def describe(loras) -> str:
         return "film default"
     parts = []
     for w in PASSES:
-        act = active(loras.get(w))
-        parts.append(f"{w}: " + (", ".join(f"{k} {v:g}" for k, v in act.items()) or "none"))
-    return "; ".join(parts)
+        ov = overrides(loras.get(w))
+        parts.append(f"{w}: " + (", ".join(f"{k} {'off' if v == 0 else format(v, 'g')}" for k, v in ov.items())
+                                 or "film table"))
+    return "film table with " + "; ".join(parts)
 
 
 def delta(panel_rows, wanted_rows) -> list:
-    """[(lora name, strength to ADD)] that turns the panel's LoRAs into the wanted ones (0 changes left out).
-    panel_rows: what the Control Panel applied ([{lora, strength}]); wanted_rows: the segment's table."""
+    """[(lora name, strength to ADD)] that turns the panel's LoRAs into this shot's (0 changes left out).
+    panel_rows: what the Control Panel applied ([{lora, strength}]); wanted_rows: the shot's changes."""
     have = active([dict(r, on=True) for r in panel_rows or ()])
     # a recommended row may be saved under its official name while the file on disk is a renamed copy: the panel
     # records both ({"lora": file, "name": listed name}), so the shot table may use either
     alias = {r["name"]: r["lora"] for r in panel_rows or () if r.get("name")}
-    want = active([dict(r, lora=alias.get(r["lora"], r["lora"])) for r in wanted_rows or ()])
+    want = dict(have)
+    for name, s in overrides(wanted_rows).items():
+        name = alias.get(name, name)
+        if s == 0:
+            want.pop(name, None)
+        else:
+            want[name] = s
     out = []
     for name in list(have) + [k for k in want if k not in have]:
         d = round(want.get(name, 0.0) - have.get(name, 0.0), 6)
