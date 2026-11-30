@@ -418,6 +418,13 @@ class Panel {
   constructor(node) {
     this.node = node;
     this.root = el("div", { class: "h3mdcp" });
+    // 0.6.7: the content lives in its own box with its natural height, watched by a ResizeObserver: whenever the
+    // content changes size OR becomes visible again (another workflow tab / list shown and back, node scrolled into
+    // view, presets arriving late) the node is fitted again.  Before, fit() measured only right after a render and gave
+    // up after 3 s when the panel was hidden, so the node could stay shorter than its lists (rows cut off at the bottom)
+    this.inner = el("div", { class: "h3mdcp-inner" });
+    this.root.append(this.inner);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fit()).observe(this.inner);
     for (const ev of ["pointerdown", "wheel"]) this.root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     this.widget = node.addDOMWidget("h3md_panel_ui", "h3md_panel_ui", this.root, {
       serialize: false, hideOnZoom: false, getValue: () => undefined, setValue: () => {},
@@ -604,7 +611,7 @@ class Panel {
     tidyRows(this.node, presetCache);
     const h = hintText(W(this.node, "segments_to_run")?.value);
     const style = W(this.node, "style")?.value || "balanced";
-    this.root.replaceChildren(
+    this.inner.replaceChildren(
       ...this.redrawEls(),
       ...[this.lowOnlyEl()].filter(Boolean),
       this.fieldRow("试镜 trial", "segments_to_run", "空 = 出整片；例 2 或 1-2 或 3, 6-7", W(this.node, "segments_to_run")?.options?.tooltip || "试镜：只跑填的这几段；空 = 出整片 · Trial: only these parts; empty = the whole video", false),
@@ -621,15 +628,16 @@ class Panel {
   }
 
   // the node grows / shrinks with the LoRA tables (+ / ✕ rows), keeping its width
-  fit(tries = 0) {
+  fit() {
+    if (this.fitQueued) return;   // several changes in one frame -> one fit
+    this.fitQueued = true;
     requestAnimationFrame(() => {
-      // content height (not scrollHeight: the root is stretched to the widget area, so it never shrinks)
-      const last = this.root.lastElementChild, first = this.root.firstElementChild;
-      if (!last || !first || !last.offsetHeight) {      // not laid out yet (node off screen, panel just built)
-        if (tries < 20) setTimeout(() => this.fit(tries + 1), 150);
-        return;
-      }
-      const need = Math.ceil(last.offsetTop + last.offsetHeight - first.offsetTop) + 14;
+      this.fitQueued = false;
+      // the inner box has the content's natural height (the root is stretched to the widget area, so it never
+      // shrinks); 0 = hidden right now: the ResizeObserver calls fit() again when it is shown
+      const h = this.inner.offsetHeight;
+      if (!h) return;
+      const need = Math.ceil(h) + 14;
       const grew = need !== this.minH;
       this.minH = need;
       const size = this.node.computeSize?.();
