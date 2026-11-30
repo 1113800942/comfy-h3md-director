@@ -84,13 +84,18 @@ class ResolutionUI {
     this.node = node;
     this.w = node.widgets?.find((x) => x.name === "state");
     if (this.w) { this.w.hidden = true; this.w.computeSize = () => [0, -4]; }
-    this.root = el("div", { class: "h3res" });
+    // the DOM widget's root is stretched to the widget area by ComfyUI, so it can never tell the content's height:
+    // the panel is an inner box with its natural height, watched by a ResizeObserver (same fix as the Control Panel).
+    // The node then follows the content: taller / shorter when the width changes or another tab is opened.
+    this.root = el("div", { style: { width: "100%", boxSizing: "border-box" } });
+    this.inner = el("div", { class: "h3res" });
+    this.root.append(this.inner);
     for (const ev of ["pointerdown", "wheel"]) this.root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
     this.widget = node.addDOMWidget("h3md_resolution_ui", "h3md_resolution_ui", this.root, {
       serialize: false, getValue: () => undefined, setValue: () => {},
       getMinHeight: () => this.minH || 420, getMaxHeight: () => this.minH || 420,
     });
-    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fit()).observe(this.root);
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fit()).observe(this.inner);
     onLocaleChange(() => this.render());
     this.render();
   }
@@ -107,14 +112,19 @@ class ResolutionUI {
     this.render();
   }
   fit() {
+    if (this.fitQueued) return;
+    this.fitQueued = true;
     requestAnimationFrame(() => {
-      const h = this.root.offsetHeight;
-      if (!h) return;
-      const need = h + 8;
-      if (need === this.minH) return;
+      this.fitQueued = false;
+      const h = this.inner.offsetHeight;
+      if (!h) return;                      // hidden right now: the ResizeObserver calls again when it is shown
+      const need = Math.ceil(h) + 6;
+      const changed = need !== this.minH;
       this.minH = need;
       const size = this.node.computeSize?.();
-      if (size && this.node.setSize) this.node.setSize([this.node.size[0], size[1]]);
+      if (size && this.node.setSize && (changed || Math.abs((this.node.size?.[1] || 0) - size[1]) > 1)) {
+        this.node.setSize([this.node.size[0], size[1]]);
+      }
       this.node.setDirtyCanvas?.(true, true);
     });
   }
@@ -174,8 +184,12 @@ class ResolutionUI {
   preview(s) {
     const [w, h] = computeSize(s);
     const box = 110, k = box / Math.max(w, h);
+    // the ratio as people say it: exact when small (4:3), else the nearest common one (1920x1088 = 30:17 -> ~16:9)
     const r = w / h, g = (a, b) => (b ? g(b, a % b) : a), d = g(w, h);
-    const exact = w / d <= 64 ? `${w / d}:${h / d}` : `~${(r >= 1 ? r : 1 / r).toFixed(2)}:1`;
+    const COMMON = ["1:1", "5:4", "4:3", "3:2", "16:10", "16:9", "2:1", "21:9", "4:5", "3:4", "2:3", "10:16", "9:16", "1:2", "9:21"];
+    const near = COMMON.map((t) => { const [a, b] = t.split(":").map(Number); return [t, Math.abs(Math.log(r / (a / b)))]; })
+      .sort((x, y) => x[1] - y[1])[0];
+    const exact = w / d <= 21 && h / d <= 21 ? `${w / d}:${h / d}` : near[1] < 0.02 ? `≈${near[0]}` : `≈${(r >= 1 ? r : 1 / r).toFixed(2)}:1`;
     return el("div", { class: "prev" },
       el("div", { class: "box", style: { width: `${Math.max(8, Math.round(w * k))}px`, height: `${Math.max(8, Math.round(h * k))}px` } }),
       el("div", { class: "dim" }, `${w} × ${h}`),
@@ -199,7 +213,7 @@ class ResolutionUI {
       body.push(el("div", {}, el("div", { class: "lab" }, L("width × height (px)", "宽 × 高（像素）")), this.pair(s.dims_w, s.dims_h, "dims_w", "dims_h", "×")));
       body.push(el("div", { class: "row" }, el("div", { style: { flex: "1" } }), this.snapEl(s)));
     }
-    this.root.replaceChildren(
+    this.inner.replaceChildren(
       el("div", { class: "tabs" }, tab("preset", "PRESETS", "预设"), tab("ratio", "CUSTOM RATIO", "自定比例"), tab("dims", "CUSTOM DIMS", "自定尺寸")),
       ...body, this.preview(s));
     this.fit();
