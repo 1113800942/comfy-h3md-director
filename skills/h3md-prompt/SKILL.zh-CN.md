@@ -393,6 +393,22 @@ Remake 里 `<Picture N>` 是本段第 N 张关键帧,不是角色图,所以**不
 - [ ] 用户要导入时：给了一个合法的计划 JSON，长度、重叠、offset 和提示词与上面各段一致。
 - [ ] 计划 zip：`manifest.json` + `plan.json` + 平铺的 `media/`，计划用到的图和歌都在里面，没有 `workflow.json`。
 
+## 13b. 交计划包之前必须做的检查（硬性关卡）
+
+任何计划包（`PLAN_...zip`，每一次改版都算）不做完下面这些**不交**。不能凭记忆、凭感觉写完就交，先查，再交。
+
+1. **按三个 skill 逐条对**：官方 H3 格式（`h3-prompt-writing`）、本 skill、这次任务自己的 skill（跳舞：`h3-dance-director`；打戏：格斗导演 skill；关键帧：`h3md-keyframe`；动作复刻：`h3md-motion-copy`）。每段提示词对着每个 skill 过一遍。
+2. **以前漏过的项，逐个手查**：
+   - summary 开头有 `[任务类型]`；每个 `<Subject N>` / `<Audio N>` 都有定义行和 retention 行；只用来定义人物的图不单独占一行。
+   - 锁定整首歌（`fully_copy`）就是全部声音：soundscape 写明只有这条音轨（不写鸟叫、脚步）；歌里有人声时写明人物唱不唱。
+   - 只有镜头真的切到新内容才写 `[Shot N]`；同一景别就是一个镜头加时间点动作。
+   - 运镜用官方写法（static shot、arc shot with small amplitude at slow speed……）。
+   - 景别写死：景别、画面在身体哪里切（脚入不入画）、脸占多大。
+   - 跳舞：BPM **从歌里实测**，动作落在真实拍点上，有卡点定格，写 without slow motion，服装连下装写全。
+3. **跑脚本**，改到返回 0：`python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance`（或 `fight` / `none`）。再导入一次（`h3md_plan_io.import_plan` 或导演台 Import plan），0 个问题。
+4. **交的时候附检查表**：skill → 检查项 → 结果 / 改了什么。没达标的项（比如 350–500 词）写进表里，不能略过。
+5. 跑完才发现的问题，说明检查漏了：把它补进第 2 步和脚本。
+
 ## 14. 参考视频剪辑（Ref Splice）——只在用户使用 H3MD Ref Splice 节点时才用（0.6.2）
 
 **只有用户用 `H3MD Ref Splice` 节点（从一条参考视频里剪出几个动作、重新排顺序）时才读这一部分；其他任何情况完全忽略。** 这里只是补充，不替换第 1–13 节的任何规则。

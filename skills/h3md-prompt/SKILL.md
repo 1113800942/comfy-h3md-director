@@ -590,6 +590,31 @@ Picture number**. Define each Subject by look and by the performer it replaces; 
 - [ ] When the user wants to import: one valid plan JSON block whose lengths, overlaps, offsets and prompts match the shots above.
 - [ ] Plan .zip: `manifest.json` + `plan.json` + flat `media/` with every picture / song the plan names, no `workflow.json`.
 
+## 13b. Required check before handing over any plan package (hard gate)
+
+A plan package (`PLAN_...zip`, every revision included) is **not handed over** until all of this is done. No
+writing from memory or by feel; the package is checked, then delivered.
+
+1. **Read the three skills, item by item**: the official H3 format (`h3-prompt-writing`), this skill, and the task's
+   own skill (dance: `h3-dance-director`; fight: the fight director skill; keyframes: `h3md-keyframe`; motion copy:
+   `h3md-motion-copy`). Go through each prompt against each one.
+2. **Things that were missed before - check each by hand**:
+   - summary starts with the `[task type]` prefix; every `<Subject N>` / `<Audio N>` has a definition line and a
+     retention line; a picture that only defines a subject has no line of its own.
+   - A locked full song (`fully_copy`) is the whole audio: the soundscape says it is the only sound (no birds,
+     footsteps); if the song has vocals, say whether the person sings or not.
+   - A `[Shot N]` only where the camera really cuts to something new; same framing = one shot with timed actions.
+   - Camera in the official words (static shot, arc shot with small amplitude at slow speed, ...).
+   - Framing written so it cannot drift: shot size, where the frame cuts the body (feet in or out), face size.
+   - Dance: BPM **measured from the song**, actions on the real beat times, hit-stop freezes, "without slow motion",
+     the full outfit including the lower half.
+3. **Run the script** on the finished package and fix until it exits 0:
+   `python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance` (or `fight` / `none`).
+   Then import it once (`h3md_plan_io.import_plan` or the Director's Import plan) - 0 problems.
+4. **Hand over with the check table**: skill → item → result / what was changed. An item not met (for example the
+   350-500 word guide) is named in the table, never left out.
+5. Found a problem after a run? It was a check that should have caught it: add it to step 2 and to the script.
+
 ## 14. Ref Splice — ONLY when the user uses the H3MD Ref Splice node (0.6.2)
 
 **Read this part only when the user uses the `H3MD Ref Splice` node (cut several moves out of one reference video
