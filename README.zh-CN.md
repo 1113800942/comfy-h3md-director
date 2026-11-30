@@ -263,6 +263,10 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 * `H3MD Director Advance.json`（0.6.7）——清爽版加每个镜头一张 LoRA 表和 **H3MD Initial Plan** 节点（见「每段独立 LoRA」）。
 * `example_plans/h3md_silver_warrior_1min_v3.zip`——可直接导入的 **1 分钟打斗**示范计划（9 个镜头，1280×704，不带素材）：
   导演台点 **Import plan…**，选这个 zip，选"只导入计划"。配合总控台"高动态"风格（每条线只开一个 weapon LoRA）。
+* `example_plans/H3MD_dance_3girls_kpop_0.6.6_plan.zip`：可直接导入的**三人 K-pop 跳舞**计划包（2 个分镜，28.5 秒，1664×960，含三张参考图），
+  用 four bunny 的跳舞 LoRA 做：打开 `H3MD Director simple.json`，在导演台点 **Import plan…** 选这个 zip，打开无接缝长视频后运行。
+  均衡模式的 LoRA：低清 `H3 DANCE-four bunny` 0.9 + `Dance Beat-Sync Slider` 1.5，高清只要 `H3 DANCE-four bunny` 0.45。
+  教程见 EP12。换别的人：换掉参考图，并把三个人物描述改成符合新图里的人。
 * `H3MD Director.json`（完整版）——样片用的完整设置，画布上有修脸和补帧开关（发布时都是关的）、多 1 步精修和几个方便的小工具。
 * `H3MD Director Remake.json` + `H3MD_Keyframe_MultiSwap_0.6.0.json`:多人换人。后一个做关键帧(配 AI,见「多人换人」)和计划包,前一个跑视频。
 * `example_plans/H3MD_multiswap_3dancers_0.6.0_plan.zip`:做好的**多人换人**计划包(三人舞蹈,28.5 秒,两次换位、一次熄灯,
