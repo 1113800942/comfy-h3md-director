@@ -313,7 +313,7 @@ rewrite those shots as a new `PLAN_` package. Task skills (dance, fight ...) are
 plan checks those (`skills/h3md-prompt/check_prompts.py --task dance` does the machine part).
 
 **Trial, low-res only**: tick **low-res only** above the trial row, type the segment number into trial and run: only
-the low-res pass of that segment runs and is saved as `..._lowres.mp4`. Unticked, the trial runs low + high res. Either
+the low-res pass of that segment runs and is saved as `H3MD_lowres_00001_.mp4`. Unticked, the trial runs low + high res. Either
 way the result stays in the cache and the full run reuses it.
 
 **H3MD Resolution**: pick a ratio and a size (short side, long side or megapixels) or type width / height; the snap

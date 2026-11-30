@@ -18,7 +18,7 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
   (skill section 15) and returns a `PLAN_` package.
   初始计划节点：一键保存给 AI 的初始包（素材、勾上的 LoRA、强度、哈希、本机找到的触发词）并复制路径；不带旧提示词。
 - **Trial, low-res only** (GitHub request): a checkbox above the Control Panel's trial row. Ticked, the trial segment
-  runs only the low-res pass and is saved as `..._lowres.mp4`; unticked, low + high res as before. Either way the
+  runs only the low-res pass and is saved as `H3MD_lowres_00001_.mp4`; unticked, low + high res as before. Either way the
   result is cached and reused by the full run.
   试镜只跑低清：总控台试镜上面一个勾选框；结果进缓存，正式跑复用。
 - **`H3MD Resolution` node**: aspect-ratio presets, custom ratio or custom size, short side / long side / megapixels,
