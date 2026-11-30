@@ -1,0 +1,253 @@
+// H3MD Resolution (0.6.7): ratio buttons / custom ratio / custom size, size (short side, long side, megapixels),
+// snap (off / 8 / 16 / 32 / 64) and a preview box.  The settings live in the hidden 'state' widget (JSON), so they
+// are saved with the workflow.  Layout after the AspectRatio node of ComfyUI-Dehypnotic (MIT, (c) 2026 Dehypnotic);
+// own code.  setResolutionFromPlan() is called by Import plan (through the Control Panel's setPanelsSize).
+import { app } from "../../scripts/app.js";
+import { L, onLocaleChange } from "./h3md_i18n.js";
+
+export const RES_NODE = "H3MDResolution";
+const SNAPS = [1, 8, 16, 32, 64];
+const DEFAULT = {
+  mode: "preset", ratio: "16:9", size_mode: "mp", value_min: 1088, value_max: 1920, value_mp: 2.1,
+  ratio_w: 4, ratio_h: 3, dims_w: 1920, dims_h: 1088, snap: 32, slots: ["16:9", "3:2", "1:1"], from_plan: false,
+};
+const PRESETS = [
+  ["1:1", "SQUARE", "方形"], ["4:3", "STANDARD", "标准"], ["3:2", "CLASSIC", "经典"],
+  ["16:9", "WIDESCREEN", "宽屏"], ["21:9", "ULTRAWIDE", "超宽"], ["3:4", "PORTRAIT", "竖版"],
+  ["2:3", "PHOTO", "照片"], ["9:16", "MOBILE", "手机"], ["9:21", "VERTICAL", "长竖屏"],
+];
+
+// ------------------------------------------------------------------ the same maths as h3md_resolution.py
+const num = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Number(v) : d);
+function parseRatio(t) {
+  const m = String(t || "").split(" ")[0].split(":").map(Number);
+  return m.length === 2 && m[0] > 0 && m[1] > 0 ? m : [16, 9];
+}
+const snapTo = (v, s) => Math.max(64, Math.floor(v / s + 0.5) * s);
+function sizeFromRatio(r, sm, v) {
+  if (sm === "min") return r >= 1 ? [v * r, v] : [v, v / r];
+  if (sm === "max") return r >= 1 ? [v, v / r] : [v * r, v];
+  const w = Math.sqrt(Math.max(0.01, v) * 1e6 * r);
+  return [w, w / r];
+}
+export function computeSize(st) {
+  const s = { ...DEFAULT, ...(st || {}) };
+  const snap = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+  let w, h;
+  if (s.mode === "dims") { w = num(s.dims_w, 1920); h = num(s.dims_h, 1088); }
+  else {
+    let [rw, rh] = s.mode === "ratio" ? [num(s.ratio_w, 4), num(s.ratio_h, 3)] : parseRatio(s.ratio);
+    if (!(rw > 0 && rh > 0)) [rw, rh] = [4, 3];
+    const sm = ["min", "max", "mp"].includes(s.size_mode) ? s.size_mode : "mp";
+    [w, h] = sizeFromRatio(rw / rh, sm, num(s["value_" + sm], DEFAULT["value_" + sm]));
+  }
+  w = Math.min(8192, snapTo(w, snap)); h = Math.min(8192, snapTo(h, snap));
+  return [w, h];
+}
+
+// ------------------------------------------------------------------ styles
+const CSS = `
+.h3res{display:flex;flex-direction:column;gap:7px;padding:8px;background:#1b1b1b;border:1px solid #333;border-radius:8px;color:#ddd;font:11px sans-serif;box-sizing:border-box}
+.h3res .tabs,.h3res .grid,.h3res .slots,.h3res .sm{display:grid;gap:5px}
+.h3res .tabs{grid-template-columns:1fr 1fr 1fr}.h3res .grid{grid-template-columns:repeat(3,1fr)}
+.h3res .slots{grid-template-columns:repeat(3,1fr)}.h3res .sm{grid-template-columns:repeat(3,1fr)}
+.h3res button{background:#262626;color:#ddd;border:1px solid #3c3c3c;border-radius:5px;padding:5px 2px;cursor:pointer;font:600 11px sans-serif;line-height:1.15}
+.h3res button:hover{border-color:#5a5a5a}.h3res button.on{background:#0f8f68;border-color:#16b07f;color:#fff}
+.h3res .grid button.on{background:#123d31;border-color:#18b07f;color:#7ff0c4}
+.h3res .grid small{display:block;font-weight:400;font-size:9px;opacity:.75;margin-top:1px;letter-spacing:.03em}
+.h3res .lab{font-size:9px;color:#999;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
+.h3res .row{display:flex;gap:8px;align-items:flex-end}
+.h3res .stepper{display:flex;align-items:center;background:#262626;border:1px solid #3c3c3c;border-radius:5px;flex:1}
+.h3res .stepper button{border:none;background:none;font-size:14px;padding:3px 9px}
+.h3res .stepper input{flex:1;min-width:0;width:40px;background:none;border:none;color:#3fe0a6;text-align:center;font:600 13px sans-serif}
+.h3res .snaps{display:flex;gap:3px}.h3res .snaps button{padding:5px 6px;min-width:24px}
+.h3res .pair{display:flex;gap:6px;align-items:center}.h3res .pair input{flex:1;min-width:0;background:#262626;border:1px solid #3c3c3c;border-radius:5px;color:#fff;padding:5px;font:600 12px sans-serif;text-align:center}
+.h3res .prev{background:#202020;border:1px solid #333;border-radius:6px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
+.h3res .box{border:2px solid #18b07f;background:rgba(24,176,127,.12);border-radius:2px}
+.h3res .dim{color:#3fe0a6;font:700 13px sans-serif}.h3res .sub{color:#8a9;font-size:10px}.h3res .plan{color:#ffcc66;font-size:10px}
+`;
+function injectCss() { if (!document.getElementById("h3res-css")) { const s = document.createElement("style"); s.id = "h3res-css"; s.textContent = CSS; document.head.append(s); } }
+function el(tag, attrs = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === "style") Object.assign(e.style, v);
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+}
+
+class ResolutionUI {
+  constructor(node) {
+    this.node = node;
+    this.w = node.widgets?.find((x) => x.name === "state");
+    if (this.w) { this.w.hidden = true; this.w.computeSize = () => [0, -4]; }
+    this.root = el("div", { class: "h3res" });
+    for (const ev of ["pointerdown", "wheel"]) this.root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+    this.widget = node.addDOMWidget("h3md_resolution_ui", "h3md_resolution_ui", this.root, {
+      serialize: false, getValue: () => undefined, setValue: () => {},
+      getMinHeight: () => this.minH || 420, getMaxHeight: () => this.minH || 420,
+    });
+    if (typeof ResizeObserver !== "undefined") new ResizeObserver(() => this.fit()).observe(this.root);
+    onLocaleChange(() => this.render());
+    this.render();
+  }
+  get state() {
+    let s = {};
+    try { s = JSON.parse(this.w?.value || "{}"); } catch { /* broken -> defaults */ }
+    return { ...DEFAULT, ...s };
+  }
+  set(patch, byHand = true) {
+    const s = { ...this.state, ...patch };
+    if (byHand) s.from_plan = false;          // a change by hand wins over the imported size
+    if (this.w) { this.w.value = JSON.stringify(s); this.w.callback?.(this.w.value); }
+    this.node.setDirtyCanvas?.(true, true);
+    this.render();
+  }
+  fit() {
+    requestAnimationFrame(() => {
+      const h = this.root.offsetHeight;
+      if (!h) return;
+      const need = h + 8;
+      if (need === this.minH) return;
+      this.minH = need;
+      const size = this.node.computeSize?.();
+      if (size && this.node.setSize) this.node.setSize([this.node.size[0], size[1]]);
+      this.node.setDirtyCanvas?.(true, true);
+    });
+  }
+  ratioButton(r, en, zh, s) {
+    return el("button", { class: s.mode === "preset" && s.ratio === r ? "on" : null, onclick: () => this.set({ mode: "preset", ratio: r }) },
+      r, el("small", {}, L(en, zh)));
+  }
+  slot(i, s) {
+    const r = s.slots?.[i] || DEFAULT.slots[i];
+    const b = el("button", { class: s.mode === "preset" && s.ratio === r ? "on" : null,
+      title: L("double-click to set your own ratio (e.g. 5:4)", "双击设成你自己的比例（例如 5:4）"),
+      onclick: () => this.set({ mode: "preset", ratio: r }),
+      ondblclick: (e) => {
+        e.stopPropagation();
+        const inp = el("input", { value: r, style: { width: "100%", background: "#111", color: "#fff", border: "1px solid #16b07f", borderRadius: "4px", textAlign: "center", font: "600 11px sans-serif" } });
+        const done = () => {
+          const v = inp.value.trim().replace(/[x×/]/i, ":");
+          if (/^\d+(\.\d+)?:\d+(\.\d+)?$/.test(v)) { const slots = [...(this.state.slots || DEFAULT.slots)]; slots[i] = v; this.set({ slots, mode: "preset", ratio: v }); }
+          else this.render();
+        };
+        inp.addEventListener("keydown", (ev) => { ev.stopPropagation(); if (ev.key === "Enter") inp.blur(); if (ev.key === "Escape") this.render(); });
+        inp.addEventListener("blur", done);
+        b.replaceWith(inp); inp.focus(); inp.select();
+      } }, r);
+    return b;
+  }
+  sizeRow(s) {
+    const sm = ["min", "max", "mp"].includes(s.size_mode) ? s.size_mode : "mp";
+    const key = "value_" + sm, step = sm === "mp" ? 0.1 : 64;
+    const v = num(s[key], DEFAULT[key]);
+    const fmt = (x) => (sm === "mp" ? (Math.round(x * 100) / 100).toString() : String(Math.round(x)));
+    const inp = el("input", { value: fmt(v), onchange: (e) => { const x = Number(e.target.value); if (x > 0) this.set({ [key]: x }); else this.render(); },
+      onkeydown: (e) => e.stopPropagation() });
+    const bump = (d) => this.set({ [key]: Math.max(sm === "mp" ? 0.1 : 64, Math.round((v + d) * 100) / 100) });
+    const label = sm === "mp" ? L("target area (MP)", "画面大小（百万像素）") : sm === "min" ? L("short side (px)", "短边（像素）") : L("long side (px)", "长边（像素）");
+    return [
+      el("div", { class: "sm" }, ...[["min", L("MIN", "短边")], ["max", L("MAX", "长边")], ["mp", L("MEGAPIXELS", "像素量")]]
+        .map(([k, t]) => el("button", { class: sm === k ? "on" : null, onclick: () => this.set({ size_mode: k }) }, t))),
+      el("div", { class: "row" },
+        el("div", { style: { flex: "1" } }, el("div", { class: "lab" }, label),
+          el("div", { class: "stepper" }, el("button", { onclick: () => bump(-step) }, "−"), inp, el("button", { onclick: () => bump(step) }, "+"))),
+        this.snapEl(s)),
+    ];
+  }
+  snapEl(s) {
+    const cur = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+    return el("div", {}, el("div", { class: "lab" }, L("snap", "对齐倍数")),
+      el("div", { class: "snaps" }, ...SNAPS.map((n) => el("button", { class: cur === n ? "on" : null,
+        title: n === 1 ? L("no rounding", "不对齐") : L(`width and height are multiples of ${n}`, `宽高取 ${n} 的倍数`),
+        onclick: () => this.set({ snap: n }) }, n === 1 ? L("OFF", "关") : String(n)))));
+  }
+  pair(a, b, keyA, keyB, sep) {
+    const mk = (k, v) => el("input", { value: String(v), onkeydown: (e) => e.stopPropagation(),
+      onchange: (e) => { const x = Number(e.target.value); if (x > 0) this.set({ [k]: x }); else this.render(); } });
+    return el("div", { class: "pair" }, mk(keyA, a), el("span", {}, sep), mk(keyB, b));
+  }
+  preview(s) {
+    const [w, h] = computeSize(s);
+    const box = 110, k = box / Math.max(w, h);
+    const r = w / h, g = (a, b) => (b ? g(b, a % b) : a), d = g(w, h);
+    const exact = w / d <= 64 ? `${w / d}:${h / d}` : `~${(r >= 1 ? r : 1 / r).toFixed(2)}:1`;
+    return el("div", { class: "prev" },
+      el("div", { class: "box", style: { width: `${Math.max(8, Math.round(w * k))}px`, height: `${Math.max(8, Math.round(h * k))}px` } }),
+      el("div", { class: "dim" }, `${w} × ${h}`),
+      el("div", { class: "sub" }, `${exact} · ${(w * h / 1e6).toFixed(1)} MP`),
+      s.from_plan ? el("div", { class: "plan", title: L("set by Import plan; change anything here to use your own size", "由导入的计划包设定；在这里改任何一项就按你改的") },
+        L("from the imported plan", "来自导入的计划包")) : null);
+  }
+  render() {
+    injectCss();
+    const s = this.state;
+    const tab = (m, en, zh) => el("button", { class: s.mode === m ? "on" : null, onclick: () => this.set({ mode: m }) }, L(en, zh));
+    const body = [];
+    if (s.mode === "preset") {
+      body.push(el("div", { class: "grid" }, ...PRESETS.map(([r, en, zh]) => this.ratioButton(r, en, zh, s))));
+      body.push(el("div", { class: "slots" }, this.slot(0, s), this.slot(1, s), this.slot(2, s)));
+      body.push(...this.sizeRow(s));
+    } else if (s.mode === "ratio") {
+      body.push(el("div", {}, el("div", { class: "lab" }, L("ratio (width : height)", "比例（宽 : 高）")), this.pair(s.ratio_w, s.ratio_h, "ratio_w", "ratio_h", ":")));
+      body.push(...this.sizeRow(s));
+    } else {
+      body.push(el("div", {}, el("div", { class: "lab" }, L("width × height (px)", "宽 × 高（像素）")), this.pair(s.dims_w, s.dims_h, "dims_w", "dims_h", "×")));
+      body.push(el("div", { class: "row" }, el("div", { style: { flex: "1" } }), this.snapEl(s)));
+    }
+    this.root.replaceChildren(
+      el("div", { class: "tabs" }, tab("preset", "PRESETS", "预设"), tab("ratio", "CUSTOM RATIO", "自定比例"), tab("dims", "CUSTOM DIMS", "自定尺寸")),
+      ...body, this.preview(s));
+    this.fit();
+  }
+  fromPlan(w, h) {
+    const s = this.state;
+    let snap = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
+    if (w % snap || h % snap) snap = [64, 32, 16, 8, 1].find((n) => !(w % n) && !(h % n));
+    const [cw, ch] = computeSize(s);
+    if (cw === w && ch === h && s.snap === snap) return false;
+    this.set({ mode: "dims", dims_w: w, dims_h: h, snap, from_plan: true }, false);
+    return true;
+  }
+}
+
+/** Import plan: every H3MD Resolution node that feeds an H3MD Control Panel takes the plan's size. -> count */
+export function setResolutionFromPlan(w, h) {
+  w = Math.round(Number(w) || 0); h = Math.round(Number(h) || 0);
+  if (w < 64 || h < 64) return 0;
+  const g = app.graph;
+  let n = 0;
+  for (const node of g?._nodes || []) {
+    if (node.type !== RES_NODE || node.mode === 2 || node.mode === 4 || !node.__h3res) continue;
+    const feedsPanel = (node.outputs || []).some((o) => (o.links || []).some((id) => {
+      const link = g.links?.[id] ?? g.links?.get?.(id);
+      return link && g.getNodeById(link.target_id)?.type === "H3MDControlPanel";
+    }));
+    if (feedsPanel && node.__h3res.fromPlan(w, h)) n++;
+  }
+  return n;
+}
+
+app.registerExtension({
+  name: "H3MD.Resolution",
+  async beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData?.name !== RES_NODE) return;
+    const created = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function () {
+      const r = created?.apply(this, arguments);
+      try { this.__h3res = new ResolutionUI(this); } catch (e) { console.error("[H3MD] resolution node failed", e); }
+      if (!this.size || this.size[0] < 280) this.setSize?.([300, this.size?.[1] || 460]);
+      return r;
+    };
+    const configure = nodeType.prototype.onConfigure;
+    nodeType.prototype.onConfigure = function () {
+      const r = configure?.apply(this, arguments);
+      try { this.__h3res?.render(); } catch { /* ignore */ }   // a loaded workflow: draw its saved settings
+      return r;
+    };
+  },
+});

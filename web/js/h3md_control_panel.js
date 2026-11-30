@@ -5,6 +5,7 @@ import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { sageStatus, sageHelp } from "./h3md_speed_patches.js";
 import { L, onLocaleChange } from "./h3md_i18n.js";
+import { setResolutionFromPlan } from "./h3md_resolution_ui.js";
 
 const NODE = "H3MDControlPanel";
 export const REMAKE_STYLE = "remake";
@@ -241,7 +242,9 @@ function syncPlanRemake(on) {
 export function setPanelsSize(w, h) {
   w = Math.round(Number(w) || 0); h = Math.round(Number(h) || 0);
   if (w < 64 || h < 64) return 0;
+  // 0.6.7: an H3MD Resolution node feeding the panel takes the plan's size too (its preview follows)
   let n = 0;
+  try { n += setResolutionFromPlan(w, h); } catch (err) { console.warn("[H3MD] resolution node size", err); }
   for (const node of app.graph?._nodes || []) {
     if (node.type !== NODE || node.mode === 2 || node.mode === 4) continue;
     const ww = W(node, "width"), hw = W(node, "height");
