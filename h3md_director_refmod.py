@@ -780,7 +780,7 @@ class H3MDInitialPlan:
         return {"required": {
             "plan": (D.PLAN_TYPE, {"tooltip": "From H3MD Director Advance (plan output). Only shows which Director."}),
             "name": ("STRING", {"default": "H3MD", "tooltip":
-                     "Package name (English, no spaces): output/H3MD_plans/<name>_initial_plan_<date>_<number>.zip, "
+                     "Package name (English, no spaces): output/H3MD_plans/INIT_<name>_<date>_<number>.zip, "
                      "never overwritten."}),
         }}
 

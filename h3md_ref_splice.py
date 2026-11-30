@@ -507,8 +507,11 @@ def out_target(prefix: str, output_dir: str):
 
 
 def stamp(folder: str, name: str, today=None) -> str:
-    """'<name>_<YYYYMMDD>_<NNN>' - NNN = next free number of the day, so nothing is ever overwritten"""
+    """'PLAN_<name>_<YYYYMMDD>_<NNN>' - NNN = next free number of the day, so nothing is ever overwritten
+    (0.6.7: the PLAN_ type first, like every H3MD package)"""
     day = (today or datetime.date.today()).strftime("%Y%m%d")
+    if not name.upper().startswith("PLAN_"):
+        name = "PLAN_" + name
     pre = f"{name}_{day}_"
     used = [0]
     if os.path.isdir(folder):
@@ -834,7 +837,7 @@ class H3MDRefSplice:
                         "picture 1 = first person to appear."}),
             "filename_prefix": ("STRING", {"default": "H3MD_plans/ref_splice", "tooltip":
                                 "Where the plan package goes, like ComfyUI's save nodes: inside the output folder "
-                                "(default output/H3MD_plans/ref_splice_<date>_<NNN>.zip), or an absolute path."}),
+                                "(default output/H3MD_plans/PLAN_ref_splice_<date>_<NNN>.zip), or an absolute path."}),
         }, "optional": pics}
 
     RETURN_TYPES = ("STRING", "STRING", "VIDEO")

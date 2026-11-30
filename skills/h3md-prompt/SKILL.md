@@ -414,7 +414,7 @@ depth or H3 mask repaint for this.
 **Local users: use the keyframe workflow (0.6.0).** `example_workflows/H3MD_Keyframe_MultiSwap_0.6.0.json`, two
 groups:
 1. **Keyframe Export**: H3MD Keyframe Prepare (numbering, cuts, moments - at least one keyframe in every shot)
-   + H3MD Keyframe Export write `<name>_keyframe_export_<date>_<no>.zip`.
+   + H3MD Keyframe Export write `KF_<name>_<date>_<no>.zip`.
    - **Cast panel**: Prepare guesses who gets which picture; the user checks it and drags lines from a picture to the
      numbered people. **One picture can take several numbers**: when the tracker split one person into two numbers
      (after a cut, a turn, a crossing), the user drags a second line from the same picture and both numbers become one
@@ -425,7 +425,7 @@ groups:
 2. An agent reads the package with **the H3MD keyframe skill (`skills/h3md-keyframe`)** and answers with a `.h3kf`
    (or `.json`) holding one MiniMax H3 Image prompt per keyframe.
 3. **Keyframe Import**: Import (button) -> Recast (H3 Image, ~25 s a keyframe) -> Compare (original | new). The Redo
-   node redoes single keyframes. Assemble writes `<name>_multiswap_plan_<date>_<no>.zip` for this Director.
+   node redoes single keyframes. Assemble writes `PLAN_<name>_<date>_<no>.zip` for this Director.
 
 Character descriptions are optional: the agent writing the keyframe prompts describes each character from the picture,
 head to toe, and **asks the user** for what the picture does not show but a keyframe needs (a half-body picture:
@@ -681,7 +681,7 @@ the multi-person swap (Remake).
 
 ## 15. Advance - ONLY for an initial plan from the `H3MD Director Advance` node (0.6.7)
 
-**Read this part only when the user hands you an initial plan (`H3MD_initial_plan_<date>_<NNN>.json`, `"type":
+**Read this part only when the user hands you an initial plan (`INIT_<name>_<date>_<NNN>.zip`, `"type":
 "h3md_initial_plan"`) or a plan whose shots carry `loras`. In every other case ignore this part completely** - the
 normal rules above (trigger words in `globalPrompt`, keep the workflow's global prompt) stay as they are.
 

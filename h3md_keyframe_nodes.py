@@ -982,7 +982,7 @@ class H3MDKeyframeAssemble:
             "required": {
                 "job": ("H3MD_KEYFRAME_JOB", {"tooltip": "From H3MD Keyframe 1b: Recast (the job with the keyframes)"}),
                 "name": ("STRING", {"default": "multiswap", "tooltip": "Plan name (English, no spaces): keyframes go to input/"
-                                    "H3MD_keyframes/<name>/, the zip to output/H3MD_plans/<name>_multiswap_plan_"
+                                    "H3MD_keyframes/<name>/, the zip to output/H3MD_plans/PLAN_<name>_"
                                     "<date>_<number>.zip (never overwritten)"}),
                 "save_zip": ("BOOLEAN", {"default": True, "tooltip": "Also write the plan zip (source video + "
                                          "keyframes + plan) for the Director's Import plan / RunningHub."}),
@@ -1063,7 +1063,7 @@ class H3MDKeyframeExport:
                 "pictures": ("IMAGE", {"tooltip": "Prepare's pictures output"}),
                 "name": ("STRING", {"default": "multiswap", "tooltip":
                                     "Package name (English, no spaces): output/H3MD_keyframes/"
-                                    "<name>_keyframe_export_<date>_<number>.zip - never overwritten."}),
+                                    "KF_<name>_<date>_<number>.zip - never overwritten."}),
             }
         }
 
@@ -1088,7 +1088,7 @@ class H3MDKeyframeExport:
         todo = [m for m in job["moments"] if m["items"]]
         zp = K.stamp_name(_pkg_dir(), name, EXPORT_KIND, ".zip")
         stem = os.path.splitext(os.path.basename(zp))[0]
-        imp = stem.replace("_" + EXPORT_KIND + "_", "_" + IMPORT_KIND + "_")
+        imp = stem + "_answer"   # 0.6.7: KF_<name>_<date>_<NNN>_answer.h3kf, sorts next to its package
         os.makedirs(os.path.dirname(zp), exist_ok=True)
         req, saved, n, shown, labels = [], {}, 0, [], []
         with zipfile.ZipFile(zp, "w", zipfile.ZIP_DEFLATED) as z:
@@ -1161,7 +1161,7 @@ def read_package(path):
             stem = ""
         if not stem:
             raise K.KeyframeError(f"{TAG} {os.path.basename(path)} does not say which export package it answers "
-                                  '("package": "<name>_keyframe_export_<date>_<number>"). Ask the AI for the .h3kf '
+                                  '("package": "KF_<name>_<date>_<number>"). Ask the AI for the .h3kf '
                                   "file, or add the package name.")
         zpath = os.path.join(_pkg_dir(), os.path.basename(stem) + ".zip")
         if not os.path.isfile(zpath):

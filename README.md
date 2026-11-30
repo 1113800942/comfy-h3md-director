@@ -200,17 +200,17 @@ pass and its own high-res pass on top.
      the edit model cannot redraw, never a frame where the people are too dark to read; a person lost after a
      blackout, a cut or a spin is found again). A stretch where nothing new happens keeps one keyframe: the Director's
      carried frames take the swapped people from one part into the next. **H3MD Keyframe Export** writes
-     `output/H3MD_keyframes/<name>_keyframe_export_<date>_<no>.zip` (never overwritten) and previews its keyframes.
+     `output/H3MD_keyframes/KF_<name>_<date>_<no>.zip` (never overwritten) and previews its keyframes.
    - **Give the zip to an AI** (Claude, ChatGPT, Gemini ... - one that reads pictures well) with the skill
      `skills/h3md-keyframe` (the package also carries a short version). It reads every keyframe - who goes where, both
-     hands, legs, head, overlaps, crop - and answers with `<name>_keyframe_import_<date>_<no>.h3kf` (or a `.json`
+     hands, legs, head, overlaps, crop - and answers with `KF_<name>_<date>_<no>_answer.h3kf` (or a `.json`
      if it cannot make files). This reading decides the result: MiniMax H3 Image draws what the text says.
    - **Group 2 - Keyframe Import** (bypass group 1). Click **Import package** on H3MD Keyframe Import and pick the
      answer. **H3MD Keyframe Recast** redraws every keyframe with MiniMax H3 Image (int8, 4 MP, the tuned 6-step
      sigmas; ~25 s a keyframe on a 5090) and shows **Compare** - original | new, numbered. A keyframe that clearly
      differs: tell the AI its number and what is wrong, import its new answer, click that number on **H3MD Keyframe
      Redo** and run - only that one is made again. **H3MD Keyframe Assemble** writes
-     `output/H3MD_plans/<name>_multiswap_plan_<date>_<no>.zip`; its global prompt is the LMS trigger words.
+     `output/H3MD_plans/PLAN_<name>_<date>_<no>.zip`; its global prompt is the LMS trigger words.
    Remake follows the keyframes closely: nothing in a keyframe may differ visibly from the source (person, place,
    clothes, body turn, both hands, overlaps); small differences are pulled back by Remake.
 2. **Plan**: import the .zip in the Director (locally or on RunningHub).

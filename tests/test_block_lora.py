@@ -134,7 +134,7 @@ def test_initial_plan_package(tmp_path, monkeypatch):
                                                              "high": []}, "changes": ORBIT}]}
     r1 = BL.save_initial_plan(body)
     r2 = BL.save_initial_plan(body)
-    assert os.path.basename(r1["path"]).startswith("my_film_initial_plan_") and r1["path"].endswith("_001.zip")
+    assert os.path.basename(r1["path"]).startswith("INIT_my_film_") and r1["path"].endswith("_001.zip")
     assert r2["path"].endswith("_002.zip")
     with zipfile.ZipFile(r1["path"]) as z:
         names = z.namelist()

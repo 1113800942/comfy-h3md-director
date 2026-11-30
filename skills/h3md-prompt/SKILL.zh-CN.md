@@ -251,7 +251,7 @@ non_diegetic_music:
 
 **本地用户用关键帧工作流(0.6.0)**:`example_workflows/H3MD_Keyframe_MultiSwap_0.6.0.json`,一个工作流两组:
 1. **Keyframe Export**:H3MD Keyframe Prepare(编号、找剪辑点、挑时刻,每个镜头至少一张关键帧)+ H3MD Keyframe Export,
-   写出 `<名字>_keyframe_export_<日期>_<序号>.zip`。
+   写出 `KF_<名字>_<日期>_<序号>.zip`。
    - **演员表连线**:Prepare 先猜好哪张图换哪个人,用户检查,从图拖线到编号的人。**一张图可以连多个号**:追踪把同一个人
      切成了两个号(剪辑点后、转身、交错走位),就从同一张图再拖一根线过去,两个号合成一个人。没连线的号保持原样(路人)。
      用户连的线说了算。
@@ -259,7 +259,7 @@ non_diegetic_music:
 2. 智能体按 **H3MD 关键帧 skill(`skills/h3md-keyframe`)** 读这个包,回一个 `.h3kf`(或 `.json`),每张关键帧一段
    MiniMax H3 Image 提示词。
 3. **Keyframe Import**:Import(按钮导入)→ Recast(H3 Image,每张约 25 秒)→ Compare(原图 | 新图)。哪张不对用 Redo
-   节点单张重做。Assemble 写出 `<名字>_multiswap_plan_<日期>_<序号>.zip`,交给导演台。
+   节点单张重做。Assemble 写出 `PLAN_<名字>_<日期>_<序号>.zip`,交给导演台。
 
 角色描述可以不写:写关键帧提示词的智能体会照着角色图从头到脚描述每个人,参考图上看不到、但关键帧里要露出来的部分
 (半身图的裤子和鞋)**会先问用户**。如果是你来写这些关键帧提示词,照 `skills/h3md-keyframe` 做。
@@ -439,7 +439,7 @@ clip 8.0-9.75
 
 ## 15. 调校版（Advance）——只在用户交来 `H3MD Director Advance` 节点的初始计划时才看（0.6.7）
 
-**只有当用户交给你初始计划（`H3MD_initial_plan_<日期>_<编号>.json`，`"type": "h3md_initial_plan"`），或者计划里的镜头带 `loras` 时才看这一节，其他情况完全忽略。** 上面的普通规则（触发词放 `globalPrompt`、保留工作流原有的全局提示词）照旧。
+**只有当用户交给你初始计划（`INIT_<名字>_<日期>_<编号>.zip`，`"type": "h3md_initial_plan"`），或者计划里的镜头带 `loras` 时才看这一节，其他情况完全忽略。** 上面的普通规则（触发词放 `globalPrompt`、保留工作流原有的全局提示词）照旧。
 
 用户已经在调校版导演台上粗分好**设计块**，每块的 LoRA 和强度也设好了。不要再问用户 LoRA 名字或每块用什么 LoRA，都在文件里。
 

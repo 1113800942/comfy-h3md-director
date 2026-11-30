@@ -122,12 +122,12 @@ export function injectBlockLoraStyles() {
 .h3md-blora table{border-collapse:collapse;font-size:11px;table-layout:fixed;}
 .h3md-blora td{padding:1px 3px;white-space:nowrap;}
 .h3md-blora td.cb{width:18px;}
-.h3md-blora td.nm{width:170px;max-width:170px;overflow:hidden;text-overflow:ellipsis;}
-.h3md-blora td.st{width:64px;}
+.h3md-blora td.nm{width:255px;max-width:255px;overflow:hidden;text-overflow:ellipsis;}
+.h3md-blora td.st{width:96px;}
 .h3md-blora tr.own td{background:rgba(255,160,0,.28);}
 .h3md-blora tr.own td.nm{font-weight:600;}
-.h3md-blora input[type=number]{width:60px;}
-.h3md-blora select{max-width:250px;font-size:11px;}
+.h3md-blora input[type=number]{width:90px;}
+.h3md-blora select{max-width:375px;font-size:11px;}
 .h3md-blora .badge{background:#d08000;color:#000;border-radius:8px;padding:0 6px;font-size:11px;}
 .h3md-blora .hint{opacity:.7;font-size:11px;}`;
   document.head.appendChild(st);

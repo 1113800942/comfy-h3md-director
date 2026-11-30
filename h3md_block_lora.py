@@ -346,12 +346,13 @@ switched on, with their strengths). What is left for you: the length of each blo
 Follow the H3MD Director skill, section 15 "Advance". Ask the user only for what is missing: a block with no
 length and no clue in its note -> ask for the length; a LoRA whose trigger words are unknown (after you looked up
 its sha256 / name) -> ask in ONE list ("paste its trigger, or say it has none"). Then write the full plan and give
-it back as an importable plan package.
+it back as an importable plan package named `PLAN_<same name>_<YYYYMMDD>_<NNN>.zip` (packages start with their
+type: INIT_ = initial plan, KF_ = keyframe export, PLAN_ = plan to import).
 """
 
 
 def save_initial_plan(body: dict) -> dict:
-    """The Advance initial plan as one package for the AI: output/H3MD_plans/<name>_initial_plan_<date>_<NNN>.zip
+    """The Advance initial plan as one package for the AI: output/H3MD_plans/INIT_<name>_<date>_<NNN>.zip
     (never overwritten) = plan.json + media/ (from the plan export) + initial_plan.json + README_for_AI.md."""
     import io
     import os

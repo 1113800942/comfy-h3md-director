@@ -1,6 +1,6 @@
 ---
 name: h3md-keyframe
-description: Write the MiniMax H3 Image edit prompts for an H3MD multi-person swap keyframe package (a <name>_keyframe_export_<date>_<no>.zip from the H3MD Keyframe Export node) and answer with the .h3kf / .json file the user loads with H3MD Keyframe Import.
+description: Write the MiniMax H3 Image edit prompts for an H3MD multi-person swap keyframe package (a KF_<name>_<date>_<no>.zip from the H3MD Keyframe Export node) and answer with the .h3kf / .json file the user loads with H3MD Keyframe Import.
 ---
 
 # H3MD keyframe skill - multi-person swap keyframes
@@ -17,7 +17,7 @@ be pulled back.
 
 ## 1. What you receive
 
-`<name>_keyframe_export_<YYYYMMDD>_<NNN>.zip`:
+`KF_<name>_<YYYYMMDD>_<NNN>.zip`:
 
 | file | what it is |
 |---|---|
@@ -200,7 +200,7 @@ If you are not sure about something, say so to the user instead of guessing.
 ## 6. Answer
 
 **Best:** send back the package as **`answer_file`** (from `request.json`, e.g.
-`<name>_keyframe_import_<YYYYMMDD>_<NNN>.h3kf`). It is the same zip, with every file unchanged, plus one file at the
+`KF_<name>_<YYYYMMDD>_<NNN>_answer.h3kf`). It is the same zip, with every file unchanged, plus one file at the
 top:
 
 ```json
@@ -213,7 +213,7 @@ saved as `prompts.json`. `characters` uses the numbers of the `character_picture
 numbers of a keyframe) and holds your sentence from 2b for every character. The user clicks **Import package** on H3MD Keyframe Import and picks this file.
 
 **If you cannot make files:** give the text of that `prompts.json` and tell the user to save it as
-`<name>_keyframe_import_<YYYYMMDD>_<NNN>.json` next to the export package (output/H3MD_keyframes/). It must contain
+`KF_<name>_<YYYYMMDD>_<NNN>_answer.json` next to the export package (output/H3MD_keyframes/). It must contain
 `"package"`, which is how Import finds the keyframes.
 
 ## 7. Redo single keyframes

@@ -1524,14 +1524,18 @@ The folder _h3md/ is for the nodes - leave it as it is.
 """
 
 
+# 0.6.7 (user 22:06): the package TYPE comes first, so a folder of hundreds of packages sorts into groups
+KIND_PREFIX = {"initial_plan": "INIT", "keyframe_export": "KF", "multiswap_plan": "PLAN", "plan": "PLAN"}
+
+
 def stamp_name(folder, name, kind, ext, today=None):
-    """0.5.91 (user 22:52): '<name>_<kind>_<YYYYMMDD>_<NNN><ext>' in `folder`, NNN = next free number of that day
-    for that name and kind (any extension), so a package is never overwritten and the export / import / plan of one
-    run share date and number"""
+    """'<TYPE>_<name>_<YYYYMMDD>_<NNN><ext>' in `folder` (TYPE = INIT / KF / PLAN, see KIND_PREFIX; an unknown kind
+    is used as it is), NNN = next free number of that day for that type and name (any extension), so a package is
+    never overwritten.  (0.5.91 - 0.6.6: '<name>_<kind>_<date>_<NNN>')"""
     import datetime
     import os
     day = today or datetime.date.today().strftime("%Y%m%d")
-    pre = f"{name}_{kind}_{day}_"
+    pre = f"{KIND_PREFIX.get(kind, kind)}_{name}_{day}_"
     used = []
     if os.path.isdir(folder):
         for f in os.listdir(folder):

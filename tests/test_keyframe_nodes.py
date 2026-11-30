@@ -125,7 +125,7 @@ def test_export_import_recast(clip, monkeypatch):
     todo = [m for m in job["moments"] if m["items"]]
     day = __import__("datetime").date.today().strftime("%Y%m%d")
     zp, shown = N.H3MDKeyframeExport().export([job], pics, ["t5"])["result"]
-    assert os.path.basename(zp) == f"t5_keyframe_export_{day}_001.zip" and os.path.dirname(zp) == str(out / "H3MD_keyframes")
+    assert os.path.basename(zp) == f"KF_t5_{day}_001.zip" and os.path.dirname(zp) == str(out / "H3MD_keyframes")
     assert shown.shape[0] == 1
     zp2, _ = N.H3MDKeyframeExport().export([job], pics, ["t5"])["result"]      # never overwritten
     assert os.path.basename(zp2).endswith("_002.zip") and os.path.isfile(zp)
@@ -135,7 +135,7 @@ def test_export_import_recast(clip, monkeypatch):
         readme = z.read("README_for_AI.md").decode("utf-8")
     assert {"request.json", "README_for_AI.md", "character_picture_1.png", "_h3md/job.json"} <= names
     assert {f"keyframe_{k}.png" for k in range(1, len(todo) + 1)} <= names
-    assert req["answer_file"] == f"t5_keyframe_import_{day}_001.h3kf" and req["answer_file"] in readme
+    assert req["answer_file"] == f"KF_t5_{day}_001_answer.h3kf" and req["answer_file"] in readme
     k1 = req["keyframes"][0]
     assert k1["picture_1"] == "keyframe_1.png" and k1["pictures"][0]["picture"] == 2
     assert k1["pictures"][0]["description"].startswith("a man") and k1["people_in_frame"] == 3
@@ -176,7 +176,7 @@ def test_export_import_recast(clip, monkeypatch):
     assert [s["prompt"] for s in seen] == ["P2b"] and "kept from the last run" in report2
     assert abs(float(imgs2[0].mean()) - 0.2) < 0.02 and abs(float(imgs2[1].mean()) - 0.8) < 0.02
     _, _, plan_zip = N.H3MDKeyframeAssemble().assemble(job3, "t5", True)["result"]
-    assert os.path.basename(plan_zip) == f"t5_multiswap_plan_{day}_001.zip"
+    assert os.path.basename(plan_zip) == f"PLAN_t5_{day}_001.zip"
 
 
 def test_crop_to_aspect():

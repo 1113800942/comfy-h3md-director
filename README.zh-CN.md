@@ -134,16 +134,16 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
      切成两个号(剪辑点后、转身、交错)时,从同一张图再拖一根线,两个号合成一个人;没连线的号保持原样。再跑一次,跟踪
      结果直接复用,几秒钟。描述可以不填:AI 会照着图描述每个角色,图上看不到的(半身图的裤子和鞋)会先问你。
      **H3MD Keyframe Prepare** 用 SAM3.1 跟踪每个人、找剪辑点、挑关键帧时刻(只在画面需要时放:开头、剪辑点后(同时就是大而清楚的那张)、有人出场或走开又回来、换位置、每人一张大而清楚的;不挑修图画不对的特写,也不挑人太暗看不清的帧;黑场、切镜头、转圈后跟丢的人会认回来)。画面没新变化的一段只用一张关键帧,导演台接缝带过去的帧会把换好的人带到下一段。**H3MD Keyframe Export** 写出
-     `output/H3MD_keyframes/<名字>_keyframe_export_<日期>_<序号>.zip`(不会覆盖旧包),并预览这次是哪几张关键帧。
+     `output/H3MD_keyframes/KF_<名字>_<日期>_<序号>.zip`(不会覆盖旧包),并预览这次是哪几张关键帧。
    - **把 zip 交给 AI**(Claude、ChatGPT、Gemini 等看图能力强的),配上 skill `skills/h3md-keyframe`(包里也带了一份
      简版说明)。它逐张读关键帧:谁去哪、两只手、腿、头、前后遮挡、画面裁切,回一个
-     `<名字>_keyframe_import_<日期>_<序号>.h3kf`(不能生成文件的 AI 就回 `.json`)。成片好坏就看这一步读得准不准:
+     `KF_<名字>_<日期>_<序号>_answer.h3kf`(不能生成文件的 AI 就回 `.json`)。成片好坏就看这一步读得准不准:
      MiniMax H3 Image 是照着文字画的。
    - **第 2 组 Keyframe Import(导入出图)**(旁路第 1 组):在 H3MD Keyframe Import 上点 **Import package** 选 AI 回的
      文件。**H3MD Keyframe Recast** 用 MiniMax H3 Image(int8、4 MP、调过的 6 步 sigmas;5090 上每张约 25 秒)重画每张
      关键帧,**Compare** 里原图 | 新图并排、带编号。哪张明显不对:把编号和哪里不对告诉 AI,导入它的新回包,在
      **H3MD Keyframe Redo** 上点那张再运行,只重做那一张。**H3MD Keyframe Assemble** 写出
-     `output/H3MD_plans/<名字>_multiswap_plan_<日期>_<序号>.zip`,全局提示词是 LMS 的触发词。
+     `output/H3MD_plans/PLAN_<名字>_<日期>_<序号>.zip`,全局提示词是 LMS 的触发词。
    Remake 很听关键帧的话:关键帧和原片不能有明显偏差(人、位置、衣服、身体朝向、两只手、前后遮挡);小差别 Remake 会
    按原片拉回来。
 2. **计划**:在导演台(本地或 RunningHub)导入这个 zip。
