@@ -292,6 +292,15 @@ def apply_rows(model, rows: list, cache: _LoraCache, which: str, skipped: list =
         else:
             model, _ = comfy.sd.load_lora_for_models(model, None, lora, r["strength"], 0)
         HL.add_lora_sig(model, ("lora", r["lora"], round(float(r["strength"]), 6)))
+        if r.get("key") not in BYPASS:
+            # 0.6.7: what this panel put on the model, so a shot with its own table (Advance) can take it off again
+            # (normal LoRA patches are linear in strength: adding -s removes them).  New list, never mutated.
+            try:
+                opts = model.model_options
+                opts["h3md_panel_rows"] = list(opts.get("h3md_panel_rows") or []) + [
+                    {"lora": r["file"], "name": r["lora"], "strength": float(r["strength"])}]
+            except Exception:
+                pass
     LOG.info("%s %s-res LoRAs: %s", _TAG, which,
              ", ".join(f"{r['lora']} {r['strength']:g}" for r in active) or "none")
     return model, used

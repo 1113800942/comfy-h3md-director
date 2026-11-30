@@ -1,0 +1,90 @@
+"""0.6.7 per-block LoRA tables (H3MD Director Advance): plan format, run-group breaks, deltas, cache keys."""
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.dirname(HERE))
+import h3_harness  # noqa: E402,F401
+import h3md_block_lora as BL  # noqa: E402
+import h3md_cache as C  # noqa: E402
+import h3md_director as D  # noqa: E402
+
+DANCE = {"low": [{"lora": "dance.safetensors", "strength": 0.9}], "high": [{"lora": "dance.safetensors", "strength": 0.45}]}
+ORBIT = {"low": [{"lora": "orbit.safetensors", "strength": 0.8}], "high": []}
+
+
+def _plan(window=True, tables=(None, None, None), overlaps=(0, 0, 0)):
+    segs = []
+    for i, t in enumerate(tables):
+        s = {"length": 243, "overlapIn": overlaps[i], "prompt": f"Duration: 10.12 s (243 frames).\\n\\nshot {i}"}
+        if t is not None:
+            s["loras"] = t
+        segs.append(s)
+    raw = {"version": 1, "fps": 24, "width": 1088, "height": 1920, "segments": segs, "media": {}}
+    if window:
+        raw["windowMode"] = {"length": 243, "highLength": 175, "highOverlap": 22}
+    return raw
+
+
+def test_normalize_forms():
+    a = BL.normalize(DANCE, 1)
+    assert a["low"][0] == {"lora": "dance.safetensors", "strength": 0.9, "on": True}
+    b = BL.normalize([{"lora": "x.safetensors", "strength": 0.8, "pass": "both"},
+                      {"lora": "y.safetensors", "strength": 0.5, "pass": "high"}], 1)   # GitHub issue form
+    assert [r["lora"] for r in b["low"]] == ["x.safetensors"]
+    assert [r["lora"] for r in b["high"]] == ["x.safetensors", "y.safetensors"]
+    assert BL.normalize(None) is None
+
+
+def test_old_plans_unchanged():
+    plan = D.parse_plan(_plan(True), 1088, 1920, True)
+    assert all("loras" not in s for s in plan["segments"])
+    assert len(plan["segments"]) == 1          # one group, as before
+
+
+def test_window_group_breaks_on_lora_change():
+    plan = D.parse_plan(_plan(True, (DANCE, DANCE, ORBIT)), 1088, 1920, True)
+    segs = plan["segments"]
+    assert len(segs) == 2, [s.get("shotRange") for s in segs]
+    assert segs[0]["shotRange"] == [0, 1] and segs[1]["shotRange"] == [2, 2]
+    assert BL.signature(segs[0]["loras"]) == BL.signature(BL.normalize(DANCE))
+    assert any("uses other LoRAs" in n for n in plan["notes"])
+
+
+def test_same_table_stays_one_group():
+    plan = D.parse_plan(_plan(True, (DANCE, DANCE, DANCE)), 1088, 1920, True)
+    assert len(plan["segments"]) == 1
+
+
+def test_segment_mode_keeps_tables():
+    plan = D.parse_plan(_plan(False, (DANCE, None, ORBIT)), 1088, 1920, True)
+    assert "loras" in plan["segments"][0] and "loras" not in plan["segments"][1]
+
+
+def test_delta_turns_panel_into_table():
+    panel = [{"lora": "combat_renamed.safetensors", "name": "combat.safetensors", "strength": 0.7},
+             {"lora": "vbvr.safetensors", "strength": 1.0}]
+    wanted = [{"lora": "combat.safetensors", "strength": 0.5},       # official name -> the renamed file
+              {"lora": "vbvr.safetensors", "strength": 1.0, "on": False},
+              {"lora": "orbit.safetensors", "strength": 0.8}]
+    d = dict(BL.delta(panel, wanted))
+    assert d == {"combat_renamed.safetensors": -0.2, "vbvr.safetensors": -1.0, "orbit.safetensors": 0.8}, d
+    assert BL.delta(panel, [{"lora": "combat_renamed.safetensors", "strength": 0.7},
+                            {"lora": "vbvr.safetensors", "strength": 1.0}]) == []
+
+
+def test_cache_signature_only_for_tables():
+    p_old = D.parse_plan(_plan(False), 1088, 1920, True)
+    assert "loras" not in C.segment_signature(p_old, 0)
+    p_new = D.parse_plan(_plan(False, (DANCE, None, None)), 1088, 1920, True)
+    assert "loras" in C.segment_signature(p_new, 0) and "loras" not in C.segment_signature(p_new, 1)
+    p_new2 = D.parse_plan(_plan(False, (ORBIT, None, None)), 1088, 1920, True)
+    assert C.segment_signature(p_new, 0) != C.segment_signature(p_new2, 0)
+    assert C.segment_signature(p_new, 1) == C.segment_signature(p_new2, 1)
+
+
+def test_segment_sig():
+    assert BL.segment_sig({"low": [1]}, {}) == {"low": [1]}
+    s = BL.segment_sig({"low": [1]}, {"loras": BL.normalize(ORBIT)})
+    assert s["low"] == [1] and s["block_low"] == [("orbit.safetensors", 0.8)] and s["block_high"] == []

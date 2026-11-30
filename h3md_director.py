@@ -64,11 +64,13 @@ try:
     from . import h3md_autosplit as AS   # H3MD autosplit (2026-10-27)
     from . import h3md_paths as PATHS    # v0.2.1: shared-ComfyUI path limits
     from . import h3md_window as WIN     # window-exp branch (2026-11-07)
+    from . import h3md_block_lora as BL  # 0.6.7: per-block LoRA tables (Advance)
 except ImportError:  # flat import (tests)
     import h3md_vram
     import h3md_autosplit as AS
     import h3md_paths as PATHS
     import h3md_window as WIN
+    import h3md_block_lora as BL
 
 LOG = logging.getLogger("H3MD")
 
@@ -666,6 +668,8 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
         }
         if not seg["prompt"]:
             raise ValueError(f"H3MD Director: segment {n} has no prompt (segment prompt and globalPrompt empty)")
+        if s.get(BL.KEY) is not None:   # 0.6.7 Advance: this shot's own LoRA table (absent = film default)
+            seg[BL.KEY] = BL.normalize(s.get(BL.KEY), n, notes)
         if s.get("windowPrompts"):
             if window_mode is None:
                 notes.append(f"segment {n}: windowPrompts ignored (windowMode is off)")
@@ -836,6 +840,15 @@ def group_window_segments(segments: list, window_mode: dict, notes: list, contin
             notes.append(f"window mode: shot {seg['index'] + 1} has its own sound track (lock source / offset / mode "
                          f"differs from shot {cur[0]['index'] + 1}), so a new group starts there"
                          + ("" if int(seg["overlapIn"]) == 0 else " (it continues the previous shot: a seam there)"))
+            groups.append(cur)
+            cur = [seg]
+            continue
+        if not BL.same(cur[0], seg):
+            # 0.6.7 Advance: a group is ONE sampling run with one model, so a shot with other LoRAs starts a group
+            notes.append(f"window mode: shot {seg['index'] + 1} uses other LoRAs than shot {cur[0]['index'] + 1} "
+                         f"({BL.describe(seg.get(BL.KEY))}), so a new group starts there"
+                         + ("" if int(seg["overlapIn"]) == 0 else " (it continues the previous shot: a seam there - "
+                            "a hard cut there would avoid it)"))
             groups.append(cur)
             cur = [seg]
             continue

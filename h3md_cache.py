@@ -324,6 +324,10 @@ def segment_signature(plan: dict, k: int) -> dict:
         sig["remakeSchedule"] = "official6-low"  # 2026-11-15: full official 6-step on low only (invalidates old 4+3 cache)
         if plan.get("remakeMode"):
             sig["remakeMode"] = plan["remakeMode"]
+    if seg.get("loras") is not None:   # 0.6.7 Advance: the shot's own LoRA table (only such shots get the key)
+        sig["loras"] = {w: sorted((r["lora"], round(float(r.get("strength", 1.0)), 6))
+                                  for r in seg["loras"].get(w) or () if r.get("on", True) and float(r.get("strength", 1.0)) != 0)
+                        for w in ("low", "high")}
     if seg.get("keyframes"):   # 0.4.9: only shots with keyframes get the key (old plans keep their keys)
         sig["keyframes"] = [[k["image"], int(k["frame"])] + ([k["people"]] if "people" in k else [])
                             for k in seg["keyframes"]]

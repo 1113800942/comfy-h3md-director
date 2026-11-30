@@ -50,7 +50,9 @@ try:
     from . import h3md_window as WIN              # window-exp branch (2026-11-07)
     from . import h3md_progress as PROG           # window-exp: per-step progress cache
     from . import h3md_remake_engine as SWAP      # 2026-11-14 multi-person swap engine
+    from . import h3md_block_lora as BL           # 0.6.7 per-block LoRA tables (Advance)
 except ImportError:  # flat import (tests)
+    import h3md_block_lora as BL
     import h3md_director as D
     import h3md_sampler as S
     import h3md_vram
@@ -709,10 +711,18 @@ def low_pass_key(settings_hash, plan, k, key_seed, seg_seed, continued, prev_key
     if not wm:
         return None
     plan_low = dict(plan, windowMode={x: v for x, v in wm.items() if x not in ("highLength", "highOverlap")})
+    segs_all = plan.get("segments") or []
+    seg_t = segs_all[k].get(BL.KEY) if 0 <= k < len(segs_all) and isinstance(segs_all[k], dict) else None
+    if seg_t is not None:   # 0.6.7: a shot table's high-res rows do not touch the low-res pass
+        segs_low = list(plan["segments"])
+        segs_low[k] = dict(segs_low[k], **{BL.KEY: {"low": seg_t.get("low") or [], "high": []}})
+        plan_low["segments"] = segs_low
     low = C.segment_key(settings_hash, plan_low, k, key_seed, continued, prev_key)
     if dkey is not None:
         low = C._sha({"key": low, "depth_control": dkey})
-    lows = {x: v for x, v in (lora_sig or {}).items() if x in ("low", "low_patches") and v}   # 0.6.4: + weight patches
+    # 0.6.4: + weight patches; 0.6.7: + the shot's own low-res table (block_low, Advance plans only)
+    lows = {x: v for x, v in (lora_sig or {}).items() if x in ("low", "low_patches", "block_low") and v is not None
+            and (v or x == "block_low")}
     if lows:
         low = C._sha({"key": low, "loras": lows})
     if seg_seed != key_seed:
@@ -1109,6 +1119,11 @@ class H3MDLoopSampler:
         LOG.info("%s %d segment(s) %s, continuation=drift seed_mode=%s base seed %d", _TAG, len(indices),
                  [f"{i}:{'cont ' + str(segs[i]['overlapIn']) + 'f' if segs[i]['overlapIn'] else 'cut/first'}" for i in indices],
                  seed_mode, int(seed))
+        # 0.6.7 Advance: a segment with its own LoRA table runs on a clone of the incoming model with that table's
+        # changes (BL.SegmentModels); segments without one use the incoming models exactly as before
+        base_low, base_high = low_res_model, high_res_model
+        seg_models = BL.SegmentModels()
+        seg_models_remake = BL.SegmentModels()
         for step, k in enumerate(indices):
             check_interrupt()
             seg = segs[k]
@@ -1116,6 +1131,9 @@ class H3MDLoopSampler:
             where = f"segment {k + 1}/{len(segs)}" + (f" (shot {seg['shot'] + 1}.{seg['sub'] + 1}/{seg['subCount']})" if "shot" in seg else "")
             if "autoPart" in seg:  # H3MD autosplit (2026-10-27)
                 where += f" (shot {seg['shotIndex'] + 1} part {seg['autoPart'] + 1}/{seg['autoParts']})"
+            low_res_model = seg_models.model_for(base_low, seg, "low", where)
+            high_res_model = seg_models.model_for(base_high, seg, "high", where)
+            seg_lora_sig = BL.segment_sig(lora_sig, seg)
             seg_seed = int(seed) + (k if seed_mode == "increment" else 0)
             key_seed = seg_seed   # the cache key keeps the run's seed, so a later normal resume reuses a rerun
             if rerun and k in rerun and rerun_new_seed:  # H3MD rerun: fresh seed for a re-rendered segment
@@ -1128,14 +1146,14 @@ class H3MDLoopSampler:
             dkey = depth.segment_cache_settings(plan, k)  # H3MD depth: per-segment, None for a depth-off segment
             if key is not None and dkey is not None:
                 key = C._sha({"key": key, "depth_control": dkey})
-            if key is not None and lora_sig:   # 0.3.4: LoRAs recorded by H3MD loaders / the Control Panel
-                key = C._sha({"key": key, "loras": lora_sig})
+            if key is not None and seg_lora_sig:   # 0.3.4: LoRAs recorded by H3MD loaders / the Control Panel
+                key = C._sha({"key": key, "loras": seg_lora_sig})   # 0.6.7: + this shot's own table (Advance)
             pkey = key   # progress cache key (low-res pass1.pt, per-step resume)
             if key is not None and seg_seed != key_seed:
                 # 11-08 review: a rerun with a new seed must not reuse the old take's low-res pass (pass1.pt)
                 pkey = C._sha({"key": key, "seed": seg_seed})
             low_key = low_pass_key(settings_hash["full" if uses_cont else "base"], plan, k, key_seed, seg_seed,
-                                   will_continue, prev_key, dkey, lora_sig) if key is not None else None
+                                   will_continue, prev_key, dkey, seg_lora_sig) if key is not None else None
             # window-exp local redraw: windowMode.redraw [[start_s, end_s], ...] re-renders only those seconds of the
             # cached segment.  0.4.0: the prompt, the pictures and the reference media may have changed since the
             # segment was rendered (only the redrawn seconds use the new ones); length, size and hard cuts may not.
@@ -1302,6 +1320,10 @@ class H3MDLoopSampler:
             nxt_ov = segs[indices[step + 1]]["overlapIn"] if step + 1 < len(indices) else 0
             try:
                 remake_src = SWAP.require_remake_model(remake_model, model, high_res_model) if SWAP.engine(plan) else None
+                if remake_src is not None and seg.get(BL.KEY) is not None:
+                    # 0.6.7: the Remake swap model stays as it is (its swap LoRA is locked); a shot table only ADDS
+                    # its low-res LoRAs on top of it (the panel's low-res rows were never on the Remake model)
+                    remake_src = seg_models_remake.model_for(remake_src, seg, "low", where)
                 if dseg is not None:  # H3MD depth: int8 patch loaded now, on a CLONE of the low-res model only
                     high_model = high_res_model if high_res_model is not None else model  # unpatched (= old None path)
                     low_src = remake_src if remake_src is not None else model
