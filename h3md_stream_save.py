@@ -1133,6 +1133,18 @@ def preview_entry(file, subfolder, kind, fmt, fps):
             "first_frame": "frame_000001.png" if fmt == "image/png-sequence" else None}
 
 
+def standard_ui(ui: dict, file, subfolder, kind, fmt) -> dict:
+    """0.6.7 RH: report the saved file the way ComfyUI's own Save Video node does (ui "images" with filename /
+    subfolder / type, "animated" true).  RunningHub only lists results reported like this - without it a finished
+    task showed no video.  Locally the node then also shows the file like Save Video does."""
+    if subfolder is None or not file or fmt == "image/png-sequence":
+        return ui
+    ui = dict(ui)
+    ui["images"] = [{"filename": file, "subfolder": subfolder, "type": kind}]
+    ui["animated"] = [True]
+    return ui
+
+
 def notify_ui(node_id, payload):
     """Push the cache folder to the node while it runs (web/js/h3md_save_video_interp.js); best effort."""
     try:
@@ -1295,8 +1307,8 @@ class H3MDSaveVideoInterp:
             state = "deleted after save" if delete_cache_dir(cache_dir) else "kept (delete refused, see log)"
         else:
             LOG.info("%s cache kept at %s", _TAG, cache_dir)
-        ui = {"h3md_cache_dir": [cache_dir], "h3md_cache_state": [state]}
-        # no built-in player any more: the saved file goes to the 'preview' output (H3MD Video Preview)
+        ui = standard_ui({"h3md_cache_dir": [cache_dir], "h3md_cache_state": [state]}, file, subfolder, kind, fmt)
+        # the saved file also goes to the 'preview' output (H3MD Video Preview)
         preview = preview_entry(file, subfolder, kind, fmt, rep["fps"])
         return {"ui": ui, "result": (path, int(rep["frames"]), video_output(path, fmt), preview)}
 

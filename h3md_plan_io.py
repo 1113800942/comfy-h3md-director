@@ -428,19 +428,35 @@ def import_plan(data: bytes, input_dir: str, filename: str = "") -> dict:
                         if size > max_file or written > max_total:   # sizes in the zip header can lie (zip bomb)
                             raise ValueError(f"{_TAG} {m} unpacks larger than its header says; import stopped")
                         dst.write(chunk)
-        # rewrite plan paths: manifest maps original file -> media/<name>; without a manifest match by base name
-        by_file = {e.get("file"): e.get("zip") for e in manifest.get("media") or [] if e.get("included")}
-        have = {os.path.basename(m).lower(): os.path.basename(m) for m in info["media_members"]}
-        for k in KINDS:
-            for it in (plan.get("media") or {}).get(k) or []:
-                if not isinstance(it, dict) or not it.get("file"):
-                    continue
-                z = by_file.get(it["file"])
-                base = os.path.basename(z) if z else have.get(os.path.basename(str(it["file"]).replace("\\", "/")).lower())
-                if base:
-                    it["file"] = f"{folder_rel}/{base}"
-    problems = check_plan(plan, media_present=lambda f: resolve_in(input_dir, f) is not None)
-    for m in info["ignored"]:
+        relink_media(plan, manifest, {os.path.basename(m).lower(): f"{folder_rel}/{os.path.basename(m)}"
+                                      for m in info["media_members"]})
+    return finish_import(plan, manifest, input_dir, name, info["kind"], folder_rel, info["workflow"],
+                         info["thumbnail"], info["ignored"])
+
+
+def relink_media(plan: dict, manifest: dict, where: dict) -> None:
+    """Point the plan's media at the unpacked / uploaded copies.  where: lower-case base name of a zip member ->
+    its new path relative to the input folder.  The manifest maps each original file to media/<name>; without a
+    manifest entry the file is matched by its base name."""
+    by_file = {e.get("file"): e.get("zip") for e in (manifest or {}).get("media") or [] if e.get("included")}
+    for k in KINDS:
+        for it in (plan.get("media") or {}).get(k) or []:
+            if not isinstance(it, dict) or not it.get("file"):
+                continue
+            z = by_file.get(it["file"])
+            key = (os.path.basename(z) if z else os.path.basename(str(it["file"]).replace("\\", "/"))).lower()
+            if key in where:
+                it["file"] = where[key]
+
+
+def finish_import(plan: dict, manifest: dict, input_dir: str, name: str, kind: str, folder_rel, workflow,
+                  thumbnail, ignored, present=()) -> dict:
+    """The checks shown in the import dialog.  present: plan files known to exist although this machine may not
+    see them (0.6.7 RH: media uploaded through ComfyUI's /upload/image, which RunningHub hands to the machine that
+    runs the task, not to the web machine)."""
+    present = set(present or ())
+    problems = check_plan(plan, media_present=lambda f: f in present or resolve_in(input_dir, f) is not None)
+    for m in ignored or []:
         if m.startswith("ai/"):   # 0.6.2 Ref Splice: notes and stills for an AI, not for the Director - skip quietly
             continue
         problems.append(f"ignored unexpected file in the zip: {m}")
@@ -458,10 +474,29 @@ def import_plan(data: bytes, input_dir: str, filename: str = "") -> dict:
     except Exception as e:  # never let the check break an import
         LOG.warning("H3MD plan import: prompt check failed: %s", e)
         prompt_check, prompt_msg = [], ""
-    return {"ok": True, "kind": info["kind"], "name": name, "folder": folder_rel,
-            "plan_json": json.dumps(plan, ensure_ascii=False), "workflow": info["workflow"],
-            "manifest": manifest, "thumbnail": info["thumbnail"], "problems": problems,
+    return {"ok": True, "kind": kind, "name": name, "folder": folder_rel,
+            "plan_json": json.dumps(plan, ensure_ascii=False), "workflow": workflow,
+            "manifest": manifest, "thumbnail": thumbnail, "problems": problems,
             "prompt_check": prompt_check, "prompt_message": prompt_msg}
+
+
+def check_uploaded(body: dict, input_dir: str) -> dict:
+    """0.6.7 RH: Import plan of a .zip reads the zip in the browser and uploads each media file with ComfyUI's own
+    /upload/image (the same route as the Director's "+" button), so on RunningHub the files reach the machine that
+    runs the task.  This only rewrites the plan's paths and runs the import checks - nothing is written here.
+    body: {filename, plan, manifest, uploaded: {lower-case zip member base name: path in input}, ignored: [...]}"""
+    plan = _load_plan(body.get("plan"))
+    manifest = body.get("manifest") if isinstance(body.get("manifest"), dict) else {}
+    uploaded = {str(k).lower(): str(v).replace("\\", "/") for k, v in (body.get("uploaded") or {}).items()}
+    for v in uploaded.values():
+        if os.path.isabs(v) or ".." in v.split("/"):
+            raise ValueError(f"{_TAG} bad uploaded path: {v}")
+    stem = os.path.splitext(os.path.basename(str(body.get("filename") or "")))[0]
+    name = safe_name(manifest.get("name") or plan.get("name") or stem or "plan")
+    relink_media(plan, manifest, uploaded)
+    folders = sorted({v.rsplit("/", 1)[0] for v in uploaded.values() if "/" in v})
+    return finish_import(plan, manifest, input_dir, name, "zip", folders[0] if folders else None, None, None,
+                         [str(m) for m in body.get("ignored") or []], present=uploaded.values())
 
 
 # ------------------------------------------------------------------ routes
@@ -538,6 +573,17 @@ def register() -> bool:
             return web.json_response({"ok": False, "error": str(exc)}, status=400)
         if out.get("thumbnail"):
             out["thumbnail"] = "data:image/jpeg;base64," + base64.b64encode(out["thumbnail"]).decode()
+        return web.json_response(out)
+
+    @PromptServer.instance.routes.post("/h3md/plan/check")
+    async def h3md_plan_check(request):
+        # 0.6.7 RH: the browser unpacked the zip and uploaded the media with /upload/image; check the plan only
+        try:
+            body = await request.json()
+            out = check_uploaded(body if isinstance(body, dict) else {}, _in())
+        except Exception as exc:
+            LOG.warning("%s plan check failed: %s", _TAG, exc)
+            return web.json_response({"ok": False, "error": str(exc)}, status=400)
         return web.json_response(out)
 
     return True

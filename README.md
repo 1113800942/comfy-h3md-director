@@ -67,7 +67,8 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
    `H3MD Director` is the older flat full layout.
    Hardware: 40 / 50-series GPU with **16 GB VRAM minimum, 24 GB+ recommended** (measured on an RTX 5090; reports from
    16 / 24 GB cards welcome). On RunningHub and other platforms where subgraphs are awkward, unpack them first
-   (right-click the subgraph node → Unpack). See **More** below for render times and the dependency table.
+   (right-click the subgraph node → Unpack). Since 0.6.8 **Import plan** works there too: the zip's pictures and
+   songs go up through ComfyUI's own upload, and the save node reports the video so it shows in the task's results. See **More** below for render times and the dependency table.
 4. Missing node packs: ComfyUI-Manager → **Install Missing Custom Nodes**. Missing models: follow the
    **Model links** note inside the workflow (every file with its download link and folder).
 5. **Prompts: write them with the [H3MD prompt skill](skills/h3md-prompt/SKILL.md).** Each shot is a full official H3

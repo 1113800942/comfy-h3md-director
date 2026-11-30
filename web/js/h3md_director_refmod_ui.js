@@ -13,7 +13,8 @@ import { setPanelsFromRemake, setPanelsSize } from "./h3md_control_panel.js";
 import { PERF_CSS, videoThumb, attachHoverPlay, installMoveWatch, watchNode, unwatchNode } from "./h3md_director_perf.js";
 import { hideWidgets } from "./h3md_hide_widgets.js";
 import * as BLU from "./h3md_block_lora_ui.js";
-import { L } from "./h3md_i18n.js";   // 0.6.7 H3MD Director Advance: LoRA table per shot
+import { L } from "./h3md_i18n.js";
+import * as Z from "./h3md_zip.js";   // 0.6.7 RH: plan zips are read in the browser   // 0.6.7 H3MD Director Advance: LoRA table per shot
 
 const NODE_CLASS = "H3MDDirectorRefMod";
 // v0.3 simple Director: rarely used buttons are hidden (code kept). Settings → H3MD → "Show advanced Director buttons".
@@ -843,21 +844,82 @@ class DirectorEditor {
   }
   async importPlanFile(f) {
     const st = this.planIO;
-    st.busy = true; this.setPlanIOMsg(`reading ${f.name}…`);
+    st.busy = true; this.setPlanIOMsg(L(`reading ${f.name}…`, `正在读取 ${f.name}…`));
     try {
-      const fd = new FormData();
-      fd.append("file", f, f.name);
-      const r = await api.fetchApi("/h3md/plan/import", { method: "POST", body: fd });
-      const j = await r.json();
-      if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      let j;
+      if (/\.zip$/i.test(f.name)) {
+        j = await this.importPlanZip(f);
+      } else {
+        const fd = new FormData();
+        fd.append("file", f, f.name);
+        const r = await api.fetchApi("/h3md/plan/import", { method: "POST", body: fd });
+        j = await r.json();
+        if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+      }
       this.importDlg = j;
       this.setPlanIOMsg("");
     } catch (e) {
-      this.setPlanIOMsg(`import failed: ${e.message || e}`, true);
+      this.setPlanIOMsg(L(`import failed: ${e.message || e}`, `导入失败：${e.message || e}`), true);
     } finally {
       st.busy = false;
       this.render();
     }
+  }
+  // 0.6.7 RH: the zip is read in the browser and each picture / video / song is uploaded with ComfyUI's own
+  // /upload/image (the "+" route). On RunningHub only such uploads reach the machine that runs the task; the old
+  // route unpacked the zip on the web machine and the pictures came up blank there. Same result locally.
+  async importPlanZip(f) {
+    const entries = await Z.readZipIndex(f);
+    const by = Object.fromEntries(entries.map((e) => [e.name, e]));
+    if (!by["plan.json"]) throw new Error(L("not an H3MD plan zip (no plan.json)", "不是 H3MD 计划包（里面没有 plan.json）"));
+    const json = async (n) => (by[n] ? JSON.parse(await Z.readZipText(f, by[n])) : null);
+    const plan = await json("plan.json");
+    const manifest = (await json("manifest.json")) || {};
+    const workflow = await json("workflow.json");
+    let thumbnail = null;
+    if (by["thumbnail.jpg"]) {
+      const blob = await Z.readZipEntry(f, by["thumbnail.jpg"]);
+      thumbnail = await new Promise((ok) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = () => ok(null); fr.readAsDataURL(new Blob([blob], { type: "image/jpeg" })); });
+    }
+    const FIXED = ["manifest.json", "plan.json", "workflow.json", "settings.json", "thumbnail.jpg"];
+    const MEDIA = /\.(png|jpe?g|webp|bmp|gif|tiff?|mp4|mov|webm|mkv|avi|m4v|wav|mp3|flac|ogg|m4a|aac|opus)$/i;
+    const okMedia = (n) => n.startsWith("media/") && !/[\\/]/.test(n.slice(6)) && !n.slice(6).startsWith(".") && MEDIA.test(n);
+    const media = entries.filter((e) => okMedia(e.name));
+    const ignored = entries.filter((e) => !FIXED.includes(e.name) && !okMedia(e.name)).map((e) => e.name);
+    const stem = f.name.replace(/\.zip$/i, "");
+    const name = (String(manifest.name || plan.name || stem || "plan").replace(/[^\p{L}\p{N}_\-. ]+/gu, "_")
+      .replace(/^[ ._]+|[ ._]+$/g, "") || "plan").slice(0, 60);
+    const subfolder = `H3MD_plans/${name}`;
+    const uploaded = {};
+    let k = 0;
+    for (const e of media) {
+      k++;
+      const base = e.name.slice(6);
+      this.setPlanIOMsg(L(`uploading ${k} / ${media.length}: ${base}`, `正在上传 ${k} / ${media.length}：${base}`));
+      const blob = await Z.readZipEntry(f, e);
+      const fd = new FormData();
+      fd.append("image", new File([blob], base));
+      fd.append("subfolder", subfolder);
+      fd.append("type", "input");
+      const r = await api.fetchApi("/upload/image", { method: "POST", body: fd });
+      if (!r.ok) {
+        throw new Error(r.status === 413
+          ? L(`${base} is too large for this ComfyUI's upload limit`, `${base} 超过了这个 ComfyUI 的上传大小上限`)
+          : L(`upload of ${base} failed (HTTP ${r.status})`, `${base} 上传失败（HTTP ${r.status}）`));
+      }
+      const u = await r.json();
+      uploaded[base.toLowerCase()] = (u.subfolder ? `${u.subfolder}/` : "") + u.name;
+    }
+    this.setPlanIOMsg(L("checking the plan…", "正在检查计划…"));
+    const r = await api.fetchApi("/h3md/plan/check", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ filename: f.name, plan, manifest, uploaded, ignored }),
+    });
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    j.workflow = workflow;
+    j.thumbnail = thumbnail;
+    return j;
   }
   renderImportDlg() {
     const j = this.importDlg, man = j.manifest || {};

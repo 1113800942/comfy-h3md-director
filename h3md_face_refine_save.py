@@ -1857,8 +1857,8 @@ class H3MDSaveVideoFaceRefineInterp:
             "--- track ---",
             solved["report"],
         ])
-        ui = {"h3md_cache_dir": [cache_dir], "h3md_cache_state": [state]}
-        preview = S.preview_entry(file, subfolder, kind, fmt, rep["fps"])   # no built-in player any more
+        ui = S.standard_ui({"h3md_cache_dir": [cache_dir], "h3md_cache_state": [state]}, file, subfolder, kind, fmt)
+        preview = S.preview_entry(file, subfolder, kind, fmt, rep["fps"])
         return {"ui": ui, "result": (path, int(rep["frames"]), S.video_output(path, fmt), report, preview)}
 
 

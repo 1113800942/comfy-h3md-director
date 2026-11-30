@@ -2,6 +2,22 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.8] - 2026-11-30
+
+### Changed / 变更
+- **Import plan works on RunningHub (and any ComfyUI whose web page and GPU machine differ).** A plan `.zip` is now
+  read in the browser and each picture / video / song is uploaded with ComfyUI's own `/upload/image` - the route of
+  the Director's "+" button - into `input/H3MD_plans/<package name>/`; the server only checks the plan
+  (`/h3md/plan/check`). Before, the zip was unpacked on the web machine and on RunningHub the pictures and songs never
+  reached the machine that runs the task. Locally it works as before; importing the same package again no longer
+  makes `_2`, `_3` ... folders (ComfyUI reuses identical files). A plain plan `.json` is imported as before.
+  导入计划包在 RunningHub 上也能用了：zip 在浏览器里打开，图片 / 视频 / 歌逐个走 ComfyUI 自带的上传口（和素材栏「+」一样），
+  RH 会把它们交给跑任务的机器。本地用法不变，同一个包重复导入不再生成 `_2`、`_3` 文件夹。
+- **The save nodes report the video like ComfyUI's Save Video** (`H3MD Save Video Interp` and the face refine save
+  node). RunningHub lists only results reported this way - before, a finished task could show no video. Locally the
+  save node now shows the saved video too. File names and folders are unchanged.
+  保存节点按 ComfyUI 自带「保存视频」的方式报告成片：RunningHub 的结果列表才会有视频。本地保存节点上也会显示视频。
+
 ## [0.6.7] - 2026-11-30
 
 ### Added / 新增
