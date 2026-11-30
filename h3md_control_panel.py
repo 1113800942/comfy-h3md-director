@@ -411,6 +411,13 @@ class H3MDControlPanel:
                 "redraw": ("STRING", {"default": "", "tooltip":
                            "重画 / Redraw. " + WIN.REDRAW_TIP + "\nOnly with the Director's Seamless long video switch on "
                            "(greyed out otherwise). 只在导演台开了「无接缝长视频」时可用，没开时是灰的。"}),
+                # 0.6.7: appended LAST (saved workflows keep loading); the editor draws it with the trial row
+                "trial_low_only": ("BOOLEAN", {"default": False, "tooltip":
+                                   "试镜只跑低清 / Trial low-res only. Off (default): the trial parts run low-res + high-res. "
+                                   "On: they stop after the low-res pass (quick look; saved as *_lowres). With seamless "
+                                   "long video the full run later reuses that low-res pass and only adds the high-res pass.\n"
+                                   "不勾（默认）：试镜的段低清、高清都跑；勾上：只跑低清就停（快速看一眼，存成 *_lowres）。"
+                                   "开着无接缝长视频时，之后出整片会直接接着用这次的低清结果，只补跑高清。"}),
             },
         }
 
@@ -423,8 +430,12 @@ class H3MDControlPanel:
                    "style (balanced / high motion / motion copy / remake 多人互换) and the low-res + high-res LoRA lists in one place.")
 
     def run(self, low_res_model, high_res_model, width, height, interpolate, fps, face_refine, seed,
-            segments_to_run, style, lora_low, lora_high, redraw=""):
+            segments_to_run, style, lora_low, lora_high, redraw="", trial_low_only=False):
         style = style if style in STYLES else "balanced"
+        trial = str(segments_to_run or "").strip()
+        if trial and trial_low_only:   # 0.6.7: the Loop reads the ' lowres' ending (no new link to wire)
+            trial = f"{trial} lowres"
+        segments_to_run = trial
         redraw = str(redraw or "").strip()
         WIN.parse_redraw(redraw)                 # 0.6.6: wrong writing -> error now, before any sampling
         preflight(interpolate, face_refine)      # 0.6.3: before any sampling, not when the video is saved

@@ -428,7 +428,7 @@ class Panel {
     ensureStyleChoices(node);
     // 0.6.6: the trial box and the new redraw box are drawn by the panel (redraw one row above trial); their widgets
     // stay as the stored values, in the declared order, so saved workflows keep loading
-    for (const n of ["style", "lora_low", "lora_high", "segments_to_run", "redraw"]) { const w = W(node, n); if (w) w.hidden = true; }
+    for (const n of ["style", "lora_low", "lora_high", "segments_to_run", "redraw", "trial_low_only"]) { const w = W(node, n); if (w) w.hidden = true; }
     const seg = W(node, "segments_to_run");
     if (seg) seg.label = "试镜 trial";
     if (seg) { const cb = seg.callback; seg.callback = (...a) => { const r = cb?.apply(seg, a); this.render(); return r; }; }
@@ -544,6 +544,18 @@ class Panel {
     return out;
   }
 
+  // 0.6.7: "只跑低清" checkbox, one row above the trial box (bound to the hidden trial_low_only widget)
+  lowOnlyEl() {
+    const w = W(this.node, "trial_low_only");
+    if (!w) return null;   // older node definition
+    const tip = w.options?.tooltip || "试镜只跑低清 / Trial low-res only";
+    const cb = el("input", { type: "checkbox", checked: !!w.value, title: tip,
+      onchange: (e) => { w.value = !!e.target.checked; w.callback?.(w.value); this.render(); } });
+    const has = !!String(W(this.node, "segments_to_run")?.value ?? "").trim();
+    return el("label", { class: "field", title: tip, style: { gap: "6px", opacity: has ? "1" : "0.6" } }, cb,
+      el("span", {}, "试镜只跑低清 · trial low-res only" + (w.value && !has ? "（试镜框空着时不起作用 · no effect without a trial）" : "")));
+  }
+
   // hint under the "which segments" box: grey = run all; orange banner + Clear = only some segments are set (kept
   // after the run on purpose, so the same segment can be generated again); red = wrong / out of range
   hintEl(h) {
@@ -594,6 +606,7 @@ class Panel {
     const style = W(this.node, "style")?.value || "balanced";
     this.root.replaceChildren(
       ...this.redrawEls(),
+      ...[this.lowOnlyEl()].filter(Boolean),
       this.fieldRow("试镜 trial", "segments_to_run", "空 = 出整片；例 2 或 1-2 或 3, 6-7", W(this.node, "segments_to_run")?.options?.tooltip || "试镜：只跑填的这几段；空 = 出整片 · Trial: only these parts; empty = the whole video", false),
       this.hintEl(h),
       this.trialsEl(),

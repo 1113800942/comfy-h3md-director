@@ -1806,7 +1806,8 @@ class H3MDSaveVideoFaceRefineInterp:
         redraw_notes += notes
         refiner = FaceRefiner(fr, transform, vosr2_model, vosr2_settings, seed, stitch_kw, seedvr2_model, seedvr2_vae,
                               plus=use_plus, flow_lock=use_flow, layer=layer, masks=masks)
-        path, file, subfolder, kind = S.save_path(g("filename_prefix", "video/H3MD"), g("output_folder", ""), W, H,
+        path, file, subfolder, kind = S.save_path(S.lowres_prefix(g("filename_prefix", "video/H3MD"), info),
+                                                  g("output_folder", ""), W, H,
                                                   S.EXTENSIONS[fmt], temp=not g("save_output", True))
         meta = None
         try:

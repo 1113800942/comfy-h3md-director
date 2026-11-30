@@ -28,6 +28,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 
 import torch
 
@@ -384,6 +385,17 @@ def cache_usable(cache, k: int, segs: list, beta: bool, content=None, made_with=
     if base is not None and not C.same_base(man.get("base_model"), base):   # 0.6.4: made with another base model
         return False
     return not (beta and not man.get("lowres"))
+
+
+TRIAL_LOWRES = re.compile(r"\s*\blow(?:res)?\b\s*$", re.I)
+
+
+def split_trial_lowres(text: str):
+    """0.6.7: '2 lowres' (Control Panel 试镜 + 只跑低清) -> ('2', True); anything else -> (text, False)."""
+    t = str(text or "").strip()
+    if TRIAL_LOWRES.search(t):
+        return TRIAL_LOWRES.sub("", t).strip(), True
+    return t, False
 
 
 def plan_segments_to_run(text: str, segs: list, cache, beta: bool, content=None, made_with=None, base=None):
@@ -921,6 +933,8 @@ class H3MDLoopSampler:
         if isinstance(plan, dict) and plan.get("windowMode"):   # window-exp: core context windows + H3MD additions
             low_res_model, high_res_model = WIN.wrap_models(plan["windowMode"], low_res_model, high_res_model)
         run_text = str(sampler_kwargs.pop("segments_to_run", "") or "").strip()   # v0.3 Control Panel box
+        run_text, trial_low = split_trial_lowres(run_text)   # 0.6.7: Control Panel "只跑低清" adds ' lowres'
+        self._trial_low = set()
         if run_text:
             parse_segments(run_text, len(plan["segments"]))   # wrong writing -> error before anything runs
             rerun_segments, stop_after = "", max(parse_segments(run_text, len(plan["segments"]))) + 1
@@ -956,6 +970,11 @@ class H3MDLoopSampler:
         for gone in ("drift_handoff_match", "drift_seam_anchor", "drift_detail"):  # removed 2026-10-30 (ineffective)
             if sampler_kwargs.pop(gone, None):
                 LOG.warning("%s '%s' was removed (it did not stop the drift): use lowres_anchor", _TAG, gone)
+        if trial_low and run_text:   # 0.6.7 试镜 low-res only: the listed parts stop after the low-res pass
+            self._trial_low = set(parse_segments(run_text, len(plan["segments"])))
+            LOG.info("%s 试镜 low-res only: parts %s stop after the low-res pass (saved as *_lowres; with seamless "
+                     "long video the full run later reuses their low-res pass and only adds the high-res pass)",
+                     _TAG, ", ".join(str(k + 1) for k in sorted(self._trial_low)))
         if self._anchor > 0 and continue_lowres_prefix != BETA:
             LOG.warning("%s lowres_anchor needs continue_lowres_prefix=%s (the reference is the low-res result); off",
                         _TAG, BETA)
@@ -1154,6 +1173,12 @@ class H3MDLoopSampler:
                 pkey = C._sha({"key": key, "seed": seg_seed})
             low_key = low_pass_key(settings_hash["full" if uses_cont else "base"], plan, k, key_seed, seg_seed,
                                    will_continue, prev_key, dkey, seg_lora_sig) if key is not None else None
+            # 0.6.7 试镜 low-res only (restores the 0.4 window preview): its own segment-cache key, so it is never taken
+            # for a finished segment; the progress cache keeps the full run's key, so the full run reuses this low-res
+            # pass (pass1.pt) and only adds the high-res pass
+            preview = k in getattr(self, "_trial_low", ())
+            if key is not None and preview:
+                key = C._sha({"key": key, "preview": True})
             # window-exp local redraw: windowMode.redraw [[start_s, end_s], ...] re-renders only those seconds of the
             # cached segment.  0.4.0: the prompt, the pictures and the reference media may have changed since the
             # segment was rendered (only the redrawn seconds use the new ones); length, size and hard cuts may not.
@@ -1184,8 +1209,9 @@ class H3MDLoopSampler:
                     key = man["key"]
             if rerun:  # H3MD rerun: not selected = cached (validated above), selected = re-rendered
                 hit = k not in rerun
-                if hit and not cache.has(k, key):
-                    # new chain key, so a later normal resume reuses it too
+                if hit and not cache.has(k, key) and not preview:
+                    # new chain key, so a later normal resume reuses it too (not with the low-res trial key: that
+                    # would relabel a finished full-quality segment as a trial and the next full run would redo it)
                     cache.adopt(k, key)
             else:
                 hit = cache is not None and (resume or bool((plan.get("windowMode") or {}).get("redraw"))) \
@@ -1317,6 +1343,8 @@ class H3MDLoopSampler:
                     LOG.warning("%s %s: local redraw: no low-res result of this segment in the cache (written without "
                                 "the Beta low-res carry); the low-res pass uses the downscaled final picture around "
                                 "the redrawn seconds", _TAG, where)
+            if preview:   # 0.6.7 试镜 low-res only: stop after pass 1 (the lifted low-res result is the output)
+                extra["h3md_low_only"] = True
             nxt_ov = segs[indices[step + 1]]["overlapIn"] if step + 1 < len(indices) else 0
             try:
                 remake_src = SWAP.require_remake_model(remake_model, model, high_res_model) if SWAP.engine(plan) else None
@@ -1504,6 +1532,8 @@ class H3MDLoopSampler:
                                                    # 0.4.0: hard cuts inside a segment (window-mode groups) so
                                                    # the save node never interpolates across them
                                                    [segs[k].get("windowCuts") or [] for k in indices])
+            if any(k in getattr(self, "_trial_low", ()) for k in indices):   # 0.6.7: saved as *_lowres
+                self._segments_info["lowres"] = True
             # never concatenated in RAM: audio only (small); the frames stay on disk for H3MD Save Video Interp
             _idr = plan.get("idRef") if isinstance(plan, dict) else None   # 2026-10-28 idref
             if _idr and _idr.get("file"):

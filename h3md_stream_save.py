@@ -885,6 +885,13 @@ def temp_directory():
     return folder_paths.get_temp_directory()
 
 
+def lowres_prefix(filename_prefix, info) -> str:
+    """0.6.7 试镜 low-res only: the saved file gets '_lowres' after the usual name, so trial takes can be told apart
+    from finished videos when comparing (the counter numbering stays ComfyUI's own)."""
+    p = str(filename_prefix or "")
+    return p + "_lowres" if isinstance(info, dict) and info.get("lowres") and not p.endswith("_lowres") else p
+
+
 def save_path(filename_prefix, output_folder, width, height, ext="mp4", temp=False):
     """-> (full path, filename, subfolder for /view or None when outside ComfyUI's folder, 'output' | 'temp').
     temp (save_output off): ComfyUI's temp folder, output_folder ignored."""
@@ -1258,8 +1265,8 @@ class H3MDSaveVideoInterp:
         src = SegmentSource(info)
         w, h, n_est = src.w, src.h, src.total
         src.close()
-        path, file, subfolder, kind = save_path(filename_prefix, output_folder, w, h, EXTENSIONS[fmt],
-                                                temp=not save_output)
+        path, file, subfolder, kind = save_path(lowres_prefix(filename_prefix, info), output_folder, w, h,
+                                                EXTENSIONS[fmt], temp=not save_output)
         meta = None
         try:
             from comfy.cli_args import args

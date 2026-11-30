@@ -374,7 +374,7 @@ def test_066_redraw_row_output_and_loop_input():
     """0.6.6: redraw by seconds is a Control Panel row.  Declared last + optional (old workflows / API prompts load),
     handed on as the LAST output; wrong writing stops the run at the panel; the Loop takes it as its last input."""
     spec = CP.H3MDControlPanel.INPUT_TYPES()
-    assert list(spec["optional"]) == ["redraw"] and "redraw" not in spec["required"]
+    assert list(spec["optional"])[0] == "redraw" and "redraw" not in spec["required"]   # 0.6.7: + trial_low_only after it
     assert CP.H3MDControlPanel.RETURN_NAMES[-1] == "redraw" and CP.H3MDControlPanel.RETURN_NAMES[9] == "semantic_bridge"
     node = CP.H3MDControlPanel()
     m1, m2 = object(), object()
@@ -407,3 +407,19 @@ def test_066_redraw_ignored_without_window_mode():
         raise AssertionError("redraw without window mode accepted by the node")
     except ValueError:
         pass
+
+
+def test_067_trial_low_only():
+    """0.6.7: 试镜只跑低清 - optional, declared after redraw; adds ' lowres' to the trial text for the Loop; no effect
+    without a trial."""
+    spec = CP.H3MDControlPanel.INPUT_TYPES()
+    assert list(spec["optional"]) == ["redraw", "trial_low_only"]
+    assert spec["optional"]["trial_low_only"][1]["default"] is False
+    node = CP.H3MDControlPanel()
+    m1, m2 = object(), object()
+    res = node.run(m1, m2, 704, 1280, False, 24.0, False, 7, " 2 ", "balanced", "[]", "[]", "", True)["result"]
+    assert res[8] == "2 lowres"
+    res = node.run(m1, m2, 704, 1280, False, 24.0, False, 7, "", "balanced", "[]", "[]", "", True)["result"]
+    assert res[8] == ""
+    res = node.run(m1, m2, 704, 1280, False, 24.0, False, 7, "2", "balanced", "[]", "[]", "", False)["result"]
+    assert res[8] == "2"
