@@ -1,4 +1,4 @@
-// H3MD 0.6.7 - H3MD Director Advance: LoRA table per shot (block) + initial-plan export.
+﻿// H3MD 0.6.7 - H3MD Director Advance: LoRA table per shot (block) + initial-plan export.
 // The film table is the Control Panel's two LoRA lists (lora_low / lora_high).  A shot stores only its CHANGES
 // (segment "loras": {low: [{lora, strength, on}], high: [...]}, see h3md_block_lora.py): a value equal to the film
 // table is not stored, so a later change of the film table reaches every shot that did not change that LoRA.
@@ -74,10 +74,13 @@ export function effectiveRows(s, w, film = filmTable()) {
 export function setShotValue(s, w, lora, value, film = filmTable()) {
   const f = film[w].find((x) => x.lora === lora);
   const fv = f ? filmValue(f) : null;
+  const prev = (s.loras?.[w] || []).find((r) => r.lora === lora);
   const list = (s.loras?.[w] || []).filter((r) => r.lora !== lora);
-  const sameAsFilm = fv !== null ? r6(value) === fv : r6(value) === 0;   // an added LoRA switched off = nothing
+  // a value equal to the film table is no change (it follows the film table again); a LoRA added to this shot stays
+  // listed when unticked (unticked = not used)
+  const sameAsFilm = fv !== null && r6(value) === fv;
   if (!sameAsFilm) {
-    list.push(value === 0 ? { lora, strength: f ? r6(f.strength) : 1, on: false } : { lora, strength: r6(value), on: true });
+    list.push(value === 0 ? { lora, strength: f ? r6(f.strength) : r6(prev?.strength ?? 1), on: false } : { lora, strength: r6(value), on: true });
   }
   const lo = w === "low" ? list : (s.loras?.low || []);
   const hi = w === "high" ? list : (s.loras?.high || []);
@@ -111,49 +114,58 @@ export function injectBlockLoraStyles() {
   st.id = "h3md-blora-css";
   st.textContent = `
 .h3md-blora{border:1px solid #444;border-radius:6px;margin:6px 0;padding:4px 6px;}
-.h3md-blora>summary{cursor:pointer;font-size:12px;}
-.h3md-blora .cols{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px;}
-.h3md-blora table{width:100%;border-collapse:collapse;font-size:11px;}
-.h3md-blora td{padding:1px 3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;}
-.h3md-blora tr.own td{background:rgba(255,160,0,.22);}
+.h3md-blora .head{display:flex;align-items:center;gap:6px;font-size:12px;}
+.h3md-blora .head .sp{flex:1}
+.h3md-blora .head button{font-size:11px;padding:1px 6px;}
+.h3md-blora .cols{display:grid;grid-template-columns:repeat(2,max-content);gap:12px;margin-top:4px;}
+.h3md-blora table{border-collapse:collapse;font-size:11px;table-layout:fixed;}
+.h3md-blora td{padding:1px 3px;white-space:nowrap;}
+.h3md-blora td.cb{width:18px;}
+.h3md-blora td.nm{width:170px;max-width:170px;overflow:hidden;text-overflow:ellipsis;}
+.h3md-blora td.st{width:56px;}
+.h3md-blora tr.own td{background:rgba(255,160,0,.28);}
 .h3md-blora tr.own td.nm{font-weight:600;}
-.h3md-blora input[type=number]{width:56px;}
-.h3md-blora .badge{background:#d08000;color:#000;border-radius:8px;padding:0 6px;margin-left:6px;font-size:11px;}
+.h3md-blora input[type=number]{width:52px;}
+.h3md-blora select{max-width:250px;font-size:11px;}
+.h3md-blora .badge{background:#d08000;color:#000;border-radius:8px;padding:0 6px;font-size:11px;}
 .h3md-blora .hint{opacity:.7;font-size:11px;}`;
   document.head.appendChild(st);
 }
 
-/** The LoRA section of one shot card.  h = the editor's DOM helper; commit(full) = the editor's commit. */
+/** The LoRA table of one shot (always shown): tick = used, the strength box, rows that differ from the film table
+ *  in orange.  No buttons per row; "全部恢复" in the header puts the whole shot back on the film table. */
 export function renderShotLoras(editor, s, i, h) {
   injectBlockLoraStyles();
   const film = filmTable();
-  const open = (editor.bloraOpen || (editor.bloraOpen = {}))[i] ?? changeCount(s) > 0;
   const n = changeCount(s);
-  const box = h("details", { class: "h3md-blora", open: open ? true : null });
-  box.addEventListener("toggle", () => { editor.bloraOpen[i] = box.open; });
-  box.append(h("summary", {}, "LoRA 本镜头 (this shot)",
-    n ? h("span", { class: "badge", title: "values this shot changed (highlighted)" }, `${n} changed 改动`) : h("span", { class: "hint" }, "  = film table 跟全片一样")));
+  const box = h("div", { class: "h3md-blora" });
+  box.append(h("div", { class: "head" }, h("b", {}, "LoRA 本镜头 (this shot)"),
+    n ? h("span", { class: "badge", title: "rows that differ from the film table (orange)" }, `${n} 处不同 changed`)
+      : h("span", { class: "hint" }, "= 跟全片一样 film table"),
+    h("span", { class: "sp" }),
+    n ? h("button", { title: "put this whole shot back on the film table 整段恢复成全片设置",
+      onclick: () => { delete s.loras; editor.commit(); } }, "全部恢复 Reset all") : null));
   if (!film.found) {
-    box.append(h("div", { class: "hint" }, "No H3MD Control Panel in this workflow: the film table is empty; a shot can only add LoRAs. 工作流里没有总控台。"));
+    box.append(h("div", { class: "hint" }, "No H3MD Control Panel in this workflow: the film table is empty. 工作流里没有总控台，全片表是空的。"));
   }
   const cols = h("div", { class: "cols" });
   for (const w of PASSES) {
     const rows = effectiveRows(s, w, film);
     const tb = h("table", {});
     for (const r of rows) {
-      const tr = h("tr", { class: r.own ? "own" : null, title: r.own ? `this shot: ${r.value || "off"} · film table: ${r.film || "off"}` : "same as the film table" });
+      const tip = `${r.lora}\n${r.own ? `this shot 本段: ${r.value || "off 不用"} · film 全片: ${r.film || "off 不用"}` : "same as the film table 跟全片一样"}`;
+      const tr = h("tr", { class: r.own ? "own" : null, title: tip });
+      const shown = r.value || (r.own && s.loras?.[w]?.find((x) => x.lora === r.lora)?.strength) || r.filmStrength;
       const on = h("input", { type: "checkbox", checked: r.value !== 0 ? true : null,
-        onchange: (e) => { setShotValue(s, w, r.lora, e.target.checked ? (r.film || r.filmStrength || 1) : 0, film); editor.commit(); } });
-      const st = h("input", { type: "number", step: 0.05, value: r.value || r.filmStrength, disabled: r.value === 0 ? true : null,
+        onchange: (e) => { setShotValue(s, w, r.lora, e.target.checked ? r6(shown || 1) : 0, film); editor.commit(); } });
+      const st = h("input", { type: "number", step: 0.05, value: shown, disabled: r.value === 0 ? true : null,
         onchange: (e) => { setShotValue(s, w, r.lora, r6(e.target.value), film); editor.commit(); } });
-      const reset = r.own ? h("button", { title: r.extra ? "remove from this shot" : "back to the film table 恢复全片设置",
-        onclick: () => { removeShotValue(s, w, r.lora); editor.commit(); } }, r.extra ? "✕" : "↺") : null;
-      tr.append(h("td", {}, on), h("td", { class: "nm", title: r.lora }, r.lora), h("td", {}, st), h("td", {}, reset));
+      tr.append(h("td", { class: "cb" }, on), h("td", { class: "nm" }, r.lora), h("td", { class: "st" }, st));
       tb.append(tr);
     }
-    const add = h("select", { title: "add a LoRA to this shot only 只给这个镜头加",
+    const add = h("select", { title: "add a LoRA to this shot only 只给这个镜头加（最好先加进全片总表）",
       onchange: (e) => { if (e.target.value) { setShotValue(s, w, e.target.value, 1, film); editor.commit(); } } },
-      h("option", { value: "" }, "+ add LoRA 加 LoRA"));
+      h("option", { value: "" }, "+ 加 LoRA add"));
     installedLoras().then((names) => {
       const have = new Set(rows.map((r) => r.lora));
       for (const nm of names) if (!have.has(nm)) add.append(h("option", { value: nm }, nm));
@@ -164,22 +176,91 @@ export function renderShotLoras(editor, s, i, h) {
   return box;
 }
 
-/** Initial plan for the user's AI: blocks with their resolved LoRAs (+ sha256 / trigger words found locally). */
-export async function exportInitialPlan(editor) {
+/** Initial plan for the user's AI: each block with its own media and the LoRAs that are ON (+ strengths); the
+ *  backend adds sha256 / trigger words found locally and packs plan.json + media into one zip. */
+export async function exportInitialPlan(editor, name) {
   const plan = editor.plan || {};
   const film = filmTable();
   const blocks = (plan.segments || []).map((s, i) => ({
     block: i + 1,
     note: s.prompt || "",
-    images: s.images || [], videos: s.videos || [], audios: s.audios || [],
+    images: s.images || [], videos: (s.videos || []).map((v) => (typeof v === "string" ? v : v.id)),
+    audios: (s.audios || []).map((a) => (typeof a === "string" ? a : a.id)),
     loras: Object.fromEntries(PASSES.map((w) => [w, effectiveRows(s, w, film).filter((r) => r.value !== 0)
-      .map((r) => ({ lora: r.lora, strength: r.value, changed: r.own }))])),
+      .map((r) => ({ lora: r.lora, strength: r.value }))])),
     changes: s.loras || null,
   }));
-  const body = { type: "h3md_initial_plan", version: 1, film: { low: film.low, high: film.high },
-    globalPrompt: plan.globalPrompt || "", media: plan.media || {}, blocks };
+  const body = { name: name || "H3MD", globalPrompt: plan.globalPrompt || "", plan, blocks };
   const res = await api.fetchApi("/h3md/block_lora/initial_plan", { method: "POST", body: JSON.stringify(body) });
   const j = await res.json();
   if (!res.ok || j.error) throw new Error(j.error || res.statusText);
-  return j;   // {path, unknown_triggers: [names]}
+  return j;   // {path, unknown_triggers, not_packed, missing}
 }
+
+// ------------------------------------------------------------------ H3MD Initial Plan node (like the keyframe export)
+export const INITIAL_CLASS = "H3MDInitialPlan";
+
+function linkedDirector(node) {
+  const g = node.graph || app.graph;
+  const inp = (node.inputs || []).find((x) => x.name === "plan");
+  const link = inp?.link != null ? (g.links?.get?.(inp.link) ?? g.links?.[inp.link]) : null;
+  const src = link ? g.getNodeById?.(link.origin_id) : null;
+  if (src?.__h3md) return src;
+  const all = graphNodes().filter((n) => (n.comfyClass || n.type) === ADVANCE_CLASS && n.__h3md);
+  return all.length === 1 ? all[0] : null;
+}
+
+function mountInitialPlan(node) {
+  const el = (tag, attrs = {}, ...kids) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "style") Object.assign(e.style, v);
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+    e.append(...kids.filter((x) => x != null));
+    return e;
+  };
+  const root = el("div", { style: { display: "flex", flexDirection: "column", gap: "6px", padding: "4px", fontSize: "12px", color: "#ddd" } });
+  const msg = el("div", { style: { fontSize: "11px", opacity: "0.85", whiteSpace: "pre-wrap" } },
+    "连到 Advance 导演台的 plan 输出。设好每段的素材和 LoRA 后点按钮，不用运行工作流。\nConnect to the Advance Director's plan output; set each block's media and LoRAs, then click (no need to run the workflow).");
+  const pathBox = el("input", { type: "text", readonly: "readonly", placeholder: "保存后这里显示完整路径 · full path shows here",
+    style: { flex: "1", minWidth: "0", background: "#1e1e1e", color: "#ddd", border: "1px solid #444", borderRadius: "3px", fontSize: "11px", padding: "3px 5px" } });
+  const copy = el("button", { title: "copy the path 复制路径", onclick: async () => {
+    try { await navigator.clipboard.writeText(pathBox.value); copy.textContent = "已复制 ✓"; } catch { pathBox.select(); document.execCommand("copy"); copy.textContent = "已复制 ✓"; }
+    setTimeout(() => { copy.textContent = "复制 Copy"; }, 1500);
+  } }, "复制 Copy");
+  const go = el("button", { style: { padding: "5px", fontWeight: "bold" }, onclick: async () => {
+    const dir = linkedDirector(node);
+    if (!dir) { msg.textContent = "找不到 Advance 导演台：把它的 plan 输出连到这个节点。Connect the Advance Director's plan output."; return; }
+    const name = node.widgets?.find((w) => w.name === "name")?.value || "H3MD";
+    go.disabled = true; go.textContent = "…";
+    try {
+      const j = await exportInitialPlan(dir.__h3md, name);
+      pathBox.value = j.path;
+      const lines = ["已保存，把这个 zip 交给 AI · saved - give this zip to your AI."];
+      if ((j.unknown_triggers || []).length) lines.push(`本机没找到触发词（AI 会去查或问你）: ${j.unknown_triggers.join(", ")}`);
+      if ((j.not_packed || []).length) lines.push(`没找到的素材 media not found: ${j.not_packed.join(", ")}`);
+      if ((j.missing || []).length) lines.push(`models/loras 里没有 not installed: ${j.missing.join(", ")}`);
+      msg.textContent = lines.join("\n");
+    } catch (e) { msg.textContent = `失败 failed: ${e.message || e}`; }
+    go.disabled = false; go.textContent = "生成初始计划 Make initial plan";
+  } }, "生成初始计划 Make initial plan");
+  root.append(go, el("div", { style: { display: "flex", gap: "4px" } }, pathBox, copy), msg);
+  for (const ev of ["pointerdown", "wheel"]) root.addEventListener(ev, (e) => e.stopPropagation(), { passive: true });
+  node.addDOMWidget("h3md_initial_plan_ui", "h3md_initial_plan_ui", root, { serialize: false, getMinHeight: () => 130 });
+  if (node.size[0] < 420) node.setSize([420, Math.max(node.size[1], 220)]);
+}
+
+app.registerExtension({
+  name: "H3MD.InitialPlan",
+  async beforeRegisterNodeDef(nodeType, nodeData) {
+    if (nodeData?.name !== INITIAL_CLASS) return;
+    const created = nodeType.prototype.onNodeCreated;
+    nodeType.prototype.onNodeCreated = function () {
+      const r = created?.apply(this, arguments);
+      try { mountInitialPlan(this); } catch (e) { console.error("[H3MD] initial plan node failed", e); }
+      return r;
+    };
+  },
+});

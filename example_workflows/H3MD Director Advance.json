@@ -1,8 +1,8 @@
 {
   "id": "ae199950-ee64-4d60-918b-94513d88482f",
   "revision": 0,
-  "last_node_id": 358,
-  "last_link_id": 241,
+  "last_node_id": 359,
+  "last_link_id": 242,
   "nodes": [
     {
       "id": 226,
@@ -75,7 +75,8 @@
           "name": "plan",
           "type": "H3MD_PLAN",
           "links": [
-            216
+            216,
+            242
           ]
         },
         {
@@ -126,7 +127,8 @@
         "height": 0,
         "continuity_prompt": true,
         "refmod_reference_fps": 24
-      }
+      },
+      "title": "H3MD Director Advance"
     },
     {
       "id": 271,
@@ -792,6 +794,36 @@
       ],
       "color": "#223",
       "bgcolor": "#335"
+    },
+    {
+      "id": 359,
+      "type": "H3MDInitialPlan",
+      "pos": [
+        -1560,
+        1260
+      ],
+      "size": [
+        420,
+        230
+      ],
+      "flags": {},
+      "order": 10,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "plan",
+          "type": "H3MD_PLAN",
+          "link": 242
+        }
+      ],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "H3MDInitialPlan"
+      },
+      "widgets_values": [
+        "H3MD"
+      ],
+      "title": "H3MD Initial Plan"
     }
   ],
   "links": [
@@ -970,6 +1002,14 @@
       339,
       9,
       "STRING"
+    ],
+    [
+      242,
+      226,
+      0,
+      359,
+      0,
+      "H3MD_PLAN"
     ]
   ],
   "groups": [],

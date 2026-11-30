@@ -723,18 +723,7 @@ class DirectorEditor {
       // refmod_reference_fps as read-only text (the real widget is hidden and locked at 24 by lockFps)
       h("span", { class: "h3md-small", "data-refmod-fps": "1", style: { whiteSpace: "pre" }, title: "H3 uses 24 fps (fixed, not editable)" }, "refmod reference fps  24"),
       this.plan ? h("span", { class: "h3md-small", "data-as-budget": "1" }) : null,
-      // 0.6.7 Advance: the blocks with their LoRA tables (+ trigger words found locally) for the user's AI
-      this.node.__h3mdAdvance && this.plan ? h("button", { title: "Save the initial plan for your AI: every block (shot) with its LoRAs, strengths and the trigger words found on this computer. Saved in ComfyUI's output folder (date + number, never overwritten). 生成初始计划：每块的 LoRA、强度和本机能找到的触发词，存到 output 文件夹，交给 AI 写完整计划。",
-        onclick: async (e) => {
-          const b = e.target; b.disabled = true; const old = b.textContent; b.textContent = "…";
-          try {
-            const j = await BLU.exportInitialPlan(this);
-            const miss = (j.unknown_triggers || []).length ? `\ntrigger words not found 没找到触发词: ${j.unknown_triggers.join(", ")} (your AI will look them up or ask you)` : "";
-            this.setPlanIOMsg(`initial plan saved 初始计划已保存: ${j.path}${miss}`);
-          } catch (err) { this.setPlanIOMsg(`initial plan failed: ${err.message || err}`, true); }
-          b.disabled = false; b.textContent = old;
-        } }, "生成初始计划 Initial plan") : null,
-      h("span", { class: "sp" }));
+      h("span", { class: "sp" }));   // 0.6.7: the initial plan is made by its own node (H3MD Initial Plan)
   }
 
   // ---------------------------------------------------------------- v0.2.0 plan export / import (row above the plan header)

@@ -112,3 +112,34 @@ def test_safetensors_header(tmp_path):
     p = tmp_path / "x.safetensors"
     p.write_bytes(struct.pack("<Q", len(head)) + head)
     assert BL.trigger_from_metadata(BL._metadata(str(p))) == "orbit cam"
+
+
+def test_initial_plan_package(tmp_path, monkeypatch):
+    """0.6.7: H3MD Initial Plan -> output/H3MD_plans/<name>_initial_plan_<date>_<NNN>.zip with plan.json,
+    initial_plan.json (blocks with their media + ON LoRAs) and README_for_AI.md; never overwritten."""
+    import json as _j
+    import zipfile
+    import folder_paths
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "bg.png").write_bytes(b"\x89PNG fake")
+    monkeypatch.setattr(folder_paths, "get_output_directory", lambda: str(tmp_path / "out"))
+    monkeypatch.setattr(folder_paths, "get_input_directory", lambda: str(tmp_path / "in"))
+    plan = {"version": 1, "fps": 24, "width": 1088, "height": 1920, "globalPrompt": "r64",
+            "media": {"images": [{"id": "bg", "file": "bg.png"}], "videos": [], "audios": []},
+            "segments": [{"length": 124, "overlapIn": 0, "prompt": "dance", "images": ["bg"]},
+                         {"length": 124, "overlapIn": 0, "prompt": "orbit", "loras": ORBIT}]}
+    body = {"name": "my film", "plan": plan, "blocks": [
+        {"block": 1, "note": "dance", "images": ["bg"], "loras": {"low": [], "high": []}, "changes": None},
+        {"block": 2, "note": "orbit", "images": [], "loras": {"low": [{"lora": "orbit.safetensors", "strength": 0.8}],
+                                                             "high": []}, "changes": ORBIT}]}
+    r1 = BL.save_initial_plan(body)
+    r2 = BL.save_initial_plan(body)
+    assert os.path.basename(r1["path"]).startswith("my_film_initial_plan_") and r1["path"].endswith("_001.zip")
+    assert r2["path"].endswith("_002.zip")
+    with zipfile.ZipFile(r1["path"]) as z:
+        names = z.namelist()
+        assert "initial_plan.json" in names and "README_for_AI.md" in names and "plan.json" in names
+        assert any(n.endswith("bg.png") for n in names)
+        ini = _j.loads(z.read("initial_plan.json"))
+    assert ini["blocks"][1]["changes"] == ORBIT and "orbit.safetensors" in ini["loraInfo"]
+    assert ini["loraInfo"]["orbit.safetensors"].get("missing") is True   # not installed here: listed, not fatal

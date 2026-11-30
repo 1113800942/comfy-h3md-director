@@ -331,43 +331,71 @@ def _sidecar(path: str) -> dict:
     return {}
 
 
+INITIAL_KIND = "initial_plan"
+AI_README = """# H3MD Director Advance - initial plan `{package}`
+
+The user split the film into blocks on the H3MD Director Advance node and set, for every block, its own
+reference media (pictures / videos / audio, in `media/`, listed per block) and its own LoRAs (only the ones
+switched on, with their strengths). What is left for you: the length of each block and the prompts.
+
+- `initial_plan.json` - `blocks[k]`: `note` (what the user wrote for the block, may be empty), `images` /
+  `videos` / `audios` (media ids of this block; the files are in `plan.json` -> media and in `media/`),
+  `loras.low` / `loras.high` (LoRAs that are ON in this block, with strength), `changes` (copy it unchanged into
+  segment `loras` of every shot you make from this block), `loraInfo` (sha256, trigger words found locally).
+- `plan.json` - the plan as it stands (no lengths / prompts yet), with the media list.
+
+Follow the H3MD Director skill, section 15 "Advance". Ask the user only for what is missing: a block with no
+length and no clue in its note -> ask for the length; a LoRA whose trigger words are unknown (after you looked up
+its sha256 / name) -> ask in ONE list ("paste its trigger, or say it has none"). Then write the full plan and give
+it back as an importable plan package.
+"""
+
+
 def save_initial_plan(body: dict) -> dict:
-    """Add the LoRA facts and write output/H3MD_initial_plan_YYYYMMDD_NNN.json (never overwrites)."""
-    import datetime
+    """The Advance initial plan as one package for the AI: output/H3MD_plans/<name>_initial_plan_<date>_<NNN>.zip
+    (never overwritten) = plan.json + media/ (from the plan export) + initial_plan.json + README_for_AI.md."""
+    import io
     import os
+    import zipfile
     import folder_paths
+    try:
+        from . import h3md_plan_io as PIO
+        from . import h3md_keyframe as K
+    except ImportError:
+        import h3md_plan_io as PIO
+        import h3md_keyframe as K
+    name = PIO.safe_name(str(body.get("name") or "").replace(" ", "_"), "H3MD").replace(" ", "_")
     names = []
-    for w in PASSES:
-        names += [r.get("lora") for r in (body.get("film") or {}).get(w) or []]
-        for b in body.get("blocks") or []:
+    for b in body.get("blocks") or []:   # only LoRAs that are ON in some block (unticked rows are never exported)
+        for w in PASSES:
             names += [r.get("lora") for r in (b.get("loras") or {}).get(w) or []]
-    seen, info = set(), {}
+    info = {}
     for nm in names:
-        if nm and nm not in seen:
-            seen.add(nm)
+        if nm and nm not in info:
             info[nm] = lora_info(nm)
-    body = dict(body, loraInfo=info,
-                instructions=("H3MD Director Advance initial plan. Write the full plan with the H3MD Director skill, "
-                              "section 'Advance': keep each block's LoRA table on the shots made from it (segment "
-                              "'loras' = the block's 'changes'), put each shot's trigger words into that shot's prompt "
-                              "(loraInfo.trigger; the file name may also carry them), design a hard cut or a "
-                              "continuation where the LoRAs change, no continuous take longer than ~30 s, a continued "
-                              "shot longer than its overlap. LoRAs without a trigger: look them up (sha256 / name), "
-                              "then list the ones still unknown and ask the user."))
-    out_dir = folder_paths.get_output_directory()
-    day = datetime.date.today().strftime("%Y%m%d")
-    k = 1
-    while True:
-        path = os.path.join(out_dir, f"H3MD_initial_plan_{day}_{k:03d}.json")
-        if not os.path.exists(path):
-            break
-        k += 1
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(body, f, ensure_ascii=False, indent=2)
+    plan = body.get("plan") or {}
+    data, man = PIO.export_plan(plan, None, folder_paths.get_input_directory(), with_media=True,
+                                include_big_videos=True, name=name)
+    odir = os.path.join(folder_paths.get_output_directory(), "H3MD_plans")
+    os.makedirs(odir, exist_ok=True)
+    path = K.stamp_name(odir, name, INITIAL_KIND, ".zip")
+    stem = os.path.splitext(os.path.basename(path))[0]
+    initial = {"type": "h3md_initial_plan", "version": 1, "package": stem,
+               "globalPrompt": body.get("globalPrompt") or plan.get("globalPrompt") or "",
+               "blocks": body.get("blocks") or [], "loraInfo": info}
+    buf = io.BytesIO(data)
+    with zipfile.ZipFile(buf, "a", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("initial_plan.json", json.dumps(initial, ensure_ascii=False, indent=2))
+        z.writestr("README_for_AI.md", AI_README.format(package=stem))
+    with open(path, "wb") as f:
+        f.write(buf.getvalue())
     unknown = sorted(nm for nm, v in info.items() if not v.get("trigger") and not v.get("missing"))
-    LOG.info("%s initial plan saved: %s (%d LoRAs, %d without trigger words in the file)", _TAG, path, len(info),
-             len(unknown))
-    return {"path": path, "unknown_triggers": unknown, "missing": sorted(nm for nm, v in info.items() if v.get("missing"))}
+    not_packed = [e["file"] for e in man.get("media") or [] if not e.get("included")]
+    LOG.info("%s initial plan saved: %s (%d blocks, %d LoRAs on, %d without trigger words found locally%s)", _TAG,
+             path, len(initial["blocks"]), len(info), len(unknown),
+             f"; media not found: {not_packed}" if not_packed else "")
+    return {"path": path, "unknown_triggers": unknown, "not_packed": not_packed,
+            "missing": sorted(nm for nm, v in info.items() if v.get("missing"))}
 
 
 def register_routes() -> bool:
