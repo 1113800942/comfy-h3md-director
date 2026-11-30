@@ -185,7 +185,6 @@ export async function exportInitialPlan(editor, name) {
   const film = filmTable();
   const blocks = (plan.segments || []).map((s, i) => ({
     block: i + 1,
-    existingPrompt: s.prompt || "",   // 0.6.7: may be left over from an earlier plan (see README_for_AI)
     images: s.images || [], videos: (s.videos || []).map((v) => (typeof v === "string" ? v : v.id)),
     audios: (s.audios || []).map((a) => (typeof a === "string" ? a : a.id)),
     loras: Object.fromEntries(PASSES.map((w) => [w, effectiveRows(s, w, film).filter((r) => r.value !== 0)

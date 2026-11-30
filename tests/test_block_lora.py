@@ -141,5 +141,10 @@ def test_initial_plan_package(tmp_path, monkeypatch):
         assert "initial_plan.json" in names and "README_for_AI.md" in names and "plan.json" in names
         assert any(n.endswith("bg.png") for n in names)
         ini = _j.loads(z.read("initial_plan.json"))
+        packed = _j.loads(z.read("plan.json"))
+    # 0.6.7 (user 22:39): the initial plan is clean - no prompt text anywhere (old prompts could be left over)
+    assert all(s.get("prompt", "") == "" for s in packed["segments"])
+    assert all("existingPrompt" not in b and "note" not in b for b in ini["blocks"])
+    assert plan["segments"][0]["prompt"] == "dance"   # the Director's own plan is not touched
     assert ini["blocks"][1]["changes"] == ORBIT and "orbit.safetensors" in ini["loraInfo"]
     assert ini["loraInfo"]["orbit.safetensors"].get("missing") is True   # not installed here: listed, not fatal
