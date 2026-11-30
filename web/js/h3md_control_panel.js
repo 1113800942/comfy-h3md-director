@@ -576,11 +576,12 @@ class Panel {
     // 0.6.7 (user 21:59): in the left label column, left-aligned with "redraw" / "trial", the words right after the box
     // (not the .field row: its input rule stretched the checkbox to the middle and pushed the words to the far right)
     const cb = el("input", { type: "checkbox", checked: !!w.value, title: tip,
-      style: { flex: "none", width: "13px", height: "13px", margin: "0", cursor: "pointer" },
+      style: { flex: "none", width: "14px", height: "14px", margin: "0", cursor: "pointer", accentColor: "#ffffff",
+        outline: "1px solid #ffffff", outlineOffset: "-1px", borderRadius: "2px" },
       onchange: (e) => { w.value = !!e.target.checked; w.callback?.(w.value); this.render(); } });
     const has = !!String(W(this.node, "segments_to_run")?.value ?? "").trim();
     return el("label", { title: tip, style: { display: "flex", alignItems: "center", justifyContent: "flex-start", gap: "5px",
-      padding: "0 4px", margin: "2px 0", color: "#bcd", fontSize: "11px", cursor: "pointer", opacity: has ? "1" : "0.6" } }, cb,
+      padding: "0 4px", margin: "2px 0", color: "#ffffff", fontSize: "12px", cursor: "pointer" } }, cb,   // white, always full strength (user 21:59)
       el("span", {}, L("trial: low-res only", "试镜只跑低清") + (w.value && !has ? L(" (no effect while the trial box is empty)", "（试镜框空着时不起作用）") : "")));
   }
 
