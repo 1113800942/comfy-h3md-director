@@ -129,8 +129,8 @@ def test_initial_plan_package(tmp_path, monkeypatch):
             "segments": [{"length": 124, "overlapIn": 0, "prompt": "dance", "images": ["bg"]},
                          {"length": 124, "overlapIn": 0, "prompt": "orbit", "loras": ORBIT}]}
     body = {"name": "my film", "plan": plan, "blocks": [
-        {"block": 1, "note": "dance", "images": ["bg"], "loras": {"low": [], "high": []}, "changes": None},
-        {"block": 2, "note": "orbit", "images": [], "loras": {"low": [{"lora": "orbit.safetensors", "strength": 0.8}],
+        {"block": 1, "existingPrompt": "dance", "images": ["bg"], "loras": {"low": [], "high": []}, "changes": None},
+        {"block": 2, "existingPrompt": "orbit", "images": [], "loras": {"low": [{"lora": "orbit.safetensors", "strength": 0.8}],
                                                              "high": []}, "changes": ORBIT}]}
     r1 = BL.save_initial_plan(body)
     r2 = BL.save_initial_plan(body)

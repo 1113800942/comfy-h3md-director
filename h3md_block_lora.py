@@ -337,14 +337,19 @@ The user split the film into blocks on the H3MD Director Advance node and set, f
 reference media (pictures / videos / audio, in `media/`, listed per block) and its own LoRAs (only the ones
 switched on, with their strengths). What is left for you: the length of each block and the prompts.
 
-- `initial_plan.json` - `blocks[k]`: `note` (what the user wrote for the block, may be empty), `images` /
+- `initial_plan.json` - `blocks[k]`: `existingPrompt` (the text the shot had when the button was clicked - may be
+  empty, a rough idea, or LEFT OVER from an earlier plan), `images` /
   `videos` / `audios` (media ids of this block; the files are in `plan.json` -> media and in `media/`),
   `loras.low` / `loras.high` (LoRAs that are ON in this block, with strength), `changes` (copy it unchanged into
   segment `loras` of every shot you make from this block), `loraInfo` (sha256, trigger words found locally).
 - `plan.json` - the plan as it stands (no lengths / prompts yet), with the media list.
 
+The media are what the user chose NOW. When `existingPrompt` disagrees with a block's media (another person, sex,
+outfit, place, number of people...), it is left over: write the shot from the media (and the user's message), keep
+only what still fits (action, camera, mood), and tell the user in one line which blocks you rewrote and why.
+
 Follow the H3MD Director skill, section 15 "Advance". Ask the user only for what is missing: a block with no
-length and no clue in its note -> ask for the length; a LoRA whose trigger words are unknown (after you looked up
+length and no clue in its text -> ask for the length; a LoRA whose trigger words are unknown (after you looked up
 its sha256 / name) -> ask in ONE list ("paste its trigger, or say it has none"). Then write the full plan and give
 it back as an importable plan package named `PLAN_<same name>_<YYYYMMDD>_<NNN>.zip` (packages start with their
 type: INIT_ = initial plan, KF_ = keyframe export, PLAN_ = plan to import).

@@ -690,8 +690,11 @@ strengths there. Do not ask them for LoRA names or per-block LoRAs - they are in
 
 **1. Read the initial plan.** `film` = the Control Panel's LoRA lists (the film table). `blocks[k].loras` = what block k
 really uses (low / high pass, strength, `changed` = differs from the film table); `blocks[k].changes` = the block's
-own changes (this is what goes into the plan). `blocks[k].note`, media ids, `globalPrompt` and the user's message =
-what the block should show. `loraInfo[name]` = sha256 and the trigger words found in the file (or none).
+own changes (this is what goes into the plan). `blocks[k].existingPrompt` (older packages: `note`), media ids, `globalPrompt` and
+the user's message = what the block should show. **The media win:** `existingPrompt` is whatever text the shot
+had and can be left over from an earlier plan - when it disagrees with the block's media (another person, sex,
+outfit, place), write the shot from the media, keep only what still fits (action, camera, mood) and tell the user
+in one line which blocks you rewrote. `loraInfo[name]` = sha256 and the trigger words found in the file (or none).
 
 **2. Trigger words.** Use `loraInfo[name].trigger`. The file name may also carry them (some users write the trigger
 and the recommended strength into the name). For a LoRA with none: look it up (search its sha256 on Civitai, or the
