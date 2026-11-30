@@ -79,6 +79,14 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
+function feedsPanel(node) {
+  const g = app.graph;
+  return (node.outputs || []).some((o) => (o.links || []).some((id) => {
+    const link = g?.links?.[id] ?? g?.links?.get?.(id);
+    return link && g.getNodeById(link.target_id)?.type === "H3MDControlPanel";
+  }));
+}
+
 class ResolutionUI {
   constructor(node) {
     this.node = node;
@@ -194,6 +202,11 @@ class ResolutionUI {
       el("div", { class: "box", style: { width: `${Math.max(8, Math.round(w * k))}px`, height: `${Math.max(8, Math.round(h * k))}px` } }),
       el("div", { class: "dim" }, `${w} × ${h}`),
       el("div", { class: "sub" }, `${exact} · ${(w * h / 1e6).toFixed(1)} MP`),
+      // 0.6.7 (user 23:02): MiniMax H3 needs multiples of 32 - the Director rounds every size to 32, so with
+      // off / 8 / 16 the size that runs is not the one shown here: say so
+      feedsPanel(this.node) && (w % 32 || h % 32) ? el("div", { class: "plan" },
+        L(`H3MD rounds to multiples of 32: runs at ${Math.max(32, Math.round(w / 32) * 32)} × ${Math.max(32, Math.round(h / 32) * 32)}`,
+          `H3MD 会取 32 的倍数：实际按 ${Math.max(32, Math.round(w / 32) * 32)} × ${Math.max(32, Math.round(h / 32) * 32)} 跑`)) : null,
       s.from_plan ? el("div", { class: "plan", title: L("set by Import plan; change anything here to use your own size", "由导入的计划包设定；在这里改任何一项就按你改的") },
         L("from the imported plan", "来自导入的计划包")) : null);
   }
@@ -237,11 +250,7 @@ export function setResolutionFromPlan(w, h) {
   let n = 0;
   for (const node of g?._nodes || []) {
     if (node.type !== RES_NODE || node.mode === 2 || node.mode === 4 || !node.__h3res) continue;
-    const feedsPanel = (node.outputs || []).some((o) => (o.links || []).some((id) => {
-      const link = g.links?.[id] ?? g.links?.get?.(id);
-      return link && g.getNodeById(link.target_id)?.type === "H3MDControlPanel";
-    }));
-    if (feedsPanel && node.__h3res.fromPlan(w, h)) n++;
+    if (feedsPanel(node) && node.__h3res.fromPlan(w, h)) n++;
   }
   return n;
 }
@@ -264,6 +273,12 @@ app.registerExtension({
     nodeType.prototype.onResize = function (size) {
       if (size && size[0] < MIN_W) size[0] = MIN_W;
       return resize?.apply(this, arguments);
+    };
+    const conn = nodeType.prototype.onConnectionsChange;
+    nodeType.prototype.onConnectionsChange = function () {
+      const r = conn?.apply(this, arguments);
+      try { this.__h3res?.render(); } catch { /* ignore */ }   // the 32-note depends on what the outputs feed
+      return r;
     };
     const configure = nodeType.prototype.onConfigure;
     nodeType.prototype.onConfigure = function () {
