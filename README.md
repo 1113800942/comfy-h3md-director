@@ -79,7 +79,7 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
    ```
    No agent? Paste the SKILL.md into any chat AI and ask it to write your shots.
 6. **Fastest first run: the demo pack.** Download
-   [`H3MD_demo_bluedress_seg1.zip`](https://github.com/1113800942/comfy-h3md-director/releases/download/0.2.0/H3MD_demo_bluedress_seg1.zip)
+   [`H3MD_demo_bluedress_seg1_v0.6.7_20261130_001.zip`](https://github.com/1113800942/comfy-h3md-director/releases/download/0.6.7/H3MD_demo_bluedress_seg1_v0.6.7_20261130_001.zip)
    (one 12 s shot: picture, music and all settings). On the H3MD Director click **Import plan…** → pick the zip →
    **Plan + all settings** → Run. Only the two-stage sampling (low-res + latent upscale) runs inside the Loop node;
    there is nothing else to set.

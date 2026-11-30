@@ -61,9 +61,13 @@ def test_old_plan_002_style_issues():
 
 
 def test_times():
-    p = GOOD.replace("At 00:02.000", "At 00:06.000")   # past 124 f = 5.17 s, and out of order
-    out = " | ".join(msgs(seg(p)))
-    assert "not in order" in out and "past the end" in out
+    p = GOOD.replace("At 00:02.000", "At 00:06.000")   # past 124 f = 5.17 s
+    assert any("past the end" in x for x in msgs(seg(p)))
+    p1 = GOOD.replace("the camera cuts to a close-up.", "the camera cuts to a close-up. [Shot 3] At 00:01.000, a wide shot.")
+    assert any("do not rise" in x for x in msgs(seg(p1)))
+    # a separate lyrics timeline after the actions is fine
+    p4 = GOOD.replace("At 00:02.000 he claps.", "At 00:02.000 he claps. At 00:01.000 he sings.")
+    assert not any("rise" in x for x in msgs(seg(p4)))
     p2 = GOOD.replace("[Shot 1] A static", "[Shot 1] At 00:00.500 A static")
     assert any("[Shot 1] must not have a time" in x for x in msgs(seg(p2)))
     p3 = GOOD.replace("[Shot 2] At 00:03.500, the camera", "[Shot 2] The camera")
@@ -87,3 +91,8 @@ def test_plan_and_message():
     assert "NEW plan package" in msg and "one higher than the highest number" in msg and "never overwrite" in msg
     assert PC.ai_message([]) == ""
     assert f[0]["code"] == "fmt_missing" and f[0]["args"] == {"full": True}
+
+
+def test_remake_style_prefix_ok():
+    p = GOOD.replace("[reference generation + audio reuse] <Subject 1>", "The target video is an edited version of <Video 1>. [video editing + reference generation + audio reuse] <Subject 1>")
+    assert not any("task type" in x for x in msgs(seg(p)))

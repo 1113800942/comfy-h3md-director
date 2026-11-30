@@ -21,7 +21,10 @@ CONT_WORDS = ("continuing from the previous", "continues from the previous", "pr
 LABEL_RE = re.compile(r"<(Subject|Picture|Video|Audio) (\d+)>")
 TIME_RE = re.compile(r"\bAt (\d{1,2}):(\d{2}(?:\.\d+)?)")
 SHOT_RE = re.compile(r"\[Shot (\d+)\]")
-PREFIX_RE = re.compile(r"summary:\s*\[[A-Za-z][A-Za-z \-]*(?:\s*\+\s*[A-Za-z][A-Za-z \-]*)*\]")
+# the task type tag: "[reference generation + audio reuse]" - normally first; the Remake style (Keyframe Assemble)
+# puts it after "The target video is an edited version of <Video 1>.", so it may stand anywhere in the summary
+PREFIX_RE = re.compile(r"\[[a-z][a-z \-]*(?:\s*\+\s*[a-z][a-z \-]*)*\]")
+CUT_RE = re.compile(r"\[Shot (\d+)\]\s*At (\d{1,2}):(\d{2}(?:\.\d+)?)")
 
 
 def _fields(p: str, names) -> dict | None:
@@ -57,8 +60,8 @@ def check_segment(seg: dict, fps: int = 24) -> list:
             full=bool(has_media))
         body = p
     elif full is not None:
-        if not PREFIX_RE.search("summary:" + full["summary"].lstrip()):
-            add("no_prefix", "[H3 format] summary does not start with a task type in square brackets, "
+        if not PREFIX_RE.search(full["summary"]):
+            add("no_prefix", "[H3 format] summary has no task type in square brackets, "
                 "e.g. [reference generation + audio reuse]")
         used = {f"<{k} {n}>" for k, n in LABEL_RE.findall(p)}
         for lab in sorted(used):
@@ -82,11 +85,14 @@ def check_segment(seg: dict, fps: int = 24) -> list:
             add("shot_no_time", f"[H3 format] [Shot {m.group(1)}] does not start with its cut time 'At MM:SS.mmm'",
                 n=int(m.group(1)))
     # ---- layer 2: H3MD Director rules
+    # every "At MM:SS" must lie inside this shot; the cut times of [Shot 2..N] must rise (a separate lyrics
+    # timeline after the action timeline is fine, so plain "At" times are not checked for order)
     times = [int(a) * 60 + float(b) for a, b in TIME_RE.findall(body)]
+    cuts = [int(a) * 60 + float(b) for _, a, b in CUT_RE.findall(body)]
     length = seg.get("length")
-    if times and times != sorted(times):
-        tl = ", ".join(f"{t:.2f}" for t in times)
-        add("times_order", f"[H3MD] times are not in order: {tl} s", times=tl)
+    if any(b <= a for a, b in zip(cuts, cuts[1:])):
+        tl = ", ".join(f"{t:.2f}" for t in cuts)
+        add("times_order", f"[H3MD] the cut times of the shots do not rise: {tl} s", times=tl)
     if isinstance(length, int) and length > 0:
         dur = length / float(fps or 24)
         late = [t for t in times if t >= dur]

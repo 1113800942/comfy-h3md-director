@@ -2466,13 +2466,13 @@ const PC_ZH = {
   fmt_missing: (a) => a.full
     ? "【H3 格式】不是 H3 官方格式：要有 subject_definitions / summary / retention_analysis / detailed_description / overall_soundscape / non_diegetic_music 六段，顺序不能乱"
     : "【H3 格式】不是 H3 官方格式：要有 integrated_multimodal_description / overall_soundscape / non_diegetic_music 三段，顺序不能乱",
-  no_prefix: () => "【H3 格式】summary 开头没有方括号写的任务类型，例如 [reference generation + audio reuse]",
+  no_prefix: () => "【H3 格式】summary 里没有方括号写的任务类型，例如 [reference generation + audio reuse]",
   no_def: (a) => `【H3 格式】用了 ${a.label}，但 subject_definitions 里没有它的定义行`,
   no_ret: (a) => `【H3 格式】${a.label} 在 retention_analysis 里没有对应的一行`,
   shot_numbers: (a) => `【H3 格式】镜头没有按 [Shot 1]、[Shot 2]…… 顺序编号（现在是 ${a.found}）`,
   shot1_time: () => "【H3 格式】[Shot 1] 不写时间，只有后面的镜头以 At MM:SS.mmm 开头",
   shot_no_time: (a) => `【H3 格式】[Shot ${a.n}] 开头没有写切镜时间 At MM:SS.mmm`,
-  times_order: (a) => `【H3MD】时间没有按先后顺序：${a.times} 秒`,
+  times_order: (a) => `【H3MD】各镜头的切镜时间没有依次变大：${a.times} 秒`,
   time_late: (a) => `【H3MD】${a.t} 秒超出了这一段的长度（${a.dur} 秒）；时间要从这一段开头算`,
   cont_words: (a) => `【H3MD】续接段写了“${a.words}”：H3MD 会自动加续接句，这里改成直接描述接过来的状态`,
   locked_no_copy: () => "【H3MD】这一段锁定了音频文件，但 retention_analysis 里没有 fully_copy / partially_copy",

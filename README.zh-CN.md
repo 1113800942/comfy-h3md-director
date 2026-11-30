@@ -71,7 +71,7 @@
    ```
    没有这类工具：把 SKILL 文件内容贴给任意聊天 AI，让它照着写分镜。
 6. **最快跑通：示例包。** 下载
-   [`H3MD_demo_bluedress_seg1.zip`](https://github.com/1113800942/comfy-h3md-director/releases/download/0.2.0/H3MD_demo_bluedress_seg1.zip)
+   [`H3MD_demo_bluedress_seg1_v0.6.7_20261130_001.zip`](https://github.com/1113800942/comfy-h3md-director/releases/download/0.6.7/H3MD_demo_bluedress_seg1_v0.6.7_20261130_001.zip)
    （1 个 12 秒镜头，图、音乐、全部设置都在里面）。在 H3MD 导演台点 **Import plan…** → 选这个 zip →
    **Plan + all settings** → 运行。两段式采样（低清 + latent 放大）在 Loop 节点内部自动完成，其他都不用调。
 7. **H3MD 在哪里读写文件**（v0.3.7 起，本机和服务器一样）：素材只从 ComfyUI 的 input / output / temp 文件夹读（计划里的路径
