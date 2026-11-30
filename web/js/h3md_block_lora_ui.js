@@ -58,14 +58,17 @@ const ownMap = (s, w) => {
   for (const r of s?.loras?.[w] || []) m.set(r.lora, r.on === false ? 0 : r6(r.strength ?? 1));
   return m;
 };
+const hiddenSet = (s, w) => new Set((s?.loras?.[w] || []).filter((r) => r.hidden).map((r) => r.lora));
 
 /** Effective rows of one shot and pass: [{lora, value, film, own (bool), extra (not in film table)}]. */
 export function effectiveRows(s, w, film = filmTable()) {
   const own = ownMap(s, w);
+  const hid = hiddenSet(s, w);
   const rows = film[w].map((f) => {
     const fv = filmValue(f);
     const has = own.has(f.lora);
-    return { lora: f.lora, film: fv, filmStrength: r6(f.strength), value: has ? own.get(f.lora) : fv, own: has, extra: false };
+    return { lora: f.lora, film: fv, filmStrength: r6(f.strength), value: has ? own.get(f.lora) : fv, own: has, extra: false,
+      hidden: hid.has(f.lora) };
   });
   for (const [lora, v] of own) if (!film[w].some((f) => f.lora === lora)) rows.push({ lora, film: 0, filmStrength: 1, value: v, own: true, extra: true });
   return rows;
@@ -87,6 +90,22 @@ export function setShotValue(s, w, lora, value, film = filmTable()) {
   const hi = w === "high" ? list : (s.loras?.high || []);
   if (!lo.length && !hi.length) delete s.loras;
   else s.loras = { low: lo, high: hi };
+}
+
+/** The x of a row: only this shot changes. A LoRA added to this shot is dropped; a film LoRA is switched off here and
+ *  hidden (the film table and the other shots keep it; "+ add LoRA" or "Reset all" brings it back). */
+export function removeRow(s, w, lora, film = filmTable()) {
+  const f = film[w].find((x) => x.lora === lora);
+  if (!f) { removeShotValue(s, w, lora); return; }
+  const list = (s.loras?.[w] || []).filter((r) => r.lora !== lora);
+  list.push({ lora, strength: r6(f.strength), on: false, hidden: true });
+  s.loras = { low: w === "low" ? list : (s.loras?.low || []), high: w === "high" ? list : (s.loras?.high || []) };
+}
+
+/** "+ add LoRA": a hidden film LoRA comes back with the film's setting; any other LoRA is added at strength 1. */
+export function addRow(s, w, lora, film = filmTable()) {
+  if (film[w].some((x) => x.lora === lora)) removeShotValue(s, w, lora);
+  else setShotValue(s, w, lora, 1, film);
 }
 
 export function removeShotValue(s, w, lora) {
@@ -118,10 +137,13 @@ export function injectBlockLoraStyles() {
 .h3md-blora .head{display:flex;align-items:center;gap:6px;font-size:12px;}
 .h3md-blora .head .sp{flex:1}
 .h3md-blora .head button{font-size:11px;padding:1px 6px;}
-.h3md-blora .cols{display:grid;grid-template-columns:repeat(2,max-content);gap:12px;margin-top:4px;}
+.h3md-blora .cols{display:grid;grid-template-columns:repeat(2,max-content);gap:32px;margin-top:4px;}
 .h3md-blora table{border-collapse:collapse;font-size:11px;table-layout:fixed;}
 .h3md-blora td{padding:1px 3px;white-space:nowrap;}
 .h3md-blora td.cb{width:18px;}
+.h3md-blora td.del{width:16px;padding:0 1px;}
+.h3md-blora td.del button{font-size:11px;line-height:1;padding:0 3px;min-width:0;background:none;border:none;color:#bbb;cursor:pointer;}
+.h3md-blora td.del button:hover{color:#ff7a7a;}
 .h3md-blora td.nm{width:255px;max-width:255px;overflow:hidden;text-overflow:ellipsis;}
 .h3md-blora td.st{width:96px;}
 .h3md-blora tr.own td{background:rgba(255,160,0,.28);}
@@ -133,8 +155,8 @@ export function injectBlockLoraStyles() {
   document.head.appendChild(st);
 }
 
-/** The LoRA table of one shot (always shown): tick = used, the strength box, rows that differ from the film table
- *  in orange.  No buttons per row; "全部恢复" in the header puts the whole shot back on the film table. */
+/** The LoRA table of one shot (always shown): x = remove from this shot, tick = used, the strength box, rows that
+ *  differ from the film table in orange.  "Reset all" in the header puts the whole shot back on the film table. */
 export function renderShotLoras(editor, s, i, h) {
   injectBlockLoraStyles();
   const film = filmTable();
@@ -154,6 +176,7 @@ export function renderShotLoras(editor, s, i, h) {
     const rows = effectiveRows(s, w, film);
     const tb = h("table", {});
     for (const r of rows) {
+      if (r.hidden) continue;
       const off = L("off", "不用");
       const tip = `${r.lora}\n${r.own ? L(`this shot: ${r.value || off} · film: ${r.film || off}`, `本段：${r.value || off} · 全片：${r.film || off}`) : L("same as the film table", "跟全片一样")}`;
       const tr = h("tr", { class: r.own ? "own" : null, title: tip });
@@ -162,14 +185,16 @@ export function renderShotLoras(editor, s, i, h) {
         onchange: (e) => { setShotValue(s, w, r.lora, e.target.checked ? r6(shown || 1) : 0, film); editor.commit(); } });
       const st = h("input", { type: "number", step: 0.05, value: shown, disabled: r.value === 0 ? true : null,
         onchange: (e) => { setShotValue(s, w, r.lora, r6(e.target.value), film); editor.commit(); } });
-      tr.append(h("td", { class: "cb" }, on), h("td", { class: "nm" }, r.lora), h("td", { class: "st" }, st));
+      const del = h("button", { title: L("remove from this shot (the film table and other shots keep it)", "从这个镜头删掉（全片表和其他镜头不受影响）"),
+        onclick: () => { removeRow(s, w, r.lora, film); editor.commit(); } }, "×");
+      tr.append(h("td", { class: "del" }, del), h("td", { class: "cb" }, on), h("td", { class: "nm" }, r.lora), h("td", { class: "st" }, st));
       tb.append(tr);
     }
     const add = h("select", { title: L("add a LoRA to this shot only (better: add it to the film table first)", "只给这个镜头加（最好先加进全片总表）"),
-      onchange: (e) => { if (e.target.value) { setShotValue(s, w, e.target.value, 1, film); editor.commit(); } } },
+      onchange: (e) => { if (e.target.value) { addRow(s, w, e.target.value, film); editor.commit(); } } },
       h("option", { value: "" }, L("+ add LoRA", "+ 加 LoRA")));
     installedLoras().then((names) => {
-      const have = new Set(rows.map((r) => r.lora));
+      const have = new Set(rows.filter((r) => !r.hidden).map((r) => r.lora));
       for (const nm of names) if (!have.has(nm)) add.append(h("option", { value: nm }, nm));
     });
     cols.append(h("div", {}, h("div", { class: "hint" }, PASS_LABEL[w]), tb, add));
