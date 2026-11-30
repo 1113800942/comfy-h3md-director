@@ -56,11 +56,11 @@ const CSS = `
 .h3res .grid button.on{background:#123d31;border-color:#18b07f;color:#7ff0c4}
 .h3res .grid small{display:block;font-weight:400;font-size:9px;opacity:.75;margin-top:1px;letter-spacing:.03em}
 .h3res .lab{font-size:9px;color:#999;letter-spacing:.06em;text-transform:uppercase;margin-bottom:3px}
-.h3res .row{display:flex;gap:8px;align-items:flex-end}
+.h3res .row{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end}.h3res .row>div{min-width:0}
 .h3res .stepper{display:flex;align-items:center;background:#262626;border:1px solid #3c3c3c;border-radius:5px;flex:1}
 .h3res .stepper button{border:none;background:none;font-size:14px;padding:3px 9px}
 .h3res .stepper input{flex:1;min-width:0;width:40px;background:none;border:none;color:#3fe0a6;text-align:center;font:600 13px sans-serif}
-.h3res .snaps{display:flex;gap:3px}.h3res .snaps button{padding:5px 6px;min-width:24px}
+.h3res .snaps{display:flex;gap:3px}.h3res .snaps button{padding:5px 4px;min-width:22px;flex:1}
 .h3res .pair{display:flex;gap:6px;align-items:center}.h3res .pair input{flex:1;min-width:0;background:#262626;border:1px solid #3c3c3c;border-radius:5px;color:#fff;padding:5px;font:600 12px sans-serif;text-align:center}
 .h3res .prev{background:#202020;border:1px solid #333;border-radius:6px;padding:10px 6px 8px;display:flex;flex-direction:column;align-items:center;gap:6px}
 .h3res .box{border:2px solid #18b07f;background:rgba(24,176,127,.12);border-radius:2px}
@@ -164,14 +164,14 @@ class ResolutionUI {
       el("div", { class: "sm" }, ...[["min", L("MIN", "短边")], ["max", L("MAX", "长边")], ["mp", L("MEGAPIXELS", "像素量")]]
         .map(([k, t]) => el("button", { class: sm === k ? "on" : null, onclick: () => this.set({ size_mode: k }) }, t))),
       el("div", { class: "row" },
-        el("div", { style: { flex: "1" } }, el("div", { class: "lab" }, label),
+        el("div", { style: { flex: "1 1 110px" } }, el("div", { class: "lab" }, label),
           el("div", { class: "stepper" }, el("button", { onclick: () => bump(-step) }, "−"), inp, el("button", { onclick: () => bump(step) }, "+"))),
         this.snapEl(s)),
     ];
   }
   snapEl(s) {
     const cur = SNAPS.includes(Number(s.snap)) ? Number(s.snap) : 32;
-    return el("div", {}, el("div", { class: "lab" }, L("snap", "对齐倍数")),
+    return el("div", { style: { flex: "1 1 150px" } }, el("div", { class: "lab" }, L("snap", "对齐倍数")),
       el("div", { class: "snaps" }, ...SNAPS.map((n) => el("button", { class: cur === n ? "on" : null,
         title: n === 1 ? L("no rounding", "不对齐") : L(`width and height are multiples of ${n}`, `宽高取 ${n} 的倍数`),
         onclick: () => this.set({ snap: n }) }, n === 1 ? L("OFF", "关") : String(n)))));
@@ -256,6 +256,14 @@ app.registerExtension({
       try { this.__h3res = new ResolutionUI(this); } catch (e) { console.error("[H3MD] resolution node failed", e); }
       if (!this.size || this.size[0] < 280) this.setSize?.([300, this.size?.[1] || 460]);
       return r;
+    };
+    // 0.6.7 (user 22:59): the node can be resized (the original is fixed): never narrower than its buttons need;
+    // narrower than one row -> the snap buttons wrap under the size box instead of running out of the node
+    const MIN_W = 270;
+    const resize = nodeType.prototype.onResize;
+    nodeType.prototype.onResize = function (size) {
+      if (size && size[0] < MIN_W) size[0] = MIN_W;
+      return resize?.apply(this, arguments);
     };
     const configure = nodeType.prototype.onConfigure;
     nodeType.prototype.onConfigure = function () {
