@@ -60,7 +60,8 @@
    `H3MD Director Advance` 是同样的布局，每个镜头多一张 LoRA 表（0.6.7）。
    `H3MD Director` 是以前的完整平铺版。
    硬件：40 / 50 系显卡，**显存最低 16 GB，推荐 24 GB 以上**（在 RTX 5090 上实测；16 / 24 GB 的实测反馈欢迎告诉我们）。
-   在 RunningHub 等进出子图不方便的平台上，先把子图释放（右键子图节点 → 解包 / Unpack）再改。用时和依赖表见下面 **更多内容**。
+   在 RunningHub 等进出子图不方便的平台上，先把子图释放（右键子图节点 → 解包 / Unpack）再改。0.6.8 起 **Import plan**
+   在 RunningHub 上也能用：计划包里的图片和歌走 ComfyUI 自带的上传口，保存节点也会把成片报给 RH，结果列表里能看到视频。用时和依赖表见下面 **更多内容**。
 4. 缺节点包：ComfyUI-Manager → **Install Missing Custom Nodes**。缺模型：看工作流里的 **模型下载** note，每个文件都有下载链接和存放文件夹。
 5. **提示词：请用 [H3MD 提示词 skill](skills/h3md-prompt/SKILL.zh-CN.md) 来写。** 每个镜头都是一份完整的官方 H3 提示词，
    再加上 H3MD 的规则（5+17n 长度、重叠、自动拆段、标签编号、动作复刻）。在 Claude Code、Codex、Cursor 等能读
