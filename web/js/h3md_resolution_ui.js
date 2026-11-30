@@ -79,6 +79,8 @@ function el(tag, attrs = {}, ...kids) {
   return e;
 }
 
+// h3md_director: max(32, int(round(v / 32.0)) * 32) - Python rounds halves to the even number
+function r32(v) { const x = v / 32, f = Math.floor(x), d = x - f; const n = d > 0.5 || (d === 0.5 && f % 2) ? f + 1 : f; return Math.max(32, n * 32); }
 function feedsPanel(node) {
   const g = app.graph;
   return (node.outputs || []).some((o) => (o.links || []).some((id) => {
@@ -204,9 +206,9 @@ class ResolutionUI {
       el("div", { class: "sub" }, `${exact} · ${(w * h / 1e6).toFixed(1)} MP`),
       // 0.6.7 (user 23:02): MiniMax H3 needs multiples of 32 - the Director rounds every size to 32, so with
       // off / 8 / 16 the size that runs is not the one shown here: say so
-      feedsPanel(this.node) && (w % 32 || h % 32) ? el("div", { class: "plan" },
-        L(`H3MD rounds to multiples of 32: runs at ${Math.max(32, Math.round(w / 32) * 32)} × ${Math.max(32, Math.round(h / 32) * 32)}`,
-          `H3MD 会取 32 的倍数：实际按 ${Math.max(32, Math.round(w / 32) * 32)} × ${Math.max(32, Math.round(h / 32) * 32)} 跑`)) : null,
+      feedsPanel(this.node) && (w % 32 || h % 32) ? el("div", { class: "plan" },   // r32 = the Director's round() (Python: halves to even)
+        L(`H3MD rounds to multiples of 32: runs at ${r32(w)} × ${r32(h)}`,
+          `H3MD 会取 32 的倍数：实际按 ${r32(w)} × ${r32(h)} 跑`)) : null,
       s.from_plan ? el("div", { class: "plan", title: L("set by Import plan; change anything here to use your own size", "由导入的计划包设定；在这里改任何一项就按你改的") },
         L("from the imported plan", "来自导入的计划包")) : null);
   }
