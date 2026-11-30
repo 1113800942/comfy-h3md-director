@@ -23,6 +23,11 @@
 ## 亮点
 - **多人换人（0.6.0）**：把真人视频里 1–5 个人换成你的角色，动作、镜头、口型和声音都保留。一个关键帧工作流全用按钮：
   演员表上把图连到人，AI 写关键帧提示词，H3 Image 重画关键帧，导演台跑 Viggle Remake。
+- **每段独立 LoRA（0.6.7）**：新的 `H3MD Director Advance` 工作流里每个镜头有自己的 LoRA 表（在全片表上勾选 + 调强度）；
+  `H3MD Initial Plan` 节点把镜头、素材和 LoRA 打成初始包交给 AI，AI 写好提示词交回计划包，导入就能跑。
+- **试镜只跑低清（0.6.7）**：总控台试镜一行上面勾 **只跑低清**，几分钟看一段；结果进缓存，正式跑直接复用。
+- **H3MD 分辨率节点（0.6.7）**：选比例 / 大小（对齐倍数 关 / 8 / 16 / 32 / 64），接在总控台上；导入计划包时自动改成计划的尺寸。
+  导入计划包时还会按 H3 官方格式和 H3MD 规则检查提示词，不合格就给一段可以复制给 AI 的话。
 - **无接缝长视频（0.4.0，CCW）**：导演台上勾一个开关，续接的镜头用接续窗口（Chained Context Windows）在同一条时间线上
   一起生成——没有续接接缝、不漂移、不重影；硬切照常是干净的硬切。
 - **一次生成长视频**：1080p 2–3 分钟（实测：2 分 20 秒 MV，1920×1088，RTX 5090 用时 2 小时 18 分）。
@@ -52,6 +57,7 @@
    [`example_workflows/`](example_workflows) 里的文件拖进 ComfyUI。**第一次用请先开 `H3MD Director simple`（v0.3 清爽版）**：
    画布上只有三样——**总控台**（尺寸、帧数 / 插帧、修脸、种子、试镜（只跑哪几段）、风格按钮 均衡 / 高动态 / 动作复刻、低清和高清两张
    LoRA 表）、**导演台**（素材、分镜、提示词）和成片预览。模型、采样、保存的设置都收在子图里（点开就能改）。
+   `H3MD Director Advance` 是同样的布局，每个镜头多一张 LoRA 表（0.6.7）。
    `H3MD Director` 是以前的完整平铺版。
    硬件：40 / 50 系显卡，**显存最低 16 GB，推荐 24 GB 以上**（在 RTX 5090 上实测；16 / 24 GB 的实测反馈欢迎告诉我们）。
    在 RunningHub 等进出子图不方便的平台上，先把子图释放（右键子图节点 → 解包 / Unpack）再改。用时和依赖表见下面 **更多内容**。
@@ -187,6 +193,32 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 
 动作块没有文字框：动作完全照原片。只有过渡可以写字（空着 = 自然衔接；填了 = 写进提示词），新动作就写在过渡里。
 
+## 每段独立 LoRA：H3MD Director Advance（0.6.7）
+
+打开 `H3MD Director Advance`。它就是清爽版加上每个镜头下面一张 LoRA 表；原来的工作流不变。
+
+1. **全片表**：总控台的低清 / 高清两张 LoRA 表放全片要用的所有 LoRA（风格按钮可以先填一套做起点；之后一直用你自己的表，
+   再按风格按钮才会重填）。
+2. **每个镜头**：在镜头下面勾这一段要用的 LoRA、调强度。和全片表不一样的地方会高亮；新加的镜头默认沿用上一个镜头的勾选。
+   LoRA 组合变了，无接缝长视频会在这里断开一组（硬切照样干净，续接的镜头用 39 帧续接）。
+3. **给 AI 的初始包**：先粗排镜头（不用写时间和提示词），挂上各自的图片 / 视频 / 歌，然后点 **H3MD Initial Plan** 节点上的按钮。
+   它保存 `INIT_<名字>_<日期>_<序号>.zip`（素材、勾上的 LoRA、强度、本机能找到的触发词）并自动复制路径。把它连同
+   [提示词 skill](skills/h3md-prompt/SKILL.zh-CN.md)（第 15 节）交给 AI，说清你想要什么。
+4. AI 交回 `PLAN_<名字>_<日期>_<序号>.zip`：**Import plan…** → 运行。要改已有的计划，用 **Export plan** 导出，让 AI
+   只改你点名的镜头，交回一个新编号的 `PLAN_` 包。
+
+包名以类型开头，同一个文件夹里会按类型排在一起：`INIT_`（给 AI 的初始包）、`KF_`（关键帧导出）、`PLAN_`（要导入的计划包）。编号不会重复使用。
+
+**导入计划包时检查提示词**：按 H3 官方格式和 H3MD 规则查（段落、标签、镜头时间在本段之内）。查到的问题用黄字列出，不拦导入；
+点 **复制给 AI** 会复制一段话，让 AI 把这几段重写成一个新编号的 `PLAN_` 包。专项 skill（跳舞、打斗……）导入时不查，
+由写计划包的人自己查（`skills/h3md-prompt/check_prompts.py --task dance` 做能自动查的部分）。
+
+**试镜只跑低清**：勾上试镜一行上面的 **只跑低清**，试镜框里填段号，运行：只跑这一段的低清，存成 `..._lowres.mp4`。
+不勾就是低清 + 高清都跑。两种都会进缓存，正式跑直接复用。
+
+**H3MD 分辨率节点**：选比例和大小（短边、长边或百万像素），或直接填宽高；对齐倍数按钮取 8 / 16 / 32 / 64 的倍数。
+每个示例工作流里它都接在总控台上；别的要宽高的节点也能用。H3MD 自己按 32 的倍数跑，选别的倍数尺寸会变时节点上会提示。
+
 ## 反馈问题
 
 在导演台点 **Report 诊断报告**（在 Export plan 旁边），把 `output/H3MD_reports/` 里的 zip 附到 [GitHub issue](../../issues)。
@@ -228,6 +260,7 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 **示例工作流**
 * `H3MD Director simple.json`（清爽版，**推荐从这里开始**）：总控台 + 导演台 + 预览，模型 / 采样 / 保存收在子图里；不用
   Crystools、easy-use、LayerStyle、TE-Speed 这些节点；0.6.6 起里面的节点全部是 H3MD 自己的或 ComfyUI 自带的（只有动作复刻用的 TARA 节点是第三方的，默认旁路）。小显存：把 32B 编码器换成 4B + ClipProj（完整版里 ClipProj 节点默认旁路，见下面“文本编码器怎么选”）。
+* `H3MD Director Advance.json`（0.6.7）——清爽版加每个镜头一张 LoRA 表和 **H3MD Initial Plan** 节点（见「每段独立 LoRA」）。
 * `example_plans/h3md_silver_warrior_1min_v3.zip`——可直接导入的 **1 分钟打斗**示范计划（9 个镜头，1280×704，不带素材）：
   导演台点 **Import plan…**，选这个 zip，选"只导入计划"。配合总控台"高动态"风格（每条线只开一个 weapon LoRA）。
 * `H3MD Director.json`（完整版）——样片用的完整设置，画布上有修脸和补帧开关（发布时都是关的）、多 1 步精修和几个方便的小工具。
@@ -250,7 +283,7 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 | T8 语义桥（MiniMax H3 prompt enhancer T8） | 它的"语义桥 / 模型与设置"或多桥组合可以直接接 Loop 的 `semantic_bridge`（计算和我们自己的语义桥节点一样） | 可选 | 用我们的 H3MD 语义桥节点（示例工作流里已经接好、默认旁路：选中按 Ctrl+B 打开；风格按钮不再自动开桥）。语义桥原作者不建议和参考图、参考音频对口型一起用 |
 | Sigma Refiner（多 1 步精修） | `H3MD Sigma Refiner` | **0.6.6 起内置**（数值和 YCNodes 的 `H3SigmaRefiner` 一致） | 不用另装 |
 | [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) | Power Lora Loader（一个节点挂多个 LoRA）和标题标签 | 仅完整版，可选 | 清爽版和多人换人版只用 H3MD 和 ComfyUI 自带节点 |
-| ComfyUI-Dehypnotic、Crystools、Easy-Use、LayerStyle、CRT-Nodes | 比例选择、开关、数值、清显存、计时 | 仅完整版，可选 | 出片用不到 |
+| Crystools、Easy-Use、LayerStyle、CRT-Nodes | 开关、数值、清显存、计时（尺寸选择 0.6.7 起用 H3MD 分辨率节点） | 仅完整版，可选 | 出片用不到 |
 
 所有示例工作流里**补帧和修脸默认都是关的**，需要时自己打开。补帧不用另装任何东西（0.6.3 起内置）。0.6.6 起修脸不用再装别的节点包（只需要 SAM3.1，第一次用时自动下载 VOSR 2.0）；缺东西时不修脸照常保存，报告里写明原因。
 缺哪个节点包，ComfyUI 打开工作流时会列出来（ComfyUI-Manager → **Install Missing Custom Nodes**）。

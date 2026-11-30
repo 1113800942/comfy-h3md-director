@@ -1,8 +1,8 @@
 {
   "id": "ae199950-ee64-4d60-918b-94513d88482f",
   "revision": 0,
-  "last_node_id": 359,
-  "last_link_id": 241,
+  "last_node_id": 360,
+  "last_link_id": 243,
   "nodes": [
     {
       "id": 226,
@@ -330,7 +330,7 @@
           "widget": {
             "name": "width"
           },
-          "link": null
+          "link": 242
         },
         {
           "localized_name": "height",
@@ -339,7 +339,7 @@
           "widget": {
             "name": "height"
           },
-          "link": null
+          "link": 243
         },
         {
           "localized_name": "interpolate",
@@ -722,30 +722,6 @@
       }
     },
     {
-      "id": 341,
-      "type": "MarkdownNote",
-      "pos": [
-        -1900,
-        590
-      ],
-      "size": [
-        282.1890000000001,
-        406.04200000000003
-      ],
-      "flags": {},
-      "order": 2,
-      "mode": 0,
-      "inputs": [],
-      "outputs": [],
-      "title": "Note: Size Settings Reference",
-      "properties": {},
-      "widgets_values": [
-        "| megapixels | Aspect | Output (multiple=32) |\n|---|---|---|\n| 0.2 | 16:9 | 608 x 352 |\n| 0.3 | 16:9 | 736 x 416 |\n| 0.4 | 16:9 | 864 x 480 |\n| 0.5 | 16:9 | 960 x 544 |\n| 0.6 | 16:9 | 1056 x 608 |\n| 0.7 | 16:9 | 1152 x 640 |\n| 0.8 | 16:9 | 1216 x 672 |\n| 0.9 | 16:9 | 1280 x 736 |\n| 0.98 | 16:9 | 1344 x 768 |\n| 1.0 | 16:9 | 1376 x 768 |\n| 1.2 | 16:9 | 1504 x 832 |\n| 1.5 | 16:9 | 1664 x 928 |\n| 1.8 | 16:9 | 1824 x 1024 |\n| 2.0 | 16:9 | 1920 x 1088 |\n"
-      ],
-      "color": "#432",
-      "bgcolor": "#653"
-    },
-    {
       "id": 358,
       "type": "H3MDLivePreviewWindow",
       "pos": [
@@ -792,6 +768,46 @@
       ],
       "color": "#223",
       "bgcolor": "#335"
+    },
+    {
+      "id": 360,
+      "type": "H3MDResolution",
+      "pos": [
+        -1900,
+        590
+      ],
+      "size": [
+        300,
+        450
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [
+        {
+          "localized_name": "width",
+          "name": "width",
+          "type": "INT",
+          "links": [
+            242
+          ]
+        },
+        {
+          "localized_name": "height",
+          "name": "height",
+          "type": "INT",
+          "links": [
+            243
+          ]
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "H3MDResolution"
+      },
+      "widgets_values": [
+        "{\"mode\": \"dims\", \"ratio\": \"16:9\", \"size_mode\": \"mp\", \"value_min\": 1088, \"value_max\": 1920, \"value_mp\": 2.1, \"ratio_w\": 4, \"ratio_h\": 3, \"dims_w\": 1664, \"dims_h\": 960, \"snap\": 32, \"slots\": [\"16:9\", \"3:2\", \"1:1\"], \"from_plan\": false, \"snap_dims\": 32}"
+      ]
     }
   ],
   "links": [
@@ -970,6 +986,22 @@
       339,
       9,
       "STRING"
+    ],
+    [
+      242,
+      360,
+      0,
+      337,
+      2,
+      "INT"
+    ],
+    [
+      243,
+      360,
+      1,
+      337,
+      3,
+      "INT"
     ]
   ],
   "groups": [],

@@ -24,6 +24,14 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
 - **Multi-person swap (0.6.0)**: replace 1-5 people in a real video with your own characters - the motion,
   camera, lip movement and sound stay. One keyframe workflow with buttons: link pictures to people on the cast panel,
   an AI writes the keyframe prompts, H3 Image redraws the keyframes, the Director runs Viggle Remake.
+- **Per-shot LoRA (0.6.7)**: the new `H3MD Director Advance` workflow gives every shot its own LoRA table (tick +
+  strength, on top of the film-wide list); the `H3MD Initial Plan` node packs your shots, media and LoRAs for an AI,
+  which writes the prompts and hands back a plan to import.
+- **Trial, low-res only (0.6.7)**: tick **low-res only** above the Control Panel's trial row to check one segment in
+  a couple of minutes; the result is cached and reused by the full run.
+- **H3MD Resolution (0.6.7)**: a ratio / size picker (snap off / 8 / 16 / 32 / 64) wired to the Control Panel; Import
+  plan writes the plan's size into it. Import plan also checks the prompts against the official H3 format and the H3MD
+  rules and gives you a message to copy back to your AI.
 - **Seamless long video (0.4.0, CCW)**: tick one switch on the Director and continued shots are rendered together on one
   timeline with Chained Context Windows — no continuation seams, no drift, no double images; hard cuts stay clean.
 - **Long video in one run**: 2–3 minutes at 1080p (measured: a 2 min 20 s music video at 1920×1088 in 2 h 18 min on an RTX 5090).
@@ -55,7 +63,8 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
    only three things on the canvas – the **H3MD Control Panel** (size, fps / interpolation, face refine, seed, trial (which
    parts to run), style buttons Balanced / High motion / Motion copy, low-res and high-res LoRA lists), the
    **Director** (media, shots, prompts) and the video preview. Models, sampler and save settings sit in subgraphs
-   (click to open). `H3MD Director` is the older flat full layout.
+   (click to open). `H3MD Director Advance` is the same with a LoRA table per shot (0.6.7).
+   `H3MD Director` is the older flat full layout.
    Hardware: 40 / 50-series GPU with **16 GB VRAM minimum, 24 GB+ recommended** (measured on an RTX 5090; reports from
    16 / 24 GB cards welcome). On RunningHub and other platforms where subgraphs are awkward, unpack them first
    (right-click the subgraph node → Unpack). See **More** below for render times and the dependency table.
@@ -278,6 +287,39 @@ Swapping people here is the plain reference swap (pictures + the reference video
 
 A move has no text box: it plays exactly as in the source. Words only go into a transition (empty = a plain link; filled = goes into the prompt) - that is where a new move goes.
 
+## Per-shot LoRA: H3MD Director Advance (0.6.7)
+
+Open `H3MD Director Advance`. It is the simple workflow plus a LoRA table under every shot; the normal workflows are
+unchanged.
+
+1. **Film-wide list**: the Control Panel's low-res / high-res LoRA lists hold every LoRA the film uses (a style button
+   fills them as a starting point; your own list is kept until you press a style button again).
+2. **Per shot**: under each shot tick the LoRAs it uses and set their strengths. Changes against the film-wide list are
+   highlighted; a new shot starts with the previous shot's ticks. A change of LoRA set ends a seamless window there
+   (a hard cut stays clean, a continued shot gets a 39-frame continuation).
+3. **Initial plan for your AI**: rough out the shots (no times, no prompts needed), attach their pictures / video / song,
+   then press the button on the **H3MD Initial Plan** node. It saves `INIT_<name>_<date>_<NNN>.zip` (media, the ticked
+   LoRAs, strengths, trigger words found on your machine) and copies the path. Give it to your AI with the
+   [prompt skill](skills/h3md-prompt/SKILL.md) (section 15) and say what you want.
+4. The AI returns `PLAN_<name>_<date>_<NNN>.zip`: **Import plan…** → run. To change an existing plan, use **Export
+   plan** and ask the AI to change only the shots you name; it returns a new `PLAN_` number.
+
+Package names start with their type so a folder sorts into groups: `INIT_` (initial plan for the AI), `KF_` (keyframe
+export), `PLAN_` (plan to import). Numbers are never reused.
+
+**Import plan checks the prompts** against the official H3 format and the H3MD rules (fields, labels, shot times inside
+the shot). Findings are listed in yellow - nothing is blocked - and **Copy for AI** copies a message asking your AI to
+rewrite those shots as a new `PLAN_` package. Task skills (dance, fight ...) are not checked there: whoever writes the
+plan checks those (`skills/h3md-prompt/check_prompts.py --task dance` does the machine part).
+
+**Trial, low-res only**: tick **low-res only** above the trial row, type the segment number into trial and run: only
+the low-res pass of that segment runs and is saved as `..._lowres.mp4`. Unticked, the trial runs low + high res. Either
+way the result stays in the cache and the full run reuses it.
+
+**H3MD Resolution**: pick a ratio and a size (short side, long side or megapixels) or type width / height; the snap
+buttons round to 8 / 16 / 32 / 64. It feeds the Control Panel in every example workflow; any node that takes a width /
+height can use it. H3MD itself runs multiples of 32 - the node says so when another snap gives a different size.
+
 ## Reporting a problem
 
 In the H3MD Director click **Report 诊断报告** (next to Export plan) and attach the .zip from `output/H3MD_reports/`
@@ -331,6 +373,8 @@ videos or audio; untick **prompts** to leave the prompts out. It is only saved o
 * `H3MD Director simple.json` — **start here** (v0.3): Control Panel + Director + preview; models / sampler / save in
   subgraphs; since 0.6.6 every node in it is H3MD's own or ComfyUI core (the bypassed TARA node for motion copy is the only third-party one). Low VRAM: swap the 32B text encoder for 4B +
   ClipProj (the full workflow has the ClipProj node bypassed; see the text encoder notes below).
+* `H3MD Director Advance.json` (0.6.7) - the simple workflow with a LoRA table per shot and the **H3MD Initial
+  Plan** node (see "Per-shot LoRA").
 * `example_plans/h3md_silver_warrior_1min_v3.zip` — a ready-to-import **1-minute fight** plan (9 shots, 1280×704, no media
   needed): in the Director click **Import plan…**, pick the zip, choose "Plan only". Made for the Control Panel's "high
   motion" style (one weapon LoRA per pass).
@@ -357,7 +401,7 @@ videos or audio; untick **prompts** to leave the prompts out. It is only saved o
 | T8 semantic bridge (MiniMax H3 prompt enhancer T8) | its "Semantic Bridge" config or multi-bridge stack can go straight into the Loop's `semantic_bridge` input (same math as our own bridge node) | optional | our H3MD Semantic Bridge node (in the example workflows: wired, bypassed - select it and press Ctrl+B to use it; the style buttons no longer switch a bridge on). The bridge's author does not recommend it with reference pictures or lip-sync to a reference audio |
 | Sigma refiner (one extra refine step) | `H3MD Sigma Refiner` | **built in since 0.6.6** (same numbers as YCNodes' `H3SigmaRefiner`) | nothing to install |
 | [rgthree-comfy](https://github.com/rgthree/rgthree-comfy) | Power Lora Loader (many LoRAs in one node) and the title labels | full only, optional | the simple and Remake workflows use only H3MD and ComfyUI core nodes |
-| ComfyUI-Dehypnotic, Crystools, Easy-Use, LayerStyle, CRT-Nodes | aspect-ratio picker, switch, number, VRAM purge, timer | full only, optional | not needed to render |
+| Crystools, Easy-Use, LayerStyle, CRT-Nodes | switch, number, VRAM purge, timer (the size picker is H3MD Resolution since 0.6.7) | full only, optional | not needed to render |
 
 Frame interpolation and face refine are **off in every example workflow**; turn them on when you want them. Interpolation needs nothing else (built in since 0.6.3). Face refine needs no other pack since 0.6.6 (only SAM3.1 and, on first use, the VOSR 2.0 download); if something is missing the video is saved without face refine and the report says why.
 ComfyUI lists any missing pack when a workflow opens (ComfyUI-Manager → **Install Missing Custom Nodes**).
