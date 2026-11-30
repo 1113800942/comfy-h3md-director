@@ -903,12 +903,40 @@ class DirectorEditor {
           man.models && man.models.length ? h("div", { title: man.models.map((m) => m.name).join("\n") }, `${man.models.length} model file(s) named in the workflow`) : null)),
       probs.length ? h("div", { class: "hd h3md-bad" }, `${probs.length} problem(s) – nothing was changed, fix them after importing`) : h("div", { class: "h3md-ok h3md-small" }, "✓ no problems found"),
       probs.map((p) => h("div", { class: "ln h3md-bad" }, "✗ " + p)),
+      this.renderPromptCheck(j),
       h("div", { class: "h3md-row", style: { marginTop: "6px" } },
         h("button", { disabled: !plan, title: "Replace this Director's plan; keep this workflow's other settings", onclick: usePlan }, "Plan only"),
         h("button", { disabled: !plan || !j.workflow, title: j.workflow ? "Open the saved workflow (all node settings) with this plan in a new tab" : "this file has no workflow (plan .json)",
           onclick: useAll }, "Plan + all settings"),
         h("span", { style: { flex: 1 } }),
         h("button", { onclick: close }, "Cancel")));
+  }
+
+  // 0.6.7 prompt format check on import: official H3 format + H3MD rules only (task skills are the writer's job).
+  // Nothing is blocked; the user can copy a message back to the AI that wrote the plan.
+  renderPromptCheck(j) {
+    const pc = j.prompt_check || [];
+    if (!pc.length) return h("div", { class: "h3md-ok h3md-small" }, L("✓ prompts follow the H3 and H3MD formats", "✓ 提示词符合 H3 官方和 H3MD 格式"));
+    const status = h("span", { class: "h3md-small" });
+    const copy = async () => {
+      const txt = j.prompt_message || "";
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch {
+        try {
+          const ta = document.createElement("textarea"); ta.value = txt; document.body.appendChild(ta); ta.select();
+          ok = document.execCommand("copy"); ta.remove();
+        } catch { ok = false; }
+      }
+      status.textContent = ok ? L("copied - paste it to your AI", "已复制，粘贴给 AI") : L("copy failed", "复制失败");
+    };
+    return h("div", { "data-prompt-check": "1", style: { marginTop: "4px" } },
+      h("div", { class: "hd h3md-warn" }, L(
+        `${pc.length} prompt format issue(s) (official H3 / H3MD) - ask the AI to rewrite these shots`,
+        `${pc.length} 处提示词格式问题（H3 官方 / H3MD）——请让 AI 照规范重写这几段`)),
+      pc.map((f) => h("div", { class: "ln h3md-warn" }, `⚠ ${L("Shot", "第")} ${f.shot}${L("", " 段")}: ${f.msg}`)),
+      h("div", { class: "h3md-row", style: { marginTop: "4px" } },
+        h("button", { title: L("Copy a message for the AI that wrote this plan", "复制一段给写计划包的 AI 的话"), onclick: copy },
+          L("Copy for AI", "复制给 AI")), status));
   }
 
   // plan check messages: the full report is the Director's plan_info output; the editor only shows a small

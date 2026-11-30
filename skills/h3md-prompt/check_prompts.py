@@ -1,74 +1,43 @@
 # -*- coding: utf-8 -*-
 """Machine part of the required plan check (SKILL.md section 13b).
 
-Usage:  python check_prompts.py <PLAN_...zip | plan.json> [--task dance|fight|none]
+Usage:  python check_prompts.py <PLAN_...zip | plan.json> [--task dance|fight|none] [--shots 1,3]
 
-Checks every segment prompt against the rules that can be checked by a script
-(official H3 six-field format, H3MD timing, and the task skill's must-haves).
-The rest of the check (framing, moves, meaning) is still done by reading.
-Exit code 0 = no problems found.
+Layer 1 + 2 (official H3 format, H3MD rules) are the same checks the Director runs on Import plan
+(h3md_prompt_check.py in the node folder). --task adds the must-haves of the task skill the writer used.
+The rest of the check (framing, moves, meaning) is still done by reading. Exit code 0 = no problems found.
 """
 import json
+import os
 import re
 import sys
 import zipfile
 
-FIELDS = ["subject_definitions:", "summary:", "retention_analysis:", "detailed_description:",
-          "overall_soundscape:", "non_diegetic_music:"]
-EMPTY_WORDS = ("cinematic", "beautiful", "continuing from", "previous shot", "previous segment")
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+import h3md_prompt_check as PC  # noqa: E402
 
 
-def check_prompt(prompt, length_frames, fps=24, task="none", locked_audio=False):
+def task_checks(prompt, task, locked):
     p = prompt or ""
-    probs = []
-    if not p.strip():
-        return ["empty prompt"]
-    pos = [p.find(f) for f in FIELDS]
-    if -1 in pos or pos != sorted(pos):
-        return ["the six fields are missing or out of order"]
-    defs, summ, ret, desc, sound, music = (p[pos[i]:(pos[i + 1] if i < 5 else len(p))] for i in range(6))
-    if not re.search(r"summary:\s*\n?\s*\[[a-z ]+(\s\+\s[a-z ]+)*\]", summ):
-        probs.append("summary does not start with a [task type] prefix")
-    labels = set(re.findall(r"<(?:Subject|Picture|Video|Audio) \d+>", p))
-    for lab in sorted(labels):
-        if lab.startswith(("<Subject", "<Audio")):
-            if lab not in defs:
-                probs.append(f"{lab} has no definition line")
-            if lab not in ret:
-                probs.append(f"{lab} has no retention line")
-    if re.search(r"^\s*<Picture \d+>\s*\(", ret, re.M):
-        probs.append("check: a <Picture N> has its own retention line (only for first/last/key frames)")
-    times = [int(m[0]) * 60 + float(m[1]) for m in re.findall(r"At (\d\d):(\d\d(?:\.\d+)?)", desc)]
-    dur = length_frames / float(fps)
-    if times != sorted(times):
-        probs.append(f"times out of order: {times}")
-    if any(t >= dur for t in times):
-        probs.append(f"a time is past the shot end ({dur:.2f} s): {times}")
-    shots = re.findall(r"\[Shot (\d+)\]", desc)
-    if shots and shots != [str(i + 1) for i in range(len(shots))]:
-        probs.append(f"shot numbers not 1..N: {shots}")
-    if len(shots) > 1:
-        probs.append("check by reading: every [Shot N>1] must be a real cut with new information")
-    words = len(desc.split())
-    if words < 350:
-        probs.append(f"note: detailed_description has {words} words (official guide: 350-500)")
     low = p.lower()
-    for w in EMPTY_WORDS:
-        if w in low:
-            probs.append(f"word '{w}'")
-    if locked_audio:
-        if "fully_copy" not in ret and "partially_copy" not in ret:
-            probs.append("locked audio without fully_copy / partially_copy")
-        if "only" not in sound.lower():
-            probs.append("locked full audio: overall_soundscape should say the copied track is the only sound")
+    out = []
+    music = p.split("non_diegetic_music:")[-1].lower() if "non_diegetic_music:" in p else ""
+    sound = p.split("overall_soundscape:")[-1].split("non_diegetic_music:")[0].lower() if "overall_soundscape:" in p else ""
+    if locked and "fully_copy" in p and "only" not in sound:
+        out.append("locked full song: overall_soundscape should say the copied track is the only sound")
     if task == "dance":
         if "without slow motion" not in low:
-            probs.append("dance: 'without slow motion' missing")
+            out.append("dance: 'without slow motion' missing")
         if "hit-stop" not in low and "freeze" not in low:
-            probs.append("dance: no hit-stop freeze on a beat")
-        if "bpm" not in music.lower():
-            probs.append("dance: non_diegetic_music has no BPM (measure it from the song)")
-    return probs
+            out.append("dance: no hit-stop freeze on a beat")
+        if "bpm" not in music:
+            out.append("dance: non_diegetic_music has no BPM (measure it from the song)")
+    desc = p.split("detailed_description:")[-1].split("overall_soundscape:")[0] if "detailed_description:" in p else ""
+    if desc and len(desc.split()) < 350:
+        out.append(f"note: detailed_description has {len(desc.split())} words (official guide: 350-500)")
+    if len(re.findall(r"\[Shot \d+\]", desc)) > 1:
+        out.append("check by reading: every [Shot N>1] must be a real cut with new information")
+    return out
 
 
 def load_plan(path):
@@ -83,18 +52,18 @@ def main(argv):
     if not argv:
         print(__doc__)
         return 2
-    task = "none"
-    if "--task" in argv:
-        task = argv[argv.index("--task") + 1]
+    task = argv[argv.index("--task") + 1] if "--task" in argv else "none"
+    # --shots 1,3: the task skill applies only to these segments (e.g. only shot 1 is the dance)
+    only = {int(x) for x in argv[argv.index("--shots") + 1].split(",")} if "--shots" in argv else None
     plan = load_plan(argv[0])
-    fps = plan.get("fps", 24)
+    fps = int(plan.get("fps") or 24)
     bad = 0
-    for k, seg in enumerate(plan.get("segments") or []):
-        locked = any((a or {}).get("mode") == "locked" for a in seg.get("audios") or [])
-        probs = check_prompt(seg.get("prompt", ""), seg.get("length", 0), fps, task, locked)
-        hard = [x for x in probs if not x.startswith(("note:", "check"))]
-        bad += len(hard)
-        print(f"segment {k + 1}: " + ("OK" if not probs else ""))
+    for k, seg in enumerate(plan.get("segments") or [], 1):
+        locked = any(isinstance(a, dict) and a.get("mode") == "locked" for a in seg.get("audios") or [])
+        t = task if only is None or k in only else "none"
+        probs = PC.check_segment(seg, fps) + task_checks(seg.get("prompt", ""), t, locked)
+        bad += sum(1 for x in probs if not x.startswith(("note:", "check by reading")))
+        print(f"segment {k}: " + ("OK" if not probs else ""))
         for x in probs:
             print("   -", x)
     return 1 if bad else 0

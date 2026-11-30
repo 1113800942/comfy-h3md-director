@@ -39,7 +39,8 @@ export function calc(text) {
   const fac = () => {
     if (t[i] === "-") { i++; return -fac(); }
     if (t[i] === "(") { i++; const v = expr(); if (t[i++] !== ")") return NaN; return v; }
-    const m = /^\d*\.?\d+/.exec(t.slice(i)) || /^\d+\.?/.exec(t.slice(i));
+    const rest = t.slice(i);
+    const m = rest.match(/^\d*\.?\d+/) || rest.match(/^\d+\.?/);
     if (!m) return NaN;
     i += m[0].length; return Number(m[0]);
   };

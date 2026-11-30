@@ -447,9 +447,21 @@ def import_plan(data: bytes, input_dir: str, filename: str = "") -> dict:
     if manifest.get("plan_version", PLAN_VERSION) > PLAN_VERSION:
         problems.append(f"this plan was saved by a newer H3MD ({manifest.get('h3md_version')}); "
                         f"update H3MD if something is missing")
+    # 0.6.7: prompt format check (official H3 + H3MD rules only; task skills are the writer's job)
+    try:
+        try:
+            from . import h3md_prompt_check as PC
+        except ImportError:
+            import h3md_prompt_check as PC
+        prompt_check = PC.check_plan_prompts(plan)
+        prompt_msg = PC.ai_message(prompt_check, name)
+    except Exception as e:  # never let the check break an import
+        LOG.warning("H3MD plan import: prompt check failed: %s", e)
+        prompt_check, prompt_msg = [], ""
     return {"ok": True, "kind": info["kind"], "name": name, "folder": folder_rel,
             "plan_json": json.dumps(plan, ensure_ascii=False), "workflow": info["workflow"],
-            "manifest": manifest, "thumbnail": info["thumbnail"], "problems": problems}
+            "manifest": manifest, "thumbnail": info["thumbnail"], "problems": problems,
+            "prompt_check": prompt_check, "prompt_message": prompt_msg}
 
 
 # ------------------------------------------------------------------ routes

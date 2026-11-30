@@ -405,7 +405,7 @@ Remake 里 `<Picture N>` 是本段第 N 张关键帧,不是角色图,所以**不
    - 运镜用官方写法（static shot、arc shot with small amplitude at slow speed……）。
    - 景别写死：景别、画面在身体哪里切（脚入不入画）、脸占多大。
    - 跳舞：BPM **从歌里实测**，动作落在真实拍点上，有卡点定格，写 without slow motion，服装连下装写全。
-3. **跑脚本**，改到返回 0：`python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance`（或 `fight` / `none`）。再导入一次（`h3md_plan_io.import_plan` 或导演台 Import plan），0 个问题。
+3. **跑脚本**，改到返回 0：`python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance --shots 1`（或 `--task fight` / `none`；`--shots` 写专项 skill 管的是哪几段）。再导入一次（`h3md_plan_io.import_plan` 或导演台 Import plan），0 个问题，也没有提示词格式提示。导演台导入时只查 H3 官方格式和 H3MD 规则（等于脚本不加 `--task`），专项 skill 由写计划包的人自己查。
 4. **交的时候附检查表**：skill → 检查项 → 结果 / 改了什么。没达标的项（比如 350–500 词）写进表里，不能略过。
 5. 跑完才发现的问题，说明检查漏了：把它补进第 2 步和脚本。
 

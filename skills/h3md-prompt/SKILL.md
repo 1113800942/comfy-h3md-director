@@ -609,8 +609,10 @@ writing from memory or by feel; the package is checked, then delivered.
    - Dance: BPM **measured from the song**, actions on the real beat times, hit-stop freezes, "without slow motion",
      the full outfit including the lower half.
 3. **Run the script** on the finished package and fix until it exits 0:
-   `python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance` (or `fight` / `none`).
-   Then import it once (`h3md_plan_io.import_plan` or the Director's Import plan) - 0 problems.
+   `python skills/h3md-prompt/check_prompts.py PLAN_xxx.zip --task dance --shots 1` (`--task fight` / `none`;
+   `--shots` = the segments the task skill applies to). Then import it once (`h3md_plan_io.import_plan` or the
+   Director's Import plan) - 0 problems and no prompt format issues. The Director's import checks only the official
+   H3 format and the H3MD rules (the same as the script without `--task`); task skills are the writer's own check.
 4. **Hand over with the check table**: skill → item → result / what was changed. An item not met (for example the
    350-500 word guide) is named in the table, never left out.
 5. Found a problem after a run? It was a check that should have caught it: add it to step 2 and to the script.
