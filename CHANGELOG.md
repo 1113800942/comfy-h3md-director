@@ -2,6 +2,15 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.9] - 2026-11-30
+
+### Added / 新增
+- **Advance: an x on every row of a shot's LoRA table** (before the tick box). It changes only that shot: a LoRA added
+  to this shot is removed; a LoRA of the film table is switched off and hidden in this shot (the film table and the
+  other shots keep it; "+ add LoRA" or "Reset all" brings it back). The low-res and high-res tables are further apart.
+  Advance 每段 LoRA 表每行前面加了 ×，只影响这一段：这一段自己加的直接删；全片表来的在这一段关掉并隐藏（全片表和其他段不动，
+  「+ 加 LoRA」或「全部恢复」能找回）。低清、高清两张表之间加宽。
+
 ## [0.6.8] - 2026-11-30
 
 ### Changed / 变更
