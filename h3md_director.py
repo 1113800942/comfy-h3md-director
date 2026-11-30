@@ -416,8 +416,7 @@ def _remake_size(w: int, h: int, pw: int, ph: int, notes: list) -> tuple:
             # orientation wins, the panel's tier stays (1664x960 -> 960x1664, 2560x1472 -> 1472x2560)
             notes.append(f"multi-person swap: size {w}x{h} -> {h}x{w} (the plan is "
                          f"{'portrait' if ph > pw else 'landscape'})")
-            LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d to match the plan's orientation. "
-                        "多人互换：尺寸 %dx%d 改成 %dx%d，跟计划的横竖一致。", w, h, h, w, w, h, h, w)
+            LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d to match the plan's orientation.", w, h, h, w)
             return h, w
         return w, h
     if (pw, ph) in REMAKE_SIZES:
@@ -426,7 +425,7 @@ def _remake_size(w: int, h: int, pw: int, ph: int, notes: list) -> tuple:
         nw, nh = (960, 1664) if h > w else (1664, 960)
     notes.append(f"multi-person swap: size {w}x{h} -> {nw}x{nh} (Remake only runs at 1664x960 / 960x1664 / 2560x1472)")
     LOG.warning("[H3MD Director] multi-person swap: size %dx%d -> %dx%d (Remake was trained on 1664x960 / 960x1664 / "
-                "2560x1472). 多人互换：尺寸 %dx%d 自动改成 %dx%d（Remake 只认这几个尺寸）。", w, h, nw, nh, w, h, nw, nh)
+                "2560x1472).", w, h, nw, nh)
     return nw, nh
 
 
@@ -460,8 +459,7 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
     if int(width or 0) > 0 and int(height or 0) > 0 and pw > 0 and ph > 0 and (pw, ph) != (w, h):
         # 0.3.4: the node's width / height (usually wired from the Control Panel) win over the plan's size
         notes.append(f"size {w}x{h} from the node / Control Panel (the plan says {pw}x{ph}; the Control Panel wins)")
-        LOG.info("[H3MD Director] size %dx%d from the node / Control Panel; the plan's %dx%d is ignored. 尺寸以总控台为准"
-                 "（%dx%d），计划里的 %dx%d 不用。", w, h, pw, ph, w, h, pw, ph)
+        LOG.info("[H3MD Director] size %dx%d from the node / Control Panel; the plan's %dx%d is ignored.", w, h, pw, ph)
     if w <= 0 or h <= 0:
         raise ValueError("H3MD Director: width/height missing (set them in plan_json or on the node)")
     if w % SIZE_ALIGN or h % SIZE_ALIGN:

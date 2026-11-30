@@ -30,7 +30,7 @@ class OldComfyUI(unittest.TestCase):
         msg = str(cm.exception)
         self.assertIn("ComfyUI 0.44 or newer", msg)
         self.assertIn("Seamless long video", msg)
-        self.assertIn("无接缝长视频", msg)
+        self.assertNotRegex(msg, "[\u4e00-\u9fff]")   # 0.6.7: errors in English only
         self.assertIsInstance(cm.exception.__cause__, ImportError)
 
     def test_present_core_node_is_returned(self):

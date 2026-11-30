@@ -36,8 +36,8 @@ _TAG = "[H3MD Control Panel]"
 CATEGORY = "MiniMax H3/H3MD"
 STYLES = ["balanced", "high_motion", "motion_copy", "remake"]
 REMAKE_STYLE = "remake"  # visible control-panel label is 「多人互换」; value matches plan.swapEngine
-STYLE_LABELS = {"balanced": "均衡 Balanced", "high_motion": "高动态 High motion",
-                "motion_copy": "动作复刻 Motion copy", "remake": "多人互换"}
+STYLE_LABELS = {"balanced": "Balanced", "high_motion": "High motion",
+                "motion_copy": "Motion copy", "remake": "Multi-person swap"}
 
 # Recommended LoRAs (11-02 measured mix, 0.3.4 rework 2026-11-05). key -> file.  Every panel row is a NORMAL LoRA
 # (ComfyUI LoraLoaderModelOnly): the one bypass speed LoRA (768 turbo) lives in the model subgraph, one per pass, so a
@@ -230,7 +230,7 @@ def parse_rows(text) -> list:
             s = 1.0
         if r.get("key") in REMOVED:   # 0.3.4: dasiwa / turbo rows of an older workflow
             LOG.info("%s row '%s' (%s) removed in 0.3.4 - the speed LoRA is the 768 turbo in the model subgraph; "
-                     "skipped. 0.3.4 已移除这一行（加速改由模型区 768 负责），已跳过。", _TAG, r.get("key"), r["lora"])
+                     "skipped.", _TAG, r.get("key"), r["lora"])
             continue
         out.append({"key": r.get("key"), "lora": str(r["lora"]), "on": bool(r.get("on", True)), "strength": s})
     return out
@@ -270,8 +270,7 @@ def apply_rows(model, rows: list, cache: _LoraCache, which: str, skipped: list =
     if gone:
         names = [r["lora"] for r in gone]
         urls = sorted({RECOMMENDED[r["key"]]["url"] for r in gone if r.get("key") in RECOMMENDED})
-        LOG.warning("%s %s-res: %d optional LoRA(s) not in models/loras, skipped - the run continues without them: %s%s"
-                    " 这几个可选 LoRA 没下载，已跳过，照常出片。", _TAG, which, len(gone), names,
+        LOG.warning("%s %s-res: %d optional LoRA(s) not in models/loras, skipped - the run continues without them: %s%s", _TAG, which, len(gone), names,
                     f" (download: {', '.join(urls)})" if urls else "")
         if skipped is not None:
             skipped.extend(n for n in names if n not in skipped)
@@ -285,9 +284,8 @@ def apply_rows(model, rows: list, cache: _LoraCache, which: str, skipped: list =
         elif r.get("key") in BYPASS_STACK:
             # Remake LoRA must not be stacked on the original/Turbo base; connect remake_model on the Loop.
             raise ValueError(
-                f"{_TAG} Remake LoRA '{r['lora']}' cannot be stacked onto the original/Turbo {which}-res base. "
-                "Connect a Remake-prepared model (fl2va + Remake LoRA, bypass, no Turbo) to H3MD Loop's remake_model. "
-                "换人 LoRA 不能叠在原底座/Turbo 上：请把专用 Remake 模型接到 Loop 的 remake_model。"
+                f"{_TAG} Remake LoRA '{r['lora']}' cannot be stacked onto the original/Turbo {which}-res base. Connect "
+                "a Remake-prepared model (fl2va + Remake LoRA, bypass, no Turbo) to H3MD Loop's remake_model."
             )
         else:
             model, _ = comfy.sd.load_lora_for_models(model, None, lora, r["strength"], 0)
@@ -356,7 +354,7 @@ def preflight(interpolate, face_refine):
             if gone:
                 LOG.warning("%s face_refine is on and the VOSR 2.0 model files are not on disk yet (%s): they are "
                             "downloaded (about 7 GB) when the video is saved, unless your own restore model is wired "
-                            "to the save node. 修脸开着，VOSR 2.0 模型还没下载：保存时会自动下载（约 7 GB）。",
+                            "to the save node.",
                             _TAG, "; ".join(gone))
         except Exception as exc:
             LOG.info("%s VOSR 2.0 file check skipped (%s)", _TAG, exc)
@@ -375,33 +373,27 @@ class H3MDControlPanel:
                 "low_res_model": ("MODEL", {"tooltip": "Base model for the low-res pass (from the model subgraph)."}),
                 "high_res_model": ("MODEL", {"tooltip": "Base model for the high-res pass (from the model subgraph)."}),
                 "width": ("INT", {"default": 1088, "min": 64, "max": 4096, "step": 16,
-                                  "tooltip": "Video width. 宽"}),
+                                  "tooltip": "Video width."}),
                 "height": ("INT", {"default": 1920, "min": 64, "max": 4096, "step": 16,
-                                   "tooltip": "Video height. 高"}),
+                                   "tooltip": "Video height."}),
                 "interpolate": ("BOOLEAN", {"default": False, "tooltip":
                                 "Off (default): the video is saved at H3's 24 fps. On: RIFE interpolation to fps "
-                                "(built in, nothing to install).\n"
-                                "关（默认）：按 H3 的 24 帧保存；开：插帧到下面的帧数（已内置，不用另装插件）。"}),
+                                "(built in, nothing to install)."}),
                 "fps": ("FLOAT", {"default": 24.0, "min": 1.0, "max": 240.0, "step": 1.0, "tooltip":
-                        "Saved frame rate; only with interpolate on (e.g. 30, 48, 60). 插帧开时的目标帧数。"}),
+                        "Saved frame rate; only with interpolate on (e.g. 30, 48, 60)."}),
                 "face_refine": ("BOOLEAN", {"default": False, "tooltip":
                                 "Off (default). On: sharpen small faces in wide shots while saving. Everything it needs is "
                                 "built into H3MD (nothing to install); the VOSR 2.0 model files (about 7 GB) download on "
-                                "the first use. If they cannot be downloaded the video is saved without face refine.\n"
-                                "关（默认）；开：保存时修脸。需要的东西都已内置，不用另装插件；VOSR 2.0 模型（约 7 GB）在"
-                                "第一次用时自动下载，下载不了就不修脸、照常保存。"}),
+                                "the first use. If they cannot be downloaded the video is saved without face refine."}),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "control_after_generate": True,
-                                 "tooltip": "Fixed or random (control after generate). 种子：固定或随机。"}),
+                                 "tooltip": "Fixed or random (control after generate)."}),
                 "segments_to_run": ("STRING", {"default": "", "tooltip":
-                                    "试镜 / Trial. Empty: render the whole video (cached parts reused). 2 / 1-2 / 3, 6-7: render only "
-                                    "these parts - with Seamless long video a part is one of the buttons under the box "
-                                    "(shots + seconds), otherwise a segment. The box keeps its value (orange banner) until you clear it.\n"
-                                    "试镜：空 = 出整片（有缓存的直接用）；填 2 / 1-2 / 3, 6-7 = 只跑这几段。开了无接缝长视频时，"
-                                    "段 = 框下面那排按钮（写着哪几个镜头、几秒到几秒），点一下就填好；没开时 = 分段。框里的值会保留（橙色提示），出整片请清空。"}),
+                                    "Trial. Empty: render the whole video (cached parts reused). 2 / 1-2 / 3, 6-7: render only these "
+                                    "parts - with Seamless long video a part is one of the buttons under the box (shots + seconds), "
+                                    "otherwise a segment. The box keeps its value (orange banner) until you clear it."}),
                 "style": (STYLES, {"default": "balanced", "tooltip":
-                          "balanced: drama, walking, dancing · high_motion: fights, gunfights · motion_copy: "
-                          "dance / motion transfer · remake (button 多人互换): low-res Remake swap path, requires remake_model on the Loop (not auto-wired). Sets the recommended LoRAs except remake, which leaves the current LoRA lists in place (no semantic bridge: un-bypass the "
-                          "Semantic Bridge node in the workflow to use one)."}),
+                          "balanced: drama, walking, dancing · high_motion: fights, gunfights · motion_copy: dance / motion transfer · remake (button): low-res Remake swap path, requires remake_model on the Loop (not auto-wired). Sets the recommended LoRAs except remake, "
+                          "which leaves the current LoRA lists in place (no semantic bridge: un-bypass the Semantic Bridge node in the workflow to use one)."}),
                 "lora_low": ("STRING", {"default": lo, "multiline": True, "tooltip": "Low-res LoRA list (JSON)."}),
                 "lora_high": ("STRING", {"default": hi, "multiline": True, "tooltip": "High-res LoRA list (JSON)."}),
             },
@@ -409,15 +401,13 @@ class H3MDControlPanel:
             # draws it one row above the trial box
             "optional": {
                 "redraw": ("STRING", {"default": "", "tooltip":
-                           "重画 / Redraw. " + WIN.REDRAW_TIP + "\nOnly with the Director's Seamless long video switch on "
-                           "(greyed out otherwise). 只在导演台开了「无接缝长视频」时可用，没开时是灰的。"}),
+                           "Redraw. " + WIN.REDRAW_TIP + "\nOnly with the Director's Seamless long video switch on "
+                           "(greyed out otherwise)."}),
                 # 0.6.7: appended LAST (saved workflows keep loading); the editor draws it with the trial row
                 "trial_low_only": ("BOOLEAN", {"default": False, "tooltip":
-                                   "试镜只跑低清 / Trial low-res only. Off (default): the trial parts run low-res + high-res. "
-                                   "On: they stop after the low-res pass (quick look; saved as *_lowres). With seamless "
-                                   "long video the full run later reuses that low-res pass and only adds the high-res pass.\n"
-                                   "不勾（默认）：试镜的段低清、高清都跑；勾上：只跑低清就停（快速看一眼，存成 *_lowres）。"
-                                   "开着无接缝长视频时，之后出整片会直接接着用这次的低清结果，只补跑高清。"}),
+                                   "Trial low-res only. Off (default): the trial parts run low-res + high-res. On: they stop "
+                                   "after the low-res pass (quick look; saved as *_lowres). With seamless long video the "
+                                   "full run later reuses that low-res pass and only adds the high-res pass."}),
             },
         }
 
@@ -426,8 +416,8 @@ class H3MDControlPanel:
                     "seed", "segments_to_run", "semantic_bridge", "redraw")   # 0.6.6: redraw appended LAST
     FUNCTION = "run"
     CATEGORY = CATEGORY
-    DESCRIPTION = ("H3MD Control Panel: resolution, fps / interpolation, face refine, seed, 重画 redraw (seconds to render again), 试镜 trial (which parts to run), "
-                   "style (balanced / high motion / motion copy / remake 多人互换) and the low-res + high-res LoRA lists in one place.")
+    DESCRIPTION = ("H3MD Control Panel: resolution, fps / interpolation, face refine, seed, redraw (seconds to render again), trial (which parts to run), style "
+                   "(balanced / high motion / motion copy / remake) and the low-res + high-res LoRA lists in one place.")
 
     def run(self, low_res_model, high_res_model, width, height, interpolate, fps, face_refine, seed,
             segments_to_run, style, lora_low, lora_high, redraw="", trial_low_only=False):
@@ -492,4 +482,4 @@ except Exception as _exc:  # never blocks node loading
     LOG.warning("%s routes not registered: %s", _TAG, _exc)
 
 NODE_CLASS_MAPPINGS = {"H3MDControlPanel": H3MDControlPanel}
-NODE_DISPLAY_NAME_MAPPINGS = {"H3MDControlPanel": "H3MD Control Panel 总控台"}
+NODE_DISPLAY_NAME_MAPPINGS = {"H3MDControlPanel": "H3MD Control Panel"}

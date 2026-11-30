@@ -486,14 +486,11 @@ class H3MDSampler:
                 raise SamplerOutOfMemory(
                     f"{_TAG} out of GPU memory in the LOW-res pass. Set ff_chunk_rows (e.g. 8192) in H3MD Loop "
                     "Options, lower the resolution or the segment length, use fewer / smaller reference media, or "
-                    "start ComfyUI with --lowvram / --reserve-vram. 低清阶段显存不足：可在 H3MD Loop Options 里把 "
-                    "ff_chunk_rows 设为 8192，或降低分辨率、缩短段长、减少参考素材，或用 --lowvram / --reserve-vram "
-                    "启动 ComfyUI。") from exc
+                    "start ComfyUI with --lowvram / --reserve-vram.") from exc
             if not highres_tiling:
                 raise SamplerOutOfMemory(
                     f"{_TAG} out of GPU memory in the high-res pass with highres_tiling OFF. Turn highres_tiling on "
-                    "(it uses strips only when the full frame does not fit). 高清阶段显存不足且 highres_tiling 关闭："
-                    "请打开 highres_tiling（放得下时它不会分块）。") from exc
+                    "(it uses strips only when the full frame does not fit).") from exc
             raise
         h3md_vram.log_memory("after high-res pass")
         self._restore_main_tiling()

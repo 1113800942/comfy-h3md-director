@@ -199,7 +199,7 @@ def load_builtin_vosr2():
         except Exception:
             how = ""
         return None, (f"the built-in VOSR 2.0 restore model could not be loaded ({type(exc).__name__}: {exc}). "
-                      f"内置的 VOSR 2.0 修复模型加载失败（多半是模型没下载下来）。 {how}")
+                      f"{how}")
 
 
 def _vosr2_original(model=None):
@@ -1393,9 +1393,7 @@ _FALLBACK_STITCH = {
 
 
 DETECTOR_TIP = (f"Face detector. {FRP.BUILTIN} is built into H3MD: nothing to install or download. Other files from "
-                "models/ultralytics/bbox need the ultralytics package. none = no face refine.\n"
-                f"人脸检测模型。{FRP.BUILTIN} 已内置在 H3MD 里，不用装任何东西、不用下载；models/ultralytics/bbox 里的"
-                "其他文件需要装 ultralytics。none = 不修脸。")
+                "models/ultralytics/bbox need the ultralytics package. none = no face refine.")
 
 
 def _fallback_track():
@@ -1408,8 +1406,7 @@ def refine_blocker(detector, refine_model=None, vosr2_model=None, seedvr2_model=
     (0.5.9).  0.6.6: the tracking code and the default detector are built in, so what can still be missing is a
     detector the user picked themselves, or the restore model (VOSR2 / SeedVR2 are separate packs)."""
     if not detector or detector == "none":
-        return (f"no face detector chosen (detector = none): pick {FRP.BUILTIN} (built in). "
-                f"没有选人脸检测模型：选 {FRP.BUILTIN}（已内置）。")
+        return (f"no face detector chosen (detector = none): pick {FRP.BUILTIN} (built in).")
     if detector == FRP.BUILTIN:
         why = FRP.DET.problem()
         if why:
@@ -1420,17 +1417,15 @@ def refine_blocker(detector, refine_model=None, vosr2_model=None, seedvr2_model=
         except Exception:
             found = True    # cannot check here: leave it to the detector loader
         if not found:
-            return (f"face detector '{detector}' not found in models/ultralytics/bbox: pick {FRP.BUILTIN} (built in). "
-                    f"找不到人脸检测模型 {detector}：请改选 {FRP.BUILTIN}（已内置）。")
+            return (f"face detector '{detector}' not found in models/ultralytics/bbox: pick {FRP.BUILTIN} (built in).")
         why = FRP.ultralytics_problem()
         if why:
-            return f"face detector '{detector}': {why}. 这个检测模型需要装 ultralytics；内置的 {FRP.BUILTIN} 不需要。"
+            return f"face detector '{detector}': {why}. The built-in {FRP.BUILTIN} does not need ultralytics."
     if refine_model == "VOSR2" and vosr2_model is None:
-        return ("no restore model: the built-in VOSR 2.0 was not loaded and nothing is wired to vosr2_model. "
-                "没有修复模型：内置的 VOSR 2.0 没加载上，vosr2_model 也没接。")
+        return ("no restore model: the built-in VOSR 2.0 was not loaded and nothing is wired to vosr2_model.")
     if refine_model == "SeedVR2" and (seedvr2_model is None or seedvr2_vae is None):
         return ("no restore model: refine_model = SeedVR2 needs seedvr2_model + seedvr2_vae "
-                "(ComfyUI-SeedVR2_VideoUpscaler - a separate pack). 修脸选了 SeedVR2，但没接 seedvr2_model / seedvr2_vae。")
+                "(ComfyUI-SeedVR2_VideoUpscaler - a separate pack).")
     return None
 
 
@@ -1512,12 +1507,10 @@ class H3MDSaveVideoFaceRefineInterp:
         req["vosr2_seed"] = ("INT", {"default": 42, "min": 0, "max": 0xFFFFFFFFFFFFFFFF, "tooltip":
                              "VOSR2 / SeedVR2 seed, the same for every chunk (scale is fixed at 1)."})
         opt = {
-            "vosr2_model": ("TE_SPEED_VOSR2_MODEL,VOSR2_MODEL", {"lazy": True, "tooltip": "Optional. Not connected "
-                            "(default): H3MD's built-in VOSR 2.0 is used when refine_model = VOSR2 - nothing to install; "
-                            "its model files (about 7 GB) download on the first face refine. Connect your own loader "
-                            "('VOSR 2.0 Model Loader' of ComfyUI-VOSR2, or the TE-Speed VOSR2 loader) to use that "
-                            "instead.\n可以不接（默认）：用 H3MD 内置的 VOSR 2.0，不用装别的插件，模型（约 7 GB）在"
-                            "第一次修脸时自动下载。也可以接自己的 VOSR2 加载器。"}),
+            "vosr2_model": ("TE_SPEED_VOSR2_MODEL,VOSR2_MODEL", {"lazy": True, "tooltip": "Optional. Not connected (default): H3MD's built-in VOSR 2.0 is used when refine_model = "
+                            "VOSR2 - nothing to install; its model files (about 7 GB) download on the first face refine. "
+                            "Connect your own loader ('VOSR 2.0 Model Loader' of ComfyUI-VOSR2, or the TE-Speed VOSR2 "
+                            "loader) to use that instead."}),
             "vosr2_settings": ("TE_SPEED_VOSR2_SETTINGS", {"lazy": True, "tooltip": "Optional TE-Speed VOSR2 settings."}),
             "seedvr2_model": ("MODEL,SEEDVR2_DIT", {"lazy": True, "tooltip": "SeedVR2 model, used when refine_model "
                               "= SeedVR2: 'SeedVR2 (Down)Load DiT Model' of ComfyUI-SeedVR2_VideoUpscaler, or the "

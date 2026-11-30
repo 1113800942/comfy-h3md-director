@@ -200,8 +200,7 @@ class SegmentModels:
         panel = ((getattr(model, "model_options", None) or {}).get(PANEL_ROWS)) or []
         if not panel and not getattr(self, "_warned_no_panel", False):
             LOG.warning("%s the %s-res model carries no H3MD Control Panel LoRA rows: a shot table can only ADD "
-                        "LoRAs here (LoRAs loaded by other nodes stay on). 没接总控台：分镜 LoRA 表只能加，不能关掉别的"
-                        "节点加的 LoRA。", _TAG, which)
+                        "LoRAs here (LoRAs loaded by other nodes stay on).", _TAG, which)
             self._warned_no_panel = True
         changes = delta(panel, t.get(which))
         out = model.clone() if changes else model

@@ -76,10 +76,9 @@ class H3MDChunkFeedForward:
         return {"required": {
             "model": ("MODEL",),
             "chunks": ("INT", {"default": 2, "min": 1, "max": 64, "step": 1, "tooltip":
-                       "Slices the feed-forward runs in. More = lower VRAM peak, slightly slower; 1 = off. "
-                       "前馈分几块算：越多显存峰值越低、略慢；1 = 不分。"}),
+                       "Slices the feed-forward runs in. More = lower VRAM peak, slightly slower; 1 = off."}),
             "seq_threshold": ("INT", {"default": 4096, "min": 256, "max": 262144, "step": 256, "tooltip":
-                              "Only chunk above this many tokens. 超过这么多 token 才分块。"}),
+                              "Only chunk above this many tokens."}),
         }}
 
     RETURN_TYPES = ("MODEL",)
@@ -88,7 +87,7 @@ class H3MDChunkFeedForward:
     CATEGORY = CATEGORY
     DESCRIPTION = ("Lower VRAM peak for MiniMax H3: the feed-forward of every block runs over the tokens in chunks. "
                    "The result is the same as without it. Built into H3MD (method: KJNodes' MiniMax H3 Chunk "
-                   "FeedForward, GPL-3.0). 降低显存峰值，结果不变；已内置，不用装 KJNodes。")
+                   "FeedForward, GPL-3.0).")
 
     def run(self, model, chunks, seq_threshold):
         return (apply_chunk_feedforward(model, chunks, seq_threshold),)
@@ -224,8 +223,7 @@ def apply_sage(model):
     ok, why = sage_status()
     if not ok:
         _say_once("no-kj", logging.INFO, "%s Sage Attention off: %s. The run goes on with ComfyUI's own attention "
-                  "(more VRAM, slower). To use it: install ComfyUI-KJNodes and the sageattention package. "
-                  "没装 KJNodes / sageattention：不加速，照常运行（更吃显存、更慢）。", _TAG, why)
+                  "(more VRAM, slower). To use it: install ComfyUI-KJNodes and the sageattention package.", _TAG, why)
         return model
     try:
         patched = _unwrap_model(_kj_sage_class().execute(model))
@@ -236,7 +234,7 @@ def apply_sage(model):
     except Exception as exc:
         _say_once("kj-fail:" + type(exc).__name__, logging.WARNING, "%s Sage Attention off: %s. The run goes on with "
                   "ComfyUI's own attention (more VRAM, slower). Most often the sageattention package is missing or too "
-                  "old. sageattention 没装或版本太旧：不加速，照常运行。", _TAG, exc)
+                  "old.", _TAG, exc)
         return model
 
 
@@ -251,12 +249,12 @@ class H3MDSageAttention:
     CATEGORY = CATEGORY
     DESCRIPTION = ("SageAttention for MiniMax H3 (faster, less VRAM) when it is available: needs ComfyUI-KJNodes and "
                    "the sageattention package. Without them this node does nothing - no error, the run just needs "
-                   "more VRAM and time. 有 KJNodes + sageattention 就加速省显存；没有也不报错，照常运行。")
+                   "more VRAM and time.")
 
     def run(self, model):
         return (apply_sage(model),)
 
 
 NODE_CLASS_MAPPINGS = {"H3MDChunkFeedForward": H3MDChunkFeedForward, "H3MDSageAttention": H3MDSageAttention}
-NODE_DISPLAY_NAME_MAPPINGS = {"H3MDChunkFeedForward": "H3MD Chunk FeedForward 省显存",
-                              "H3MDSageAttention": "H3MD Sage Attention 加速（有就用）"}
+NODE_DISPLAY_NAME_MAPPINGS = {"H3MDChunkFeedForward": "H3MD Chunk FeedForward",
+                              "H3MDSageAttention": "H3MD Sage Attention"}

@@ -43,11 +43,11 @@ def problem():
     p = weights_path()
     if not os.path.isfile(p):
         return (f"the RIFE weights file is missing: {p} . It ships with H3MD; reinstall / update "
-                f"ComfyUI-H3MD-Director, or turn interpolate off. 插帧权重文件丢失，请重新安装 H3MD，或关闭插帧。")
+                f"ComfyUI-H3MD-Director, or turn interpolate off.")
     size = os.path.getsize(p)
     if size != WEIGHTS_BYTES:
         return (f"the RIFE weights file is incomplete ({size} of {WEIGHTS_BYTES} bytes): {p} . Reinstall / update "
-                f"ComfyUI-H3MD-Director, or turn interpolate off. 插帧权重文件不完整，请重新安装 H3MD，或关闭插帧。")
+                f"ComfyUI-H3MD-Director, or turn interpolate off.")
     return None
 
 

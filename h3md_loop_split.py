@@ -119,7 +119,7 @@ class H3MDLoopSampler2(L.H3MDLoopSampler):
 
     DESCRIPTION = ("Runs all segments of an H3MD plan (same computation as the legacy H3MD Loop Sampler). "
                    "Advanced switches: connect H3MD Loop Options; semantic bridges: connect H3MD Semantic Bridge."
-                   "\n\n" + L.OUTPUTS_NOTE_EN + "\n\n" + L.OUTPUTS_NOTE_ZH)
+                   "\n\n" + L.OUTPUTS_NOTE_EN)
     # OUTPUT_TOOLTIPS inherited from H3MDLoopSampler (same outputs)
 
     def run(self, options=None, **kwargs):

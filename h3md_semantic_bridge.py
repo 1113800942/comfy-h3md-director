@@ -558,8 +558,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {"H3MDSemanticBridge": "H3MD Semantic Bridge"}
 
 LOOP_INPUTS = {"semantic_bridge": (TYPE + "," + T8_TYPE, {"tooltip":
     "Optional semantic bridge: H3MD Semantic Bridge chain, H3MD Control Panel, or T8's H3 Semantic Bridge "
-    "config / multi-bridge node. Not connected = off.\n"
-    "可选语义桥：H3MD 语义桥节点、总控台，或 T8 的语义桥「模型与设置 / 多桥组合」节点。不接 = 关。"})}
+    "config / multi-bridge node. Not connected = off."})}
 
 
 class BridgeHook:

@@ -123,7 +123,7 @@ class RetryTests(Base):
         with patch.object(TILED, "available_workspace", lambda p: 1e15), patch.object(TILED, "_run_plan", always):
             with self.assertRaises(TILED.HighResOutOfMemory) as cm:
                 self.run_sampler(av_latent(t=7, h=8, w=24), highres_tiling=True, tiling_overlap=2)
-        self.assertIn("高清阶段显存不足", str(cm.exception))
+        self.assertIn("out of GPU memory in the high-res pass", str(cm.exception))
 
     def test_low_res_oom_message(self):
         real = S.LUNA._sample

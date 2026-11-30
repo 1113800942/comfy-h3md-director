@@ -274,13 +274,13 @@ def key_switches(rows: list, plan: dict | None = None) -> list:
 
     def node_state(label, pred):
         r = _first(rows, pred)
-        out.append((label, "not in workflow 工作流里没有" if r is None else r["state"]))
+        out.append((label, "not in workflow" if r is None else r["state"]))
         return r
 
     def param(label, pred, key, fmt=None):
         r = _first(rows, pred)
         if r is None:
-            out.append((label, "not in workflow 工作流里没有"))
+            out.append((label, "not in workflow"))
             return
         v = r["params"].get(key, "?")
         text = fmt(v) if fmt else v
@@ -288,35 +288,35 @@ def key_switches(rows: list, plan: dict | None = None) -> list:
 
     by_type = lambda *ts: (lambda r: r.get("type") in ts)  # noqa: E731
     loop = by_type("H3MDLoopSamplerRefMod", "H3MDLoopSampler", "H3MDLoopSampler2")
-    out.append(("Seamless long video 无接缝长视频 (plan)", bool(plan.get("windowMode"))))
-    out.append(("Multi-person swap 多人换人 (plan)", plan.get("swapEngine") or "off"))
-    param("Style 风格", by_type("H3MDControlPanel"), "style")
+    out.append(("Seamless long video (plan)", bool(plan.get("windowMode"))))
+    out.append(("Multi-person swap (plan)", plan.get("swapEngine") or "off"))
+    param("Style", by_type("H3MDControlPanel"), "style")
     cp = _first(rows, by_type("H3MDControlPanel"))
     if cp is not None:
         p = cp["params"]
-        out.append(("Size 尺寸 (Control Panel)", f"{p.get('width')}x{p.get('height')}"))
-        out.append(("Interpolation 补帧", f"{p.get('interpolate')} -> {p.get('fps')} fps"))
-        out.append(("Face refine 修脸", p.get("face_refine")))
-        out.append(("LoRAs low-res 低清 LoRA", _loras(p.get("lora_low"))))
-        out.append(("LoRAs high-res 高清 LoRA", _loras(p.get("lora_high"))))
-    param("High-res tiling 高清分块", loop, "highres_tiling")
-    param("Low-res scale 低清比例", loop, "lowres_scale")
-    param("Transition step 低清步数", loop, "transition_step")
-    param("Upscaler 放大模型", loop, "upscaler_model")
-    param("Cache 缓存", loop, "cache_mode")
+        out.append(("Size (Control Panel)", f"{p.get('width')}x{p.get('height')}"))
+        out.append(("Interpolation", f"{p.get('interpolate')} -> {p.get('fps')} fps"))
+        out.append(("Face refine", p.get("face_refine")))
+        out.append(("LoRAs low-res", _loras(p.get("lora_low"))))
+        out.append(("LoRAs high-res", _loras(p.get("lora_high"))))
+    param("High-res tiling", loop, "highres_tiling")
+    param("Low-res scale", loop, "lowres_scale")
+    param("Transition step", loop, "transition_step")
+    param("Upscaler", loop, "upscaler_model")
+    param("Cache", loop, "cache_mode")
     opts = by_type("H3MDLoopOptions")
-    for key, label in (("tiling_axis", "Tiling axis 分块方向"), ("tiling_overlap", "Tiling overlap 分块重叠"),
-                       ("ref_image_size", "Reference size 参考图尺寸"), ("cache_dtype", "Cache type 缓存类型"),
-                       ("vram_release", "VRAM release 显存释放"),
-                       ("release_vram_between_segments", "Release VRAM between segments 段间释放显存"),
-                       ("ff_chunk_rows", "FF chunk rows 前馈分块"), ("lowres_anchor", "Low-res anchor 低清锚定"),
-                       ("live_preview", "Live preview 实时预览")):
+    for key, label in (("tiling_axis", "Tiling axis"), ("tiling_overlap", "Tiling overlap"),
+                       ("ref_image_size", "Reference size"), ("cache_dtype", "Cache type"),
+                       ("vram_release", "VRAM release"),
+                       ("release_vram_between_segments", "Release VRAM between segments"),
+                       ("ff_chunk_rows", "FF chunk rows"), ("lowres_anchor", "Low-res anchor"),
+                       ("live_preview", "Live preview")):
         param(label, opts, key)
-    node_state("Remake model 换人模型", lambda r: r.get("role") == "remake_model")
-    node_state("Motion control 动作控制", by_type("H3MDMotionControl", "H3MDDepthControl"))
-    node_state("Semantic bridge 语义桥", lambda r: "SemanticBridge" in str(r.get("type")))
-    node_state("Redraw 局部重绘", by_type("H3MDRedraw", "H3MDRedrawPreview"))
-    node_state("Save / face refine node 保存节点", by_type("H3MDSaveVideoFaceRefineInterp"))
+    node_state("Remake model", lambda r: r.get("role") == "remake_model")
+    node_state("Motion control", by_type("H3MDMotionControl", "H3MDDepthControl"))
+    node_state("Semantic bridge", lambda r: "SemanticBridge" in str(r.get("type")))
+    node_state("Redraw", by_type("H3MDRedraw", "H3MDRedrawPreview"))
+    node_state("Save / face refine node", by_type("H3MDSaveVideoFaceRefineInterp"))
     return out
 
 
@@ -329,38 +329,38 @@ def settings_findings(rows: list, diff: dict | None, plan: dict | None, vram_gb)
         sev = "warn" if not vram_gb or vram_gb < 40 else "info"
         F.append({"sev": sev, "cat": "settings", "where": _label(loop),
                   "text": "high-res tiling is off: the high-res pass renders the whole frame at once and can run out of "
-                          "VRAM on long or large shots (the example workflows keep it on) 高清分块关着，长镜头 / 大画面容易爆显存"})
+                          "VRAM on long or large shots (the example workflows keep it on)"})
     if plan.get("swapEngine") == "remake":
         rm = _first(rows, lambda r: r.get("role") == "remake_model")
         if rm is None or not is_on(rm):
             F.append({"sev": "error", "cat": "settings", "where": "Remake model",
                       "text": "the plan is a multi-person swap but the Remake model loader is "
-                              + ("missing" if rm is None else rm["state"]) + " (choose the 多人互换 style)"})
+                              + ("missing" if rm is None else rm["state"]) + " (choose the Multi-person swap style)"})
     for s in (diff or {}).get("switched", []):
         if s.get("role") == "remake_model":
             continue          # follows the style; covered above
         if str(s.get("type", "")).startswith("H3MD") or s.get("type") in ("UNETLoader", "VAELoader", "CLIPLoader"):
             F.append({"sev": "info", "cat": "settings", "where": s["node"],
-                      "text": f"{s['example']} in the example workflow, {s['now']} here 示例工作流里是 {s['example']}，这里是 {s['now']}"})
+                      "text": f"{s['example']} in the example workflow, {s['now']} here"})
     return F
 
 
 def settings_markdown(rows: list, diff: dict | None, example_name) -> str:
     """settings.md: every node and every parameter, the example's value next to changed ones."""
     changed = {(c["node"], c["param"]): c["example"] for c in (diff or {}).get("changed", []) + (diff or {}).get("run", [])}
-    L = ["# H3MD workflow settings 工作流全部设置", "",
-         f"Compared with 对照: `{example_name or 'no example matched 没有匹配的示例'}` · "
-         "state 状态: on 开 / bypassed 旁路 / muted 静音 / off (subgraph …) 所在子图关着 · "
-         "**bold** = differs from the example 和示例不同", ""]
+    L = ["# H3MD workflow settings", "",
+         f"Compared with: `{example_name or 'no example matched'}` · "
+         "state: on / bypassed / muted / off (subgraph) · "
+         "**bold** = differs from the example", ""]
     for r in rows:
         head = f"## {_label(r)} - {r['type']} - **{r['state']}**"
         L += [head, ""]
         if not r["params"]:
-            L += ["(no settings 无参数)", ""]
+            L += ["(no settings)", ""]
             continue
         if r.get("positional"):
-            L.append("(names not known here 参数名未知: node not installed or different version)")
-        L += ["| parameter 参数 | value 值 | example 示例 |", "|---|---|---|"]
+            L.append("(names not known here: node not installed or different version)")
+        L += ["| parameter | value | example |", "|---|---|---|"]
         for k, v in r["params"].items():
             key = (_label(r), k)
             val = str(v).replace("|", "/").replace("\n", " ")

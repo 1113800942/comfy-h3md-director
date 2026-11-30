@@ -33,8 +33,7 @@ MANUAL_HELP = (
     "VOSR2/args.json -> args.json ; VOSR2/checkpoints/ema_model.safetensors -> checkpoints/ema_model.safetensors ; "
     "Qwen-Image-vae-2d/config.json + diffusion_pytorch_model.safetensors -> Qwen-Image-vae-2d/ ; "
     "torch_cache/checkpoints/dinov2_vitl14_pretrain.pth is converted to dinov2_vitl14.safetensors on first use "
-    "(needs the download to work once, or copy dinov2_vitl14.safetensors from a machine that has it). "
-    "手动放置：从 huggingface.co/CSWRY/VOSR 下载上面这几个文件，放到 ComfyUI/models/vosr2/VOSR2/ 里对应的位置。")
+    "(needs the download to work once, or copy dinov2_vitl14.safetensors from a machine that has it).")
 
 
 def bundle_dir():
@@ -62,7 +61,7 @@ def load(dtype: str = "default"):
     gone = missing_files()
     if gone:
         LOG.warning("%s first use: downloading the VOSR 2.0 model files (about 7 GB in all) from huggingface.co/%s "
-                    "into %s - missing: %s. 第一次修脸：正在下载 VOSR 2.0 模型（共约 7 GB）。",
+                    "into %s - missing: %s.",
                     _TAG, LD.HF_REPO_ID, bundle_dir(), "; ".join(gone))
     model = LD.load_vosr2(MODEL, dtype)
     _CACHE.clear()

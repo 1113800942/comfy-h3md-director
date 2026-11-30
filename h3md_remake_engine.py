@@ -110,8 +110,7 @@ def low_sigmas(plan=None) -> torch.Tensor:
     if mode == "edit":
         raise ValueError(
             f"{_TAG} remakeMode 'edit' has no official 6-step sigma list in the local experimental docs/code "
-            "(only the swap schedule is recorded here). Refusing to invent edit values. "
-            "本地没有核对到 official edit 六步 sigma，不能编造；请用 remakeMode=swap 或补上本地文档后再开 edit。"
+            "(only the swap schedule is recorded here). Refusing to invent edit values."
         )
     return torch.tensor(OFFICIAL_SWAP_SIGMAS, dtype=torch.float32)
 
@@ -135,8 +134,7 @@ def _node(name: str):
     import nodes as comfy_nodes
     cls = comfy_nodes.NODE_CLASS_MAPPINGS.get(name)
     if cls is None:
-        raise RuntimeError(f"{_TAG} swapEngine 'remake' needs the ComfyUI-Viggle-Remake nodes ({name} not found). "
-                           "多人换人需要安装 ComfyUI-Viggle-Remake 节点包。")
+        raise RuntimeError(f"{_TAG} swapEngine 'remake' needs the ComfyUI-Viggle-Remake nodes ({name} not found).")
     return cls
 
 
@@ -211,32 +209,26 @@ def require_remake_model(remake_model, low_res_model, high_res_model):
     found_txt = ", ".join(found) if found else "none found in models/"
     if remake_model is None:
         raise ValueError(
-            f"{_TAG} swapEngine 'remake' is on but remake_model is not connected. "
-            "Turn on the 'Remake model' node (UNETLoader, viggle_remake_swap_pruned_int8_convrot.safetensors in "
-            "models/diffusion_models) wired to H3MD Loop's remake_model: in the example workflows the Control Panel "
-            "style 多人互换 switches it on, or open H3MD Director Remake.json. "
-            "选「多人互换」风格会自动打开工作流里的「Remake model 换人模型」节点（或用 H3MD Director Remake.json）。 "
-            "Other route: load an fl2va base, then apply the "
-            "swap or edit Remake file with a bypass LoRA loader (Load LoRA Bypass, Model Only). "
+            f"{_TAG} swapEngine 'remake' is on but remake_model is not connected. Turn on the 'Remake model' node "
+            "(UNETLoader, viggle_remake_swap_pruned_int8_convrot.safetensors in models/diffusion_models) wired to "
+            "H3MD Loop's remake_model: in the example workflows the Control Panel style switches it on, or open "
+            "H3MD Director Remake.json. Other route: load an fl2va base, "
+            "then apply the swap or edit Remake file with a bypass LoRA loader (Load LoRA Bypass, Model Only). "
             "viggle_remake_*_comfyui.safetensors are LoRA adapters (lora_A/B + alpha), even if they appear under "
             "diffusion_models — do not load them with a UNET/diffusion-model loader, and do not treat a random "
             "MODEL socket as a verified Remake base. The original/Turbo low_res_model is never a silent fallback. "
-            f"No download. Files that look like Remake: {found_txt}. "
-            "换人模式已开，但未接入 Remake 模型：请先加载 fl2va，再用 bypass LoRA 套上 swap/edit 文件，把得到的 MODEL "
-            "接到 Loop 的 remake_model。这两个 viggle_remake_* 即使位于 diffusion_models 也是 LoRA，不能当 UNET 底模加载。"
-            "任意 MODEL 接入不等于已验证专用底模；不要 Turbo、不要回落原底座。不会自动下载。"
+            f"No download. Files that look like Remake: {found_txt}."
         )
     if remake_model is low_res_model or remake_model is high_res_model:
         raise ValueError(
             f"{_TAG} remake_model is the same object as the original low-res or high-res base. "
             "Disconnect the original/Turbo base and load a Remake-prepared model on remake_model. "
-            "Remake 模型不能与原低清/高清底座是同一对象，不能沿用 Turbo。"
+            "Remake"
         )
     if model_has_turbo(remake_model):
         raise ValueError(
-            f"{_TAG} remake_model still carries a Turbo LoRA signature ({TURBO_HINTS}). "
-            "Remake must not inherit the Turbo / original-base stack. Load fl2va + Remake LoRA bypass only. "
-            "检测到 remake_model 仍带 Turbo LoRA，不能用作魔改底模。"
+            f"{_TAG} remake_model still carries a Turbo LoRA signature ({TURBO_HINTS}). Remake must not "
+            "inherit the Turbo / original-base stack. Load fl2va + Remake LoRA bypass only."
         )
     return remake_model
 
@@ -252,12 +244,11 @@ def check(plan: dict, seg: dict, lowres_scale: float = 0.5) -> int:
     se = low_short_edge(plan["width"], plan["height"], lowres_scale)
     if se not in SHORT_EDGES:
         raise ValueError(f"{_TAG} the low-res canvas has a short edge of {se} px; Remake was trained on 480 and 736. "
-                         "Use an output of 1664x960 (or 960x1664) / 2560x1472 at lowres_scale 0.5. "
-                         f"换人模式要求低清短边 480 或 736 像素：成片用 1664x960 或 2560x1472。")
+                         "Use an output of 1664x960 (or 960x1664) / 2560x1472 at lowres_scale")
     n = int(seg["length"])
     if not MIN_FRAMES <= n <= MAX_FRAMES:
         raise ValueError(f"{_TAG} segment {seg['index'] + 1}: {n} frames; Remake renders {MIN_FRAMES}-{MAX_FRAMES} "
-                         "frames per segment (split the shot). 换人模式每段 90-345 帧。")
+                         "frames per segment (split the shot).")
     return se
 
 
@@ -269,8 +260,7 @@ def _pins_for_segment(keyframes: list, n: int, seg_index: int, start: int = 0) -
         if f < 0 or f >= n:
             raise ValueError(
                 f"{_TAG} segment {seg_index + 1}: keyframe '{kf.get('image')}' at frame {f} is outside this "
-                f"segment (0-{n - 1}). Pins must be re-anchored to the segment; a global index would drift. "
-                f"关键帧 {f} 超出本段 0-{n - 1}，不能用跨段全局帧号。"
+                f"segment (0-{n - 1}). Pins must be re-anchored to the segment; a global index would drift."
             )
         if f in seen:
             continue

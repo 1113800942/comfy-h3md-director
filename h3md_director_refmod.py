@@ -781,7 +781,7 @@ class H3MDInitialPlan:
             "plan": (D.PLAN_TYPE, {"tooltip": "From H3MD Director Advance (plan output). Only shows which Director."}),
             "name": ("STRING", {"default": "H3MD", "tooltip":
                      "Package name (English, no spaces): output/H3MD_plans/<name>_initial_plan_<date>_<number>.zip, "
-                     "never overwritten. 包名（英文、不带空格）。"}),
+                     "never overwritten."}),
         }}
 
     RETURN_TYPES = ()
@@ -789,7 +789,7 @@ class H3MDInitialPlan:
     CATEGORY = D.CATEGORY
     DESCRIPTION = ("H3MD Initial Plan (Advance): click its button to save the initial plan for your AI - every block "
                    "with its own media and the LoRAs that are on - as one zip in output/H3MD_plans, with the full path "
-                   "and a copy button. No need to run the workflow. 生成初始计划：点按钮就存，不用运行工作流。")
+                   "and a copy button. No need to run the workflow.")
 
     def noop(self, plan=None, name="H3MD"):
         return ()

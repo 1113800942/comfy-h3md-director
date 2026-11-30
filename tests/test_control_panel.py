@@ -260,8 +260,8 @@ def test_remake_style_panel_button():
     Entering remake does not rewrite LoRA presets; swapEngine follows the style; keyframes stay."""
     assert CP.STYLES[-1] == "remake" and "remake" in CP.STYLES
     assert CP.REMAKE_STYLE == "remake"
-    assert CP.STYLE_LABELS["remake"] == "多人互换"
-    assert list(CP.STYLE_LABELS.values()).count("多人互换") == 1
+    assert CP.STYLE_LABELS["remake"] == "Multi-person swap"
+    assert list(CP.STYLE_LABELS.values()).count("Multi-person swap") == 1
     types = CP.H3MDControlPanel.INPUT_TYPES()
     assert types["required"]["style"][1]["default"] == "balanced"
     assert types["required"]["style"][0] == CP.STYLES

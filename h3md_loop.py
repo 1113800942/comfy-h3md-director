@@ -280,8 +280,7 @@ def segment_range(plan: dict, stop_after: int = 0):
     n = len(plan["segments"])
     stop = int(stop_after or 0)
     if stop < 0 or stop > n:
-        raise ValueError(f"{_TAG} stop_after {stop} invalid: the plan has {n} segment(s) (0 = all). "
-                         f"stop_after {stop} 无效：本分镜共 {n} 段（0 = 全部）。")
+        raise ValueError(f"{_TAG} stop_after {stop} invalid: the plan has {n} segment(s) (0 = all).")
     return list(range(stop if stop > 0 else n))
 
 
@@ -341,16 +340,13 @@ def parse_segments(text: str, n: int) -> list:
             else:
                 lo = hi = int(part)
         except ValueError:
-            raise ValueError(f"{_TAG} rerun_segments: cannot read '{part}' (write e.g. 3 or 4-6 or 8-10, 13-14). "
-                             f"重跑段落写法有误：'{part}'（示例：3、4-6、8-10, 13-14）。") from None
+            raise ValueError(f"{_TAG} rerun_segments: cannot read '{part}' (write e.g. 3 or 4-6 or 8-10, 13-14).") from None
         if lo > hi:
             lo, hi = hi, lo
         if lo < 1 or lo > n:
-            raise ValueError(f"{_TAG} rerun_segments: {part} is outside segments 1..{n}. "
-                             f"重跑段落 {part} 超出范围（本分镜共 {n} 段，从 1 数）。")
+            raise ValueError(f"{_TAG} rerun_segments: {part} is outside segments 1..{n}.")
         if hi > n:   # 0.3.4: a range running past the end is cut there (e.g. 1-2 on a 1-segment plan)
-            LOG.warning("%s rerun_segments: %s runs past segment %d (the plan has %d); using %d-%d. 重跑段落 %s 超出"
-                        "段数（共 %d 段），已按 %d-%d 处理。", _TAG, part, n, n, lo, n, part, n, lo, n)
+            LOG.warning("%s rerun_segments: %s runs past segment %d (the plan has %d); using %d-%d.", _TAG, part, n, n, lo, n)
             hi = n
         out.update(range(lo - 1, hi))
     return sorted(out)
@@ -444,7 +440,7 @@ def plan_trial(text: str, segs: list, cache, beta: bool, content=None, made_with
     indices = list(range(len(segs))) if (forced and others_cached) else sorted(need)
     rerun = sorted(set(sel) | set(missing)) if forced else []
     one = lambda ks: ", ".join(str(k + 1) for k in ks) or "-"   # noqa: E731
-    line = (f"试镜 / trial '{text}': parts {one(sel)}; needed before them (a long take continues): "
+    line = (f"trial '{text}': parts {one(sel)}; needed before them (a long take continues): "
             f"{one(sorted(need - set(sel)))} (missing, generated: {one(missing)}); cached and taken again: {one(forced)}; "
             f"output = parts {one(indices)}")
     return indices, rerun, line
@@ -598,29 +594,19 @@ OUTPUTS_NOTE_EN = (
     "or a VAE decoder -> VHS Video Combine. 'images' is only a 64x64 placeholder (merge_images was removed): to get "
     "frames, decode 'latent' externally. WARNING: for large / long videos the latent / decoded-image / audio paths "
     "do NOT guarantee against VRAM/RAM blowups - decoding the full latent externally holds the whole clip in memory.")
-OUTPUTS_NOTE_ZH = (
-    "输出说明：只有 'long video' → H3MD Save Video Interp 是按有限显存/内存设计的（从磁盘缓存一段一段流式处理）。"
-    "'latent'（拼好的音视频 latent）和 'audio'（拼好的音频）也可以接到别的节点做放大或自定义处理，例如 "
-    "Separate AV Latent → Hyper-VAE 或 VAE 解码器 → VHS Video Combine。'images' 只是 64x64 占位图"
-    "（merge_images 已删除）：要拿到画面帧，请在外部解码 'latent'。警告：大/长视频走 latent / 解码图片 / audio "
-    "这些路径不保证显存/内存不爆——在外部解码整段 latent 会把整段视频放进内存。")
 OUTPUT_TOOLTIPS = (
     "Joined audio-video latent of all segments (seam overlaps removed). Can be connected externally (e.g. Separate "
     "AV Latent -> Hyper-VAE / VAE Decode -> VHS Video Combine) for upscaling or custom processing. NOT bounded: "
     "decoding the whole latent holds the whole clip in VRAM/RAM on long videos. Bounded path: 'long video' -> "
-    "H3MD Save Video Interp.\n拼好的音视频 latent，可接外部节点（如 Hyper-VAE / VAE 解码 → VHS Video Combine）放大或"
-    "自定义处理；长视频整段解码可能爆显存/内存。",
+    "H3MD Save Video Interp.",
     "Placeholder only (64x64; merge_images was removed) - NOT the video. For frames, decode 'latent' externally, or "
-    "save with 'long video' -> H3MD Save Video Interp. (cache_mode=ram: still the whole clip in RAM.)\n"
-    "只是占位图，不是视频；要画面帧请在外部解码 'latent'，或用 'long video' → H3MD Save Video Interp 出片。",
+    "save with 'long video' -> H3MD Save Video Interp. (cache_mode=ram: still the whole clip in RAM.)",
     "Joined audio of the whole clip (the same audio H3MD Save Video Interp writes). Can be connected externally for "
-    "custom processing; not a bounded-memory path on large / long videos.\n"
-    "整段拼好的音频，可接外部节点自定义处理；大/长视频不保证不爆内存。",
+    "custom processing; not a bounded-memory path on large / long videos.",
     "Number of video frames of the joined clip (24 fps).",
     "JSON report of every segment.",
     "Cache folder + merge plan for H3MD Save Video Interp - the only output designed to stay within bounded "
-    "VRAM/RAM (streamed chunk by chunk from the disk cache). None with cache_mode=ram.\n"
-    "接 H3MD Save Video Interp：唯一按有限显存/内存设计的出片路径。",
+    "VRAM/RAM (streamed chunk by chunk from the disk cache). None with cache_mode=ram.",
 )
 
 
@@ -674,17 +660,14 @@ def check_redraw_base(cache, k, man: dict, seg: dict, where=""):
     checked by redraw_latent."""
     if not man.get("key") or not cache.has(k, man["key"]):
         raise ValueError(f"{_TAG} {where}: local redraw needs this segment finished in the cache (run it once without "
-                         f"'redraw', with resume_from_cache on); cache {cache.dir}. 局部重绘需要先把这一段完整跑过一次"
-                         f"（打开 resume_from_cache），缓存里没有。")
+                         f"'redraw', with resume_from_cache on); cache {cache.dir}.")
     if int(man.get("frames", -1)) != int(seg["length"]):
         raise ValueError(f"{_TAG} {where}: local redraw: the segment is {seg['length']} frames now, the cached one "
-                         f"{man.get('frames')} - redraw can not change lengths; run the segment again instead. "
-                         f"局部重绘不能改长度（现在 {seg['length']} 帧，缓存里 {man.get('frames')} 帧），请整段重跑。")
+                         f"{man.get('frames')} - redraw can not change lengths; run the segment again instead.")
     now = [int(c) for c in seg.get("windowCuts") or []]
     if "cuts" in man and [int(c) for c in man.get("cuts") or []] != now:
         raise ValueError(f"{_TAG} {where}: local redraw: the hard cuts moved (cached {man.get('cuts')}, now {now}) - "
-                         f"redraw can not move cuts; run the segment again instead. 局部重绘不能移动硬切位置"
-                         f"（缓存里 {man.get('cuts')}，现在 {now}），请整段重跑。")
+                         "redraw can not move cuts; run the segment again instead.")
 
 
 def redraw_latent(cache, k, latent: dict, ranges, where=""):
@@ -769,18 +752,13 @@ class H3MDLoopSampler:
                 "Re-render only these segments (1-based, as in the log): e.g. 3  or  4-6  or  8-10, 13-14. Empty = "
                 "normal run. Needs resume_from_cache on and every other segment in the cache. Each selected block "
                 "starts from the end of the segment before it and its last overlap frames are locked to the start of "
-                "the cached segment after it, so nothing else is re-rendered. Old files go to _replaced_<time>.\n"
-                "只重跑这些段（从 1 数，和日志一致）：如 3、4-6、8-10, 13-14。留空 = 正常跑。需要打开 "
-                "resume_from_cache，其余段都要在缓存里。每块开头接上一段结尾，结尾锁到下一段的旧开头，其余段不重跑；"
-                "旧文件挪到 _replaced_<时间> 留底。"}),
+                "the cached segment after it, so nothing else is re-rendered. Old files go to _replaced_<time>."}),
             "stop_after": ("INT", {"default": 0, "min": 0, "max": 255, "tooltip":
                 "Run segments 1..N only (0 = all). Short test: 1 = only the first segment; set it back to 0 later "
-                "and the cached segments are reused.\n只跑到第 N 段为止（0 = 全部）。短测试填 1 = 只跑第 1 段；"
-                "之后改回 0，已跑的段从缓存取。"}),
+                "and the cached segments are reused."}),
             "rerun_new_seed": ("BOOLEAN", {"default": True, "tooltip":
                 "Re-rendered segments get a new random seed (logged and stored in the cache), so a rerun differs "
-                "even with the same prompt and refs. Off: the original seed.\n重跑的段用新的随机种子（记进日志和"
-                "缓存），提示词和参考图不变也能抽到不同结果。关：用原种子。"}),
+                "even with the same prompt and refs. Off: the original seed."}),
             "plan": (D.PLAN_TYPE,),
             "clip": enc["clip"],
             "vae": s_req.pop("vae", enc["vae"]),
@@ -852,56 +830,42 @@ class H3MDLoopSampler:
         opt["lowres_anchor"] = ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip":
             "ONE continuous scene only (motion copy, a long take). After each continued segment's low-res pass, pull the "
             "new frames' 24 latent channels (mean and spread) back to the first segment of the shot, before the upscale; "
-            "the low-res carry is corrected too, so colour / contrast drift cannot pile up segment after segment. "
-            "0 = off, 1 = full. Needs continue_lowres_prefix = native_lowres_carry. Do not use for a story whose colours "
-            "should change.\n只用于单一场景的长视频（动作复刻、长镜头）：每个续接段低清跑完、放大前，把新画面 24 个通道"
-            "的均值和幅度拉回本镜头第一段，低清接续数据也一起校正，颜色不会一段段越漂越深。0 = 关，1 = 全量。需要 "
-            "continue_lowres_prefix = native_lowres_carry。场景本该变色的叙事视频不要开。"})
+            "the low-res carry is corrected too, so colour / contrast drift cannot pile up segment after segment. 0 = "
+            "off, 1 = full. Needs continue_lowres_prefix = native_lowres_carry. Do not use for a story whose colours "
+            "should change."})
         # H3MD high-res anchor (v0.2.0), appended LAST; 0 = off (old keys)
         opt["hires_anchor"] = ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip":
             "ONE continuous scene only, together with lowres_anchor. The high-res result of each segment pins the next "
             "segment's high-res start, so a small colour / detail shift there also piles up (measured on a 3-minute take: "
             "saturation +8 %, sharpness -15 % with lowres_anchor alone). After each continued segment, the new high-res "
             "latent frames (not the kept overlap) get their 24 channels' mean and spread pulled back to the first segment "
-            "of the shot, before decode and before the next segment continues from it. 0 = off, 1 = full.\n"
-            "只用于单一场景的长视频，和 lowres_anchor 一起用：每个续接段的高清结果会钉住下一段的高清开头，细小的颜色、"
-            "清晰度变化也会一段段累积（3 分钟长镜头实测：只开 lowres_anchor 时饱和度 +8%、锐度 -15%）。开了以后，每个续接段"
-            "新生成的高清 latent（不含重叠部分）在解码前、下一段接续前，把 24 个通道的均值和幅度拉回本镜头第一段。0 = 关，1 = 全量。"})
+            "of the shot, before decode and before the next segment continues from it. 0 = off, 1 = full."})
         # Remake isolated low-res model, appended LAST (old workflows load; not connected = remake off / error if on)
         opt["remake_model"] = ("MODEL", {"tooltip":
             "Required when the plan has swapEngine: remake. Isolated MODEL for the LOW-res pass only. "
-            "viggle_remake_swap/edit_comfyui.safetensors are LoRA adapters, even under diffusion_models — "
-            "do not load them with a UNET/diffusion loader. Load fl2va, apply the LoRA with bypass "
-            "(Load LoRA Bypass, Model Only), connect that MODEL here. No Turbo, not the original low/high base. "
-            "Not connected: clear error, no silent fallback. High-res keeps high_res_model.\n"
-            "计划开启 swapEngine: remake 时必接：仅用于低清。viggle_remake_* 即使在 diffusion_models 里也是 LoRA，"
-            "不要用 UNET 加载；先加载 fl2va，再用 bypass LoRA 套上后接到这里。不要 Turbo、不要原底座。"
-            "不接则报错，不会回落原模型。高清仍用 high_res_model。"})
+            "viggle_remake_swap/edit_comfyui.safetensors are LoRA adapters, even under diffusion_models — do "
+            "not load them with a UNET/diffusion loader. Load fl2va, apply the LoRA with bypass (Load LoRA "
+            "Bypass, Model Only), connect that MODEL here. No Turbo, not the original low/high base. Not "
+            "connected: clear error, no silent fallback. High-res keeps high_res_model."})
         # v0.3 H3MD Control Panel, appended LAST: one box for "which segments" (empty / not connected = old widgets)
         opt["segments_to_run"] = ("STRING", {"default": "", "tooltip":
             "Type here or connect H3MD Control Panel. Empty: run everything (cached segments reused). '2' / '1-2' / '3, 6-7, 9': "
-            "generate only these this time (cached ones again too); missing earlier segments are generated as well. "
-            "Overrides rerun_segments / stop_after when not empty.\n直接填或接总控台。空 = 全部跑完（有缓存的直接用）；"
-            "填 2 / 1-2 / 3, 6-7, 9 = 这次只生成这几段（有缓存的也重新生成），前面缺的段一起生成。"})
+            "generate only these this time (cached ones again too); missing earlier segments are generated as well. Overrides "
+            "rerun_segments / stop_after when not empty."})
         # 0.6.5 live preview, appended LAST (old workflows load); display only: never part of a cache key
         opt["live_preview"] = (list(LP.MODES), {"default": LP.DEFAULT_MODE, "tooltip":
             "Watch each segment while it samples: from the step set below, the model's current guess of the finished "
             "segment plays as a short clip in the H3MD Live Preview window node (put one anywhere, no wires) and shows "
-            "as a strip of frames on this node (fast tiny decoder, not final quality, ~2 s per step). The run does "
-            "not wait - press Cancel if it goes wrong. low-res: the low-res pass only (recommended). "
-            "low-res + high-res: also the high-res steps (slower previews). off: no preview.\n"
-            "边跑边看：从下面设的那一步开始，每一步都把模型当前预测的成片解码，在 H3MD Live Preview 实时预览窗口节点里"
-            "循环播放（放在画布任何地方，不用连线），这个节点上也显示一排画面（小解码器，不是最终画质，每步约 2 秒）。"
-            "不会停下来等你，看到不对就点取消。low-res：只看低清（推荐）；low-res + high-res：高清每一步也看（预览更慢）；"
-            "off：关。"})
+            "as a strip of frames on this node (fast tiny decoder, not final quality, ~2 s per step). The run does not "
+            "wait - press Cancel if it goes wrong. low-res: the low-res pass only (recommended). low-res + high-res: "
+            "also the high-res steps (slower previews). off: no preview."})
         opt["live_preview_from_step"] = ("INT", {"default": LP.DEFAULT_FROM_STEP, "min": 1, "max": 100, "tooltip":
-            "First low-res step that is shown (the first steps are mostly noise). 1 = from the start.\n"
-            "低清从第几步开始显示（前几步基本是噪点）。1 = 从头显示。"})
+            "First low-res step that is shown (the first steps are mostly noise). 1 = from the start."})
         # hidden 'prompt' (no widget / no slot): only to warn when 'images' (now a placeholder) is used downstream
         # 0.6.6 redraw by seconds from the H3MD Control Panel, appended LAST (old workflows load).  Same writing and
         # rules as the H3MD Redraw node; used with seamless long video (window mode) only, ignored otherwise.
         opt["redraw"] = ("STRING", {"default": "", "tooltip": WIN.REDRAW_TIP + "\nSeamless long video (window mode) only; "
-                                    "ignored in segmented mode. 只在「无接缝长视频」下有用，分段模式下忽略。"})
+                                    "ignored in segmented mode."})
         return {"required": req, "optional": opt, "hidden": {"unique_id": "UNIQUE_ID", "prompt": "PROMPT"}}
 
     RETURN_TYPES = ("LATENT", "IMAGE", "AUDIO", "INT", "STRING", SS.SEGMENTS_TYPE)  # 'long video' appended LAST
@@ -910,8 +874,7 @@ class H3MDLoopSampler:
     CATEGORY = CATEGORY
     OUTPUT_TOOLTIPS = OUTPUT_TOOLTIPS   # one per output (latent, images, audio, frame_count, summary, long video)
     DESCRIPTION = ("Runs all segments of an H3MD plan: Encode -> Continue (final latent only; skipped for hard cuts) "
-                   "-> H3MD Sampler -> VRAM release, then joins them.\n\n" + OUTPUTS_NOTE_EN + "\n\n"
-                   + OUTPUTS_NOTE_ZH)
+                   "-> H3MD Sampler -> VRAM release, then joins them.\n\n" + OUTPUTS_NOTE_EN)
 
     def run(self, plan, clip, vae, audio_vae, low_res_model, sampler, sigmas, seed,
             ref_image_size="match", continue_audio=True, drift_strength=0.6,
@@ -928,8 +891,7 @@ class H3MDLoopSampler:
             if isinstance(plan, dict) and plan.get("windowMode"):
                 plan = WIN.redraw_plan(plan, redraw_text)
             else:   # segmented mode / multi-person swap: a time left in the box is not an error
-                LOG.info("%s redraw '%s' ignored: local redraw works with seamless long video (window mode) only. "
-                         "重画秒数只在「无接缝长视频」下有用，这次已忽略。", _TAG, redraw_text)
+                LOG.info("%s redraw '%s' ignored: local redraw works with seamless long video (window mode) only.", _TAG, redraw_text)
         if isinstance(plan, dict) and plan.get("windowMode"):   # window-exp: core context windows + H3MD additions
             low_res_model, high_res_model = WIN.wrap_models(plan["windowMode"], low_res_model, high_res_model)
         run_text = str(sampler_kwargs.pop("segments_to_run", "") or "").strip()   # v0.3 Control Panel box
@@ -943,12 +905,11 @@ class H3MDLoopSampler:
         selected = parse_segments(rerun_segments, len(segs))
         selected = [k for k in selected if k in indices]
         if str(rerun_segments or "").strip() and not selected:
-            raise ValueError(f"{_TAG} rerun_segments '{rerun_segments}' selects nothing within stop_after. "
-                             f"重跑段落 '{rerun_segments}' 不在本次运行范围内（stop_after）。")
+            raise ValueError(f"{_TAG} rerun_segments '{rerun_segments}' selects nothing within stop_after.")
         if selected and not (decode_output and cache_mode == "disk" and resume_from_cache):
             raise ValueError(f"{_TAG} rerun_segments needs decode_output on, cache_mode=disk and resume_from_cache "
-                             f"on (the other segments come from the cache). 重跑段落需要 decode_output 开、"
-                             f"cache_mode=disk、resume_from_cache 开（其余段从缓存取）。")
+                             "on (the other segments come from the cache). decode_output "
+                             "cache_mode=diskresume_from_cache")
         self._post = SEAM.post_options(sampler_kwargs)  # H3MD seam/refwindow hook (never reaches the sampler)
         self._seam = SEAM.SeamPost(self._post, plan)
         self._seam.boundary = True   # H3MD seam hook: the prefix is restored exactly (drift) -> measure at the boundary
@@ -958,8 +919,7 @@ class H3MDLoopSampler:
         _dc = sampler_kwargs.pop("depth_control", None)
         if _dc is None and DC.plan_uses_depth(plan, indices):   # 2026-10-30 ctlonly: no silent fallback
             raise ValueError(f"{_TAG} a video in the plan has 'depth' ticked but no H3MD Depth Control is connected to "
-                             f"'depth_control'. Connect it, or untick depth. 分镜里有视频勾了 depth，但 Loop 的 "
-                             f"depth_control 没接 H3MD Depth Control：请接上，或取消勾选 depth。")
+                             "'depth_control'. Connect it, or untick depth.")
         self._depth = DC.LoopDepth(_dc, plan)  # H3MD depth (never reaches the sampler)
         self._vram_release = str(sampler_kwargs.pop("vram_release", "deep") or "deep")      # H3MD memguard (not in keys)
         guard = str(sampler_kwargs.pop("slow_step_guard", "stop") or "stop")                 # H3MD memguard (not in keys)
@@ -972,7 +932,7 @@ class H3MDLoopSampler:
                 LOG.warning("%s '%s' was removed (it did not stop the drift): use lowres_anchor", _TAG, gone)
         if trial_low and run_text:   # 0.6.7 试镜 low-res only: the listed parts stop after the low-res pass
             self._trial_low = set(parse_segments(run_text, len(plan["segments"])))
-            LOG.info("%s 试镜 low-res only: parts %s stop after the low-res pass (saved as *_lowres; with seamless "
+            LOG.info("%s low-res only: parts %s stop after the low-res pass (saved as *_lowres; with seamless "
                      "long video the full run later reuses their low-res pass and only adds the high-res pass)",
                      _TAG, ", ".join(str(k + 1) for k in sorted(self._trial_low)))
         if self._anchor > 0 and continue_lowres_prefix != BETA:
@@ -1125,9 +1085,7 @@ class H3MDLoopSampler:
                 raise ValueError(f"{_TAG} rerun_segments: these segments are not usable from the cache "
                                  f"{cache.dir if cache is not None else ''}: {', '.join(missing)}. The plan's split or "
                                  f"length may have changed (keep the same total length and reference sizes), or the "
-                                 f"resume folder differs (same settings needed). 重跑段落：以下段无法从缓存取用："
-                                 f"{', '.join(missing)}。可能分镜拆段/长度变了（总长和参考图尺寸要保持不变），或设置"
-                                 f"不同导致缓存文件夹不同。")
+                                 f"resume folder differs (same settings needed).")
             for k in rerun:
                 nk = k + 1
                 if nk in indices and nk not in rerun and segs[nk]["overlapIn"] > 0:
@@ -1190,12 +1148,10 @@ class H3MDLoopSampler:
                 check_redraw_base(cache, k, man, seg, where)
                 if not C.same_base(man.get("base_model"), base_sig):   # 0.6.4
                     LOG.warning("%s %s: local redraw with another base model than the segment was rendered with - the "
-                                "redrawn seconds may not match the rest. 局部重绘用的底模和这一段原来的不一样，重画的"
-                                "部分可能和其余部分对不上。", _TAG, where)
+                                "redrawn seconds may not match the rest.", _TAG, where)
                 if base_key not in (man.get("key"), man.get("base_key")):
                     LOG.info("%s %s: local redraw: the prompt / pictures / reference media of this segment changed since "
-                             "it was rendered - the redrawn seconds %s use the new ones, the rest keeps the cached take. "
-                             "局部重绘：这一段的提示词 / 参考素材改过，只有重画的秒数用新的，其余保持原样。", _TAG, where,
+                             "it was rendered - the redrawn seconds %s use the new ones, the rest keeps the cached take.", _TAG, where,
                              redraw)
                 key = C._sha({"key": base_key, "redraw": redraw})
             elif redraw:
@@ -1218,8 +1174,7 @@ class H3MDLoopSampler:
                     and not redraw and cache.has(k, key)
                 if hit and not C.same_base((cache.manifest(k) or {}).get("base_model"), base_sig):
                     # 0.6.4: same plan, settings and LoRAs, but the base model was swapped since
-                    LOG.info("%s %s: the cached segment was made with another base model - rendering it again. "
-                             "这一段的缓存是用另一个底模跑的，重新生成。", _TAG, where)
+                    LOG.info("%s %s: the cached segment was made with another base model - rendering it again.", _TAG, where)
                     hit = False
             if hit and not rerun and beta and step + 1 < len(indices) and segs[indices[step + 1]]["overlapIn"] > 0 \
                     and not (cache.manifest(k) or {}).get("lowres"):

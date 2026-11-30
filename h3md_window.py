@@ -846,7 +846,7 @@ def install(handler, crop_guide: bool):
                 key = ("chain", tuple(tuple(w.index_list[::max(1, len(w.index_list) - 1)]) for w in windows), m)
                 if plan and key not in self._h3md_seen:
                     self._h3md_seen.add(key)
-                    LOG.info("%s 接续窗口 (chain): %s keep the previous window's result (pin %.2f), no averaging", _TAG,
+                    LOG.info("%s (chain): %s keep the previous window's result (pin %.2f), no averaging", _TAG,
                              ", ".join(f"w{wi + 1} latents {a}-{b}" for wi, a, b in plan), m)
                 result_out = []
                 for ci in range(len(conds)):
@@ -921,9 +921,7 @@ def core_windows_node():
         ver = comfyui_version()
         raise RuntimeError(
             f"{_TAG} Seamless long video (window mode, CCW) needs ComfyUI {MIN_COMFYUI} or newer: this ComfyUI ({ver}) "
-            f"has no core MiniMax H3 context windows. Update ComfyUI, or untick 'Seamless long video' on the Director. "
-            f"/ 无接缝长视频（窗口模式，CCW）需要 ComfyUI {MIN_COMFYUI} 或更新：当前 ComfyUI（{ver}）没有核心的 MiniMax H3 "
-            f"Context Windows。请更新 ComfyUI，或在导演台取消勾选「无接缝长视频」。") from e
+            "has no core MiniMax H3 context windows. Update ComfyUI, or untick 'Seamless long video' on the Director.") from e
     return MiniMaxH3ContextWindowsNode
 
 
@@ -945,7 +943,7 @@ def wrap_models(window_mode: dict, low, high):
         return low, high
     LOG.info("%s window mode: low-res windows %d / overlap %d%s, high-res windows %d / overlap %d frames, freenoise %s, "
              "crop guide %s", _TAG, wm["length"], wm["overlap"],
-             f" (接续窗口 chain, pin {wm['chainPin']:.2f})" if wm["chain"] else "", wm["highLength"], wm["highOverlap"],
+             f" (chain, pin {wm['chainPin']:.2f})" if wm["chain"] else "", wm["highLength"], wm["highOverlap"],
              wm["freenoise"], wm["cropGuide"])
     low = apply(low, wm["length"], wm["overlap"], "pyramid", wm["freenoise"], wm["cropGuide"], wm["chain"],
                 wm["chainPin"])
@@ -975,8 +973,8 @@ class H3MDContextWindows:
             "crop_guide_video": ("BOOLEAN", {"default": True,
                                              "tooltip": "Crop the timeline-aligned guide video (motion copy) to each window."}),
             "chain": ("BOOLEAN", {"default": True, "tooltip":
-                      "接续窗口: windows run in time order and a window's overlap takes the previous window's result "
-                      "(no averaging, no double images). For the low-res model; the Loop's window mode leaves the "
+                      "windows run in time order and a window's overlap takes the previous window's result (no "
+                      "averaging, no double images). For the low-res model; the Loop's window mode leaves the "
                       "high-res model averaged. Off = the core's averaging."}),
         }}
 
@@ -1017,14 +1015,12 @@ def parse_redraw(text: str, total_s: float | None = None):
             continue
         m = _RANGE.fullmatch(part)
         if not m:
-            raise ValueError(f"{_TAG} redraw: '{part}' is not a time range - write it like 4-8 or 1:12-1:15 (seconds). "
-                             f"局部重绘：'{part}' 看不懂，请写成 4-8 或 1:12-1:15（秒）。")
+            raise ValueError(f"{_TAG} redraw: '{part}' is not a time range - write it like 4-8 or 1:12-1:15 (seconds).")
         a, b = _seconds(m.group(1)), _seconds(m.group(2))
         if b <= a:
-            raise ValueError(f"{_TAG} redraw: '{part}' ends before it starts. 局部重绘：'{part}' 结束时间要晚于开始时间。")
+            raise ValueError(f"{_TAG} redraw: '{part}' ends before it starts.")
         if total_s is not None and a >= total_s:
-            raise ValueError(f"{_TAG} redraw: '{part}' starts after the video ends ({total_s:.2f} s). "
-                             f"局部重绘：'{part}' 超出视频长度（{total_s:.2f} 秒）。")
+            raise ValueError(f"{_TAG} redraw: '{part}' starts after the video ends ({total_s:.2f} s).")
         out.append([a, min(b, total_s) if total_s is not None else b])
     out.sort()
     merged = []
@@ -1047,9 +1043,7 @@ def plan_seconds(plan) -> float | None:
 REDRAW_TIP = ("Seconds of a FINISHED run to render again with a new seed, e.g. 4-8 or 4-8, 1:12-1:15 "
               "(time on the whole video). Everything else stays exactly as it was; the previous version is "
               "kept in the cache folder. Each run with this filled in tries a new seed; empty it (or bypass "
-              "the node) to keep the version you like.\n"
-              "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，"
-              "旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。")
+              "the node) to keep the version you like.")
 
 
 def redraw_plan(plan, redraw=""):
@@ -1059,9 +1053,8 @@ def redraw_plan(plan, redraw=""):
     if not ranges:
         return plan
     if not isinstance(plan, dict) or not plan.get("windowMode"):
-        raise ValueError(f"{_TAG} local redraw works with seamless long video only: tick '无接缝长视频' in the "
-                         f"Director (or bypass this node). 局部重绘只能用在无接缝长视频：在导演台勾上「无接缝长视频」"
-                         f"（或旁路这个节点）。")
+        raise ValueError(f"{_TAG} local redraw works with seamless long video only: tick 'Seamless long video' in the "
+                         "Director (or bypass this node).")
     out = copy.deepcopy(plan)
     wm = dict(out["windowMode"]) if isinstance(out["windowMode"], dict) else \
         dict(normalize_window_mode(out["windowMode"]) or {})
@@ -1089,8 +1082,7 @@ class H3MDRedraw:
     FUNCTION = "run"
     CATEGORY = "MiniMax H3/H3MD"
     DESCRIPTION = ("Local redraw for seamless long video (window mode): render chosen seconds of a finished run again. "
-                   "Between the Director and the Loop. 无接缝长视频的局部重绘：把跑完的片子里指定的几秒重画，接在导演台和 "
-                   "Loop 之间。")
+                   "Between the Director and the Loop.")
 
     def run(self, plan, redraw=""):
         return (redraw_plan(plan, redraw),)
@@ -1109,8 +1101,7 @@ class H3MDRedrawPreview:
             "plan": ("H3MD_PLAN",),
             "preview": ("BOOLEAN", {"default": False, "tooltip":
                         "Removed in 0.6.5 (ignored). Watch the run with the Loop's live preview instead; replace this "
-                        "node with H3MD Redraw.\n0.6.5 起已取消（不起作用）。跑的时候看 Loop 节点上的实时预览；请把这个节点"
-                        "换成 H3MD Redraw。"}),
+                        "node with H3MD Redraw."}),
             "redraw": ("STRING", {"default": "", "multiline": False, "tooltip": REDRAW_TIP}),
         }}
 
@@ -1118,13 +1109,12 @@ class H3MDRedrawPreview:
     RETURN_NAMES = ("plan",)
     FUNCTION = "run"
     CATEGORY = "MiniMax H3/H3MD"
-    DESCRIPTION = "Old node - use H3MD Redraw. 旧节点，请换成 H3MD Redraw。"
+    DESCRIPTION = "Old node - use H3MD Redraw."
 
     def run(self, plan, preview=False, redraw=""):
         if preview:
             LOG.warning("%s the low-res-only 'preview' switch was removed in 0.6.5 and is ignored: the run goes on into "
-                        "high-res, watch it on the Loop's live preview (replace this node with H3MD Redraw). 0.6.5 已"
-                        "取消「只跑低清」开关，这次照常跑完高清，跑的时候看 Loop 上的实时预览（请换成 H3MD Redraw 节点）。",
+                        "high-res, watch it on the Loop's live preview (replace this node with H3MD Redraw).",
                         _TAG)
         return (redraw_plan(plan, redraw),)
 
@@ -1132,5 +1122,5 @@ class H3MDRedrawPreview:
 NODE_CLASS_MAPPINGS = {"H3MDContextWindows": H3MDContextWindows, "H3MDRedraw": H3MDRedraw,
                        "H3MDRedrawPreview": H3MDRedrawPreview}
 NODE_DISPLAY_NAME_MAPPINGS = {"H3MDContextWindows": "H3MD Context Windows (window mode)",
-                              "H3MDRedraw": "H3MD Redraw 局部重绘",
+                              "H3MDRedraw": "H3MD Redraw",
                               "H3MDRedrawPreview": "H3MD Redraw / Preview (old - use H3MD Redraw)"}

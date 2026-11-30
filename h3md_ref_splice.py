@@ -817,39 +817,36 @@ def export(src_path: str, edit_text: str, folder: str, name: str, pictures: dict
 _EDIT_TIP = ("The edit, kept in step with the timeline above (you rarely type here). One line per item: "
              "'clip 4.0-6.0' (a move plays as in the source), 'gap 1.5: one move' (gap with no words = natural link; with words or over 2 s = "
              "its own text-only shot). Empty + Run = a draft cut where the motion pauses. Optional lines: style: / scene: / "
-             "sound: / music: / subject:. 剪辑内容，和上面的时间轴同步；空着运行 = 自动出草稿。")
+             "sound: / music: / subject:.")
 
 
 class H3MDRefSplice:
     @classmethod
     def INPUT_TYPES(cls):
         pics = {f"picture_{i}": ("IMAGE", {"tooltip": f"Character picture {i}: drag a line from it to the person it "
-                                                      f"replaces on the cast panel (default: picture 1 = first "
-                                                      f"person to appear). 角色图{i}。"}) for i in range(1, 6)}
+                                                      "replaces on the cast panel (default: picture 1 = first "
+                                                      "person to appear)."}) for i in range(1, 6)}
         return {"required": {
-            "video": ("VIDEO", {"tooltip": "The reference video: connect a Load Video node and drag the file in. "
-                                           "参考视频：接「加载视频」，把文件拖进去。"}),
+            "video": ("VIDEO", {"tooltip": "The reference video: connect a Load Video node and drag the file in."}),
             "edit": ("STRING", {"multiline": True, "default": "", "tooltip": _EDIT_TIP}),
             "mapping": ("STRING", {"multiline": True, "default": "", "tooltip":
                         "Who becomes whom, written by the cast panel (picture 1 -> person 3). Empty = automatic: "
-                        "picture 1 = first person to appear. 由人物面板写入；空 = 自动。"}),
+                        "picture 1 = first person to appear."}),
             "filename_prefix": ("STRING", {"default": "H3MD_plans/ref_splice", "tooltip":
                                 "Where the plan package goes, like ComfyUI's save nodes: inside the output folder "
-                                "(default output/H3MD_plans/ref_splice_<date>_<NNN>.zip), or an absolute path. "
-                                "计划包存放位置：默认在 output 里。"}),
+                                "(default output/H3MD_plans/ref_splice_<date>_<NNN>.zip), or an absolute path."}),
         }, "optional": pics}
 
     RETURN_TYPES = ("STRING", "STRING", "VIDEO")
     RETURN_NAMES = ("package", "report", "video")
     OUTPUT_TOOLTIPS = ("Path of the plan package (.zip) for the H3MD Director.", "What was made.",
                        "The spliced video itself (transitions = dissolves): connect ComfyUI's Save Video to keep the "
-                       "edit as a finished file without H3. 拼好的视频：接 Save Video 直接存成成品。")
+                       "edit as a finished file without H3.")
     FUNCTION = "run"
     OUTPUT_NODE = True
     CATEGORY = CATEGORY
     DESCRIPTION = ("Cut moves out of one reference video, put them in any order with short transitions, choose who "
-                   "your character pictures replace, preview, and get a plan package for the H3MD Director. "
-                   "从一条参考视频里剪出动作、自由排序加过渡、指定角色图换谁，预览后得到导演台计划包。")
+                   "your character pictures replace, preview, and get a plan package for the H3MD Director.")
 
     def run(self, video, edit, mapping, filename_prefix, **pics):
         import folder_paths

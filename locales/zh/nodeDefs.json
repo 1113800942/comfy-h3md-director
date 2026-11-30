@@ -1,0 +1,364 @@
+{
+  "H3MDChunkFeedForward": {
+    "display_name": "H3MD 前馈分块（省显存）",
+    "description": "降低 MiniMax H3 的显存峰值：每个模块的前馈按 token 分块计算，结果和不分块一样。已内置在 H3MD 里（方法来自 KJNodes 的 MiniMax H3 Chunk FeedForward，GPL-3.0），不用另装 KJNodes。",
+    "inputs": {
+      "chunks": {
+        "tooltip": "前馈分几块算：越多显存峰值越低、略慢；1 = 不分。"
+      },
+      "seq_threshold": {
+        "tooltip": "超过这么多 token 才分块。"
+      }
+    }
+  },
+  "H3MDContextWindows": {
+    "inputs": {
+      "chain": {
+        "tooltip": "接续窗口：窗口按时间顺序跑，每个窗口的重叠部分直接用上一个窗口的结果（不做平均，不会出重影）。用于低清模型；Loop 的窗口模式下高清模型仍然平均。关 = 内核的平均方式。"
+      }
+    }
+  },
+  "H3MDControlPanel": {
+    "display_name": "H3MD 总控台",
+    "description": "H3MD 总控台：分辨率、帧率 / 插帧、修脸、种子、重画（要重新生成的秒数）、试镜（只跑哪几段）、风格（均衡 / 高动态 / 动作复刻 / 多人互换），以及低清和高清 LoRA 列表，都在一个地方。",
+    "inputs": {
+      "width": {
+        "tooltip": "视频宽度。"
+      },
+      "height": {
+        "tooltip": "视频高度。"
+      },
+      "interpolate": {
+        "tooltip": "关（默认）：按 H3 的 24 帧保存；开：插帧到下面的帧数（已内置，不用另装插件）。"
+      },
+      "fps": {
+        "tooltip": "插帧开时的目标帧数。"
+      },
+      "face_refine": {
+        "tooltip": "关（默认）；开：保存时修脸。需要的东西都已内置，不用另装插件；VOSR 2.0 模型（约 7 GB）在第一次用时自动下载，下载不了就不修脸、照常保存。"
+      },
+      "seed": {
+        "tooltip": "种子：固定或随机。"
+      },
+      "segments_to_run": {
+        "tooltip": "试镜：空 = 出整片（有缓存的直接用）；填 2 / 1-2 / 3, 6-7 = 只跑这几段。开了无接缝长视频时，段 = 框下面那排按钮（写着哪几个镜头、几秒到几秒），点一下就填好；没开时 = 分段。框里的值会保留（橙色提示），出整片请清空。"
+      },
+      "style": {
+        "tooltip": "均衡：剧情、走路、跳舞 · 高动态：打斗、枪战 · 动作复刻：舞蹈 / 动作迁移 · 多人互换：低清走 Remake 换人路线，需要在 Loop 上接 remake_model（不会自动连）。除多人互换外都会换成推荐的 LoRA；多人互换保留现在的 LoRA 列表（不带语义桥：要用的话把工作流里的语义桥节点取消旁路）。"
+      },
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      },
+      "trial_low_only": {
+        "tooltip": "不勾（默认）：试镜的段低清、高清都跑；勾上：只跑低清就停（快速看一眼，存成 *_lowres）。开着无接缝长视频时，之后出整片会直接接着用这次的低清结果，只补跑高清。"
+      }
+    }
+  },
+  "H3MDInitialPlan": {
+    "description": "H3MD 初始计划（Advance）：点节点上的按钮，就把给 AI 用的初始计划——每一段自己的素材和开着的 LoRA——存成一个 zip，放在 output/H3MD_plans，显示完整路径和复制按钮。不用运行工作流。",
+    "inputs": {
+      "name": {
+        "tooltip": "包名（英文、不带空格）。"
+      }
+    }
+  },
+  "H3MDKeyframePrepare": {
+    "inputs": {
+      "video": {
+        "tooltip": "没接加载视频时才用：原片在 input 里的路径。"
+      },
+      "mapping": {
+        "tooltip": "留空 = 自动（推荐）：图1给片子里第一个出现的人，图2给下一个，以此类推；一旦给了，这个人走到哪都用这张图，图不够的人保持原样。想自己挑：跑一次后点下面按钮上的人（先点的 = 图1……）再跑一次（跟踪结果会复用），或者写「图1换3号」。"
+      },
+      "people_at_start": {
+        "tooltip": "可选：演员表里每人一行（#1、#2…… = 第一次出现的顺序），写他现在的样子（例如「穿红色短上衣、深棕色卷发的女人」）。帮 Remake 提示词保住其他人。"
+      },
+      "max_gap_s": {
+        "tooltip": "0（默认）= 只在画面需要时放关键帧：开头、硬切、有人进来或回来、人换位置，每人一张大而清楚的。填数字 = 另外保证两张关键帧之间不超过这么多秒（用于容易漂的长段落）。"
+      },
+      "picture_1": {
+        "tooltip": "角色图1：这个人要换成的样子。"
+      },
+      "picture_2": {
+        "tooltip": "角色图2：这个人要换成的样子。"
+      },
+      "picture_3": {
+        "tooltip": "角色图3：这个人要换成的样子。"
+      },
+      "picture_4": {
+        "tooltip": "角色图4：这个人要换成的样子。"
+      },
+      "picture_5": {
+        "tooltip": "角色图5：这个人要换成的样子。"
+      },
+      "source_video": {
+        "tooltip": "原片：接「加载视频」节点，把视频拖进去。"
+      },
+      "start_s": {
+        "tooltip": "只换这一秒之后的部分。"
+      },
+      "end_s": {
+        "tooltip": "到这一秒（0 = 片尾）。"
+      }
+    }
+  },
+  "H3MDLivePreviewWindow": {
+    "display_name": "H3MD 实时预览",
+    "description": "跑的时候显示 H3MD Loop 的实时预览：放在画布任何地方都行（Loop 在子图里也行），不用连线。设置在 H3MD Loop Options 的 live_preview / live_preview_from_step。"
+  },
+  "H3MDLoopOptions": {
+    "inputs": {
+      "lowres_anchor": {
+        "tooltip": "只用于单一场景的长视频（动作复刻、长镜头）：每个续接段低清跑完、放大前，把新画面 24 个通道的均值和幅度拉回本镜头第一段，低清接续数据也一起校正，颜色不会一段段越漂越深。0 = 关，1 = 全量。需要 continue_lowres_prefix = native_lowres_carry。场景本该变色的叙事视频不要开。"
+      },
+      "hires_anchor": {
+        "tooltip": "只用于单一场景的长视频，和 lowres_anchor 一起用：每个续接段的高清结果会钉住下一段的高清开头，细小的颜色、清晰度变化也会一段段累积（3 分钟长镜头实测：只开 lowres_anchor 时饱和度 +8%、锐度 -15%）。开了以后，每个续接段新生成的高清 latent（不含重叠部分）在解码前、下一段接续前，把 24 个通道的均值和幅度拉回本镜头第一段。0 = 关，1 = 全量。"
+      },
+      "live_preview": {
+        "tooltip": "边跑边看：从下面设的那一步开始，每一步都把模型当前预测的成片解码，在 H3MD Live Preview 实时预览窗口节点里循环播放（放在画布任何地方，不用连线），这个节点上也显示一排画面（小解码器，不是最终画质，每步约 2 秒）。不会停下来等你，看到不对就点取消。low-res：只看低清（推荐）；low-res + high-res：高清每一步也看（预览更慢）；off：关。"
+      },
+      "live_preview_from_step": {
+        "tooltip": "低清从第几步开始显示（前几步基本是噪点）。1 = 从头显示。"
+      }
+    }
+  },
+  "H3MDLoopSampler": {
+    "description": "按 H3MD 计划跑完所有段：编码 → 接续（只接最后的 latent；硬切不接）→ H3MD 采样 → 释放显存，最后拼起来。\n\n输出说明：只有 'long video' → H3MD Save Video Interp 是按有限显存/内存设计的（从磁盘缓存一段一段流式处理）。'latent' 和 'audio' 也可以接到别的节点做放大或自定义处理；'images' 只是 64x64 占位图。大/长视频走 latent / 解码图片 / audio 这些路径不保证显存/内存不爆。",
+    "inputs": {
+      "rerun_segments": {
+        "tooltip": "只重跑这些段（从 1 数，和日志一致）：如 3、4-6、8-10, 13-14。留空 = 正常跑。需要打开 resume_from_cache，其余段都要在缓存里。每块开头接上一段结尾，结尾锁到下一段的旧开头，其余段不重跑；旧文件挪到 _replaced_<时间> 留底。"
+      },
+      "stop_after": {
+        "tooltip": "只跑到第 N 段为止（0 = 全部）。短测试填 1 = 只跑第 1 段；之后改回 0，已跑的段从缓存取。"
+      },
+      "rerun_new_seed": {
+        "tooltip": "重跑的段用新的随机种子（记进日志和缓存），提示词和参考图不变也能抽到不同结果。关：用原种子。"
+      },
+      "semantic_bridge": {
+        "tooltip": "可选语义桥：H3MD 语义桥节点、总控台，或 T8 的语义桥「模型与设置 / 多桥组合」节点。不接 = 关。"
+      },
+      "lowres_anchor": {
+        "tooltip": "只用于单一场景的长视频（动作复刻、长镜头）：每个续接段低清跑完、放大前，把新画面 24 个通道的均值和幅度拉回本镜头第一段，低清接续数据也一起校正，颜色不会一段段越漂越深。0 = 关，1 = 全量。需要 continue_lowres_prefix = native_lowres_carry。场景本该变色的叙事视频不要开。"
+      },
+      "hires_anchor": {
+        "tooltip": "只用于单一场景的长视频，和 lowres_anchor 一起用：每个续接段的高清结果会钉住下一段的高清开头，细小的颜色、清晰度变化也会一段段累积（3 分钟长镜头实测：只开 lowres_anchor 时饱和度 +8%、锐度 -15%）。开了以后，每个续接段新生成的高清 latent（不含重叠部分）在解码前、下一段接续前，把 24 个通道的均值和幅度拉回本镜头第一段。0 = 关，1 = 全量。"
+      },
+      "remake_model": {
+        "tooltip": "计划开启 swapEngine: remake 时必接：仅用于低清。viggle_remake_* 即使在 diffusion_models 里也是 LoRA，不要用 UNET 加载；先加载 fl2va，再用 bypass LoRA 套上后接到这里。不要 Turbo、不要原底座。不接则报错，不会回落原模型。高清仍用 high_res_model。"
+      },
+      "segments_to_run": {
+        "tooltip": "直接填或接总控台。空 = 全部跑完（有缓存的直接用）；填 2 / 1-2 / 3, 6-7, 9 = 这次只生成这几段（有缓存的也重新生成），前面缺的段一起生成。"
+      },
+      "live_preview": {
+        "tooltip": "边跑边看：从下面设的那一步开始，每一步都把模型当前预测的成片解码，在 H3MD Live Preview 实时预览窗口节点里循环播放（放在画布任何地方，不用连线），这个节点上也显示一排画面（小解码器，不是最终画质，每步约 2 秒）。不会停下来等你，看到不对就点取消。low-res：只看低清（推荐）；low-res + high-res：高清每一步也看（预览更慢）；off：关。"
+      },
+      "live_preview_from_step": {
+        "tooltip": "低清从第几步开始显示（前几步基本是噪点）。1 = 从头显示。"
+      },
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "拼好的音视频 latent，可接外部节点（如 Hyper-VAE / VAE 解码 → VHS Video Combine）放大或自定义处理；长视频整段解码可能爆显存/内存。"
+      },
+      "1": {
+        "tooltip": "只是占位图（64x64），不是视频；要画面帧请在外部解码 'latent'，或用 'long video' → H3MD Save Video Interp 出片。"
+      },
+      "2": {
+        "tooltip": "整段拼好的音频，可接外部节点自定义处理；大/长视频不保证不爆内存。"
+      },
+      "5": {
+        "tooltip": "接 H3MD Save Video Interp：唯一按有限显存/内存设计的出片路径。"
+      }
+    }
+  },
+  "H3MDLoopSampler2": {
+    "description": "按 H3MD 计划跑完所有段（和旧版 H3MD Loop Sampler 算法一样）。高级开关接 H3MD Loop Options，语义桥接 H3MD Semantic Bridge。\n\n输出说明：只有 'long video' → H3MD Save Video Interp 是按有限显存/内存设计的（从磁盘缓存一段一段流式处理）。'latent' 和 'audio' 也可以接到别的节点做放大或自定义处理；'images' 只是 64x64 占位图。大/长视频走 latent / 解码图片 / audio 这些路径不保证显存/内存不爆。",
+    "inputs": {
+      "rerun_segments": {
+        "tooltip": "只重跑这些段（从 1 数，和日志一致）：如 3、4-6、8-10, 13-14。留空 = 正常跑。需要打开 resume_from_cache，其余段都要在缓存里。每块开头接上一段结尾，结尾锁到下一段的旧开头，其余段不重跑；旧文件挪到 _replaced_<时间> 留底。"
+      },
+      "stop_after": {
+        "tooltip": "只跑到第 N 段为止（0 = 全部）。短测试填 1 = 只跑第 1 段；之后改回 0，已跑的段从缓存取。"
+      },
+      "rerun_new_seed": {
+        "tooltip": "重跑的段用新的随机种子（记进日志和缓存），提示词和参考图不变也能抽到不同结果。关：用原种子。"
+      },
+      "semantic_bridge": {
+        "tooltip": "可选语义桥：H3MD 语义桥节点、总控台，或 T8 的语义桥「模型与设置 / 多桥组合」节点。不接 = 关。"
+      },
+      "remake_model": {
+        "tooltip": "计划开启 swapEngine: remake 时必接：仅用于低清。viggle_remake_* 即使在 diffusion_models 里也是 LoRA，不要用 UNET 加载；先加载 fl2va，再用 bypass LoRA 套上后接到这里。不要 Turbo、不要原底座。不接则报错，不会回落原模型。高清仍用 high_res_model。"
+      },
+      "segments_to_run": {
+        "tooltip": "直接填或接总控台。空 = 全部跑完（有缓存的直接用）；填 2 / 1-2 / 3, 6-7, 9 = 这次只生成这几段（有缓存的也重新生成），前面缺的段一起生成。"
+      },
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "拼好的音视频 latent，可接外部节点（如 Hyper-VAE / VAE 解码 → VHS Video Combine）放大或自定义处理；长视频整段解码可能爆显存/内存。"
+      },
+      "1": {
+        "tooltip": "只是占位图（64x64），不是视频；要画面帧请在外部解码 'latent'，或用 'long video' → H3MD Save Video Interp 出片。"
+      },
+      "2": {
+        "tooltip": "整段拼好的音频，可接外部节点自定义处理；大/长视频不保证不爆内存。"
+      },
+      "5": {
+        "tooltip": "接 H3MD Save Video Interp：唯一按有限显存/内存设计的出片路径。"
+      }
+    }
+  },
+  "H3MDLoopSamplerRefMod": {
+    "inputs": {
+      "rerun_segments": {
+        "tooltip": "只重跑这些段（从 1 数，和日志一致）：如 3、4-6、8-10, 13-14。留空 = 正常跑。需要打开 resume_from_cache，其余段都要在缓存里。每块开头接上一段结尾，结尾锁到下一段的旧开头，其余段不重跑；旧文件挪到 _replaced_<时间> 留底。"
+      },
+      "stop_after": {
+        "tooltip": "只跑到第 N 段为止（0 = 全部）。短测试填 1 = 只跑第 1 段；之后改回 0，已跑的段从缓存取。"
+      },
+      "rerun_new_seed": {
+        "tooltip": "重跑的段用新的随机种子（记进日志和缓存），提示词和参考图不变也能抽到不同结果。关：用原种子。"
+      },
+      "semantic_bridge": {
+        "tooltip": "可选语义桥：H3MD 语义桥节点、总控台，或 T8 的语义桥「模型与设置 / 多桥组合」节点。不接 = 关。"
+      },
+      "remake_model": {
+        "tooltip": "计划开启 swapEngine: remake 时必接：仅用于低清。viggle_remake_* 即使在 diffusion_models 里也是 LoRA，不要用 UNET 加载；先加载 fl2va，再用 bypass LoRA 套上后接到这里。不要 Turbo、不要原底座。不接则报错，不会回落原模型。高清仍用 high_res_model。"
+      },
+      "segments_to_run": {
+        "tooltip": "直接填或接总控台。空 = 全部跑完（有缓存的直接用）；填 2 / 1-2 / 3, 6-7, 9 = 这次只生成这几段（有缓存的也重新生成），前面缺的段一起生成。"
+      },
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      }
+    },
+    "outputs": {
+      "0": {
+        "tooltip": "拼好的音视频 latent，可接外部节点（如 Hyper-VAE / VAE 解码 → VHS Video Combine）放大或自定义处理；长视频整段解码可能爆显存/内存。"
+      },
+      "1": {
+        "tooltip": "只是占位图（64x64），不是视频；要画面帧请在外部解码 'latent'，或用 'long video' → H3MD Save Video Interp 出片。"
+      },
+      "2": {
+        "tooltip": "整段拼好的音频，可接外部节点自定义处理；大/长视频不保证不爆内存。"
+      },
+      "5": {
+        "tooltip": "接 H3MD Save Video Interp：唯一按有限显存/内存设计的出片路径。"
+      }
+    }
+  },
+  "H3MDRedraw": {
+    "display_name": "H3MD 局部重绘",
+    "description": "无接缝长视频的局部重绘：把跑完的片子里指定的几秒重画，接在导演台和 Loop 之间。",
+    "inputs": {
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      }
+    }
+  },
+  "H3MDRedrawPreview": {
+    "description": "旧节点，请换成 H3MD Redraw。",
+    "inputs": {
+      "preview": {
+        "tooltip": "0.6.5 起已取消（不起作用）。跑的时候看 Loop 节点上的实时预览；请把这个节点换成 H3MD Redraw。"
+      },
+      "redraw": {
+        "tooltip": "已经跑完的片子里要重画的秒数（整条片子的时间），如 4-8 或 4-8, 1:12-1:15。其他部分一帧不变，旧版本留在缓存文件夹里。填着就每跑一次换一个种子重画；满意了清空（或旁路这个节点）就保留当前版本。"
+      }
+    }
+  },
+  "H3MDRefSplice": {
+    "description": "从一条参考视频里剪出动作、自由排序加短过渡、指定角色图换谁，预览后得到导演台计划包。",
+    "inputs": {
+      "video": {
+        "tooltip": "参考视频：接「加载视频」，把文件拖进去。"
+      },
+      "edit": {
+        "tooltip": "剪辑内容，和上面的时间轴同步；空着运行 = 自动出草稿。"
+      },
+      "mapping": {
+        "tooltip": "由人物面板写入；空 = 自动。"
+      },
+      "filename_prefix": {
+        "tooltip": "计划包存放位置：默认在 output 里。"
+      },
+      "picture_1": {
+        "tooltip": "角色图1。"
+      },
+      "picture_2": {
+        "tooltip": "角色图2。"
+      },
+      "picture_3": {
+        "tooltip": "角色图3。"
+      },
+      "picture_4": {
+        "tooltip": "角色图4。"
+      },
+      "picture_5": {
+        "tooltip": "角色图5。"
+      }
+    },
+    "outputs": {
+      "2": {
+        "tooltip": "拼好的视频：接 Save Video 直接存成成品。"
+      }
+    }
+  },
+  "H3MDSageAttention": {
+    "display_name": "H3MD Sage Attention 加速（有就用）",
+    "description": "MiniMax H3 的 SageAttention（更快、更省显存）：需要 ComfyUI-KJNodes 和 sageattention 包。没有的话这个节点什么都不做——不报错，只是更吃显存、更慢。"
+  },
+  "H3MDSaveVideoFaceRefineInterp": {
+    "inputs": {
+      "detector": {
+        "tooltip": "人脸检测模型。face_yolov8n_v2.pt 已内置在 H3MD 里，不用装任何东西、不用下载；models/ultralytics/bbox 里的其他文件需要装 ultralytics。none = 不修脸。"
+      },
+      "vosr2_model": {
+        "tooltip": "可以不接（默认）：用 H3MD 内置的 VOSR 2.0，不用装别的插件，模型（约 7 GB）在第一次修脸时自动下载。也可以接自己的 VOSR2 加载器。"
+      },
+      "drift_correct": {
+        "tooltip": "auto：保存时把一段段累积的漂移（饱和度变高、画面变软）拉回来。硬切换新参照；同一镜头里亮度、色调或构图明显变了的段（天黑、换地方、有人进来）不调，并成为新参照；1-2 段的短镜头不动。缓存不变：关掉再存一次就能对比。每段的判断写在 <视频>_drift.json。"
+      },
+      "drift_strength": {
+        "tooltip": "校正力度。"
+      }
+    }
+  },
+  "H3MDSaveVideoInterp": {
+    "inputs": {
+      "drift_correct": {
+        "tooltip": "auto：保存时把一段段累积的漂移（饱和度变高、画面变软）拉回来。硬切换新参照；同一镜头里亮度、色调或构图明显变了的段（天黑、换地方、有人进来）不调，并成为新参照；1-2 段的短镜头不动。缓存不变：关掉再存一次就能对比。每段的判断写在 <视频>_drift.json。"
+      },
+      "drift_strength": {
+        "tooltip": "校正力度。"
+      }
+    }
+  },
+  "H3MDSigmaRefiner": {
+    "display_name": "H3MD Sigma 末段加步",
+    "description": "在采样末段（低噪声段）多加几步，细节更足；算法同 YCNodes 的 H3 Sigma Refiner，已内置。",
+    "inputs": {
+      "sigmas": {
+        "tooltip": "要加细的 sigma 序列。"
+      },
+      "extra_steps": {
+        "tooltip": "在低噪声段多加几步（0 = 不改）。"
+      },
+      "start_at_sigma": {
+        "tooltip": "从第一个不大于这个值的 sigma 开始加细。"
+      },
+      "end_at_sigma": {
+        "tooltip": "加细到哪个 sigma 为止（一般 0）。"
+      },
+      "spacing": {
+        "tooltip": "步子的分布方式。"
+      }
+    }
+  }
+}
