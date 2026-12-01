@@ -6,6 +6,9 @@
 import { app } from "../../scripts/app.js";
 import { api } from "../../scripts/api.js";
 import { L, onLocaleChange } from "./h3md_i18n.js";
+import { pickLora } from "./h3md_lora_pick.js";
+import { fillMissingMedia, saveBlob, dispositionName } from "./h3md_plan_download.js";
+import { readZipIndex, readZipText } from "./h3md_zip.js";
 
 export const ADVANCE_CLASS = "H3MDDirectorAdvance";
 const PASSES = ["low", "high"];
@@ -194,6 +197,22 @@ export function renderShotLoras(editor, s, i, h) {
       onchange: (e) => { if (e.target.value) { addRow(s, w, e.target.value, film); editor.commit(); } } },
       h("option", { value: "" }, L("+ add LoRA", "+ 加 LoRA")));
     installedLoras().then((names) => {
+      if (!names.length) {
+        // 0.6.91: no LoRA list from the server (RunningHub and other clouds): the platform's LoRA library (or a typed
+        // file name) instead of an empty dropdown
+        const hidden = rows.filter((r) => r.hidden).map((r) => r.lora);
+        add.replaceWith(h("button", { title: L("add a LoRA to this shot only: choose it from the LoRA library", "只给这个镜头加：从 LoRA 库里选"),
+          onclick: async () => {
+            const nm = await pickLora("");
+            if (nm) { addRow(s, w, nm, filmTable()); editor.commit(); }
+          } }, L("+ add LoRA", "+ 加 LoRA")));
+        // a film LoRA taken off this shot stays reachable without a list
+        for (const nm of hidden) {
+          tb.after(h("button", { class: "hint", title: L("put it back on this shot", "放回这个镜头"),
+            onclick: () => { addRow(s, w, nm, filmTable()); editor.commit(); } }, L(`+ ${nm}`, `+ ${nm}`)));
+        }
+        return;
+      }
       const have = new Set(rows.filter((r) => !r.hidden).map((r) => r.lora));
       for (const nm of names) if (!have.has(nm)) add.append(h("option", { value: nm }, nm));
     });
@@ -216,11 +235,40 @@ export async function exportInitialPlan(editor, name) {
       .map((r) => ({ lora: r.lora, strength: r.value }))])),
     changes: s.loras || null,
   }));
-  const body = { name: name || "H3MD", globalPrompt: plan.globalPrompt || "", plan, blocks };
+  // 0.6.91: download: true -> the zip comes back in the answer and the browser saves it (on RunningHub the copy saved
+  // on the server stays on a machine the user cannot reach); media the server could not see are added from the
+  // user's own storage first
+  const body = { name: name || "H3MD", globalPrompt: plan.globalPrompt || "", plan, blocks, download: true };
   const res = await api.fetchApi("/h3md/block_lora/initial_plan", { method: "POST", body: JSON.stringify(body) });
-  const j = await res.json();
-  if (!res.ok || j.error) throw new Error(j.error || res.statusText);
-  return j;   // {path, unknown_triggers, not_packed, missing}
+  const ctype = res.headers.get("Content-Type") || "";
+  if (!res.ok || !ctype.includes("zip")) {   // an error, or an older backend that only saves on the server
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || j.error) throw new Error(j.error || res.statusText);
+    return j;   // {path, unknown_triggers, not_packed, missing}
+  }
+  const zip = await res.blob();
+  const fileName = dispositionName(res, `INIT_${body.name}.zip`);
+  let j = {};
+  try { j = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(res.headers.get("X-H3MD-Info") || ""), (c) => c.charCodeAt(0)))); }
+  catch { /* header removed on the way: worked out from the package below */ }
+  const filled = await fillMissingMedia(zip);
+  if (!j.path) j = { path: fileName, ...(await infoFromZip(filled.blob)) };
+  j.not_packed = (j.not_packed || filled.stillMissing).filter((f) => !filled.added.includes(f));
+  j.added = filled.added;
+  j.downloaded = fileName;
+  saveBlob(filled.blob, fileName);
+  return j;   // {path, downloaded, added, unknown_triggers, not_packed, missing}
+}
+
+async function infoFromZip(blob) {
+  const index = await readZipIndex(blob);
+  const ent = index.find((e) => e.name === "initial_plan.json");
+  const ini = ent ? JSON.parse(await readZipText(blob, ent)) : {};
+  const info = ini.loraInfo || {};
+  return {
+    unknown_triggers: Object.keys(info).filter((n) => !info[n]?.trigger && !info[n]?.missing).sort(),
+    missing: Object.keys(info).filter((n) => info[n]?.missing).sort(),
+  };
 }
 
 // ------------------------------------------------------------------ H3MD Initial Plan node (like the keyframe export)
@@ -259,7 +307,7 @@ function mountInitialPlan(node) {
     try { await navigator.clipboard.writeText(text); return true; } catch { /* no clipboard permission: fall back */ }
     try { pathBox.focus(); pathBox.select(); return document.execCommand("copy"); } catch { return false; }
   };
-  const go = el("button", { style: { padding: "5px", fontWeight: "bold" }, title: L("saves the package and copies its full path", "保存计划包，并把完整路径复制好"), onclick: async () => {
+  const go = el("button", { style: { padding: "5px", fontWeight: "bold" }, title: L("saves the package, downloads it to your computer and copies its full path", "保存计划包、下载到你的电脑，并把完整路径复制好"), onclick: async () => {
     const dir = linkedDirector(node);
     if (!dir) { shown = true; msg.textContent = L("No Advance Director found: connect its plan output to this node.", "找不到 Advance 导演台：把它的 plan 输出连到这个节点。"); return; }
     const name = node.widgets?.find((w) => w.name === "name")?.value || "H3MD";
@@ -268,8 +316,15 @@ function mountInitialPlan(node) {
       const j = await exportInitialPlan(dir.__h3md, name);
       pathBox.value = j.path;
       const copied = await copyPath(j.path);
-      const lines = [copied ? L("Saved, and the path is copied - paste it to your AI.", "已保存，路径已复制，直接粘贴给 AI。")
-        : L("Saved - copy the path above and give the zip to your AI.", "已保存，复制上面的路径，把 zip 交给 AI。")];
+      const lines = j.downloaded
+        // 0.6.91: the package is also a browser download (on a cloud platform that copy is the one to use)
+        ? [L(`Downloaded ${j.downloaded} (your browser's download folder) - give that zip to your AI.`,
+            `已下载 ${j.downloaded}（浏览器的下载文件夹），把这个 zip 交给 AI。`),
+          copied ? L("On your own computer the path above is copied too (same package).", "在自己电脑上跑时，上面的路径也已复制（同一个包）。") : null]
+          .filter(Boolean)
+        : [copied ? L("Saved, and the path is copied - paste it to your AI.", "已保存，路径已复制，直接粘贴给 AI。")
+          : L("Saved - copy the path above and give the zip to your AI.", "已保存，复制上面的路径，把 zip 交给 AI。")];
+      if ((j.added || []).length) lines.push(L(`Media added from your uploads: ${j.added.length}`, `从你上传的素材里补进了 ${j.added.length} 个`));
       if ((j.unknown_triggers || []).length) lines.push(L("No trigger words found on this computer (the AI looks them up or asks you): ", "本机没找到触发词（AI 会去查或问你）：") + j.unknown_triggers.join(", "));
       if ((j.not_packed || []).length) lines.push(L("Media not found: ", "没找到的素材：") + j.not_packed.join(", "));
       if ((j.missing || []).length) lines.push(L("Not installed in models/loras: ", "models/loras 里没有：") + j.missing.join(", "));

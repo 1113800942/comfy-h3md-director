@@ -408,8 +408,10 @@ def save_initial_plan(body: dict) -> dict:
     LOG.info("%s initial plan saved: %s (%d blocks, %d LoRAs on, %d without trigger words found locally%s)", _TAG,
              path, len(initial["blocks"]), len(info), len(unknown),
              f"; media not found: {not_packed}" if not_packed else "")
+    # 0.6.91: the zip also goes back to the page (a browser download): on RunningHub the file saved here stays on a
+    # machine the user cannot reach
     return {"path": path, "unknown_triggers": unknown, "not_packed": not_packed,
-            "missing": sorted(nm for nm, v in info.items() if v.get("missing"))}
+            "missing": sorted(nm for nm, v in info.items() if v.get("missing")), "_data": buf.getvalue()}
 
 
 def register_routes() -> bool:
@@ -428,7 +430,17 @@ def register_routes() -> bool:
             if not isinstance(body, dict):
                 return web.json_response({"error": "body must be a JSON object"}, status=400)
             res = await asyncio.get_running_loop().run_in_executor(None, lambda: save_initial_plan(body))
-            return web.json_response(res)
+            data = res.pop("_data", None)
+            if not body.get("download") or data is None:   # old page: the JSON answer as before
+                return web.json_response(res)
+            # 0.6.91: the zip itself, the result as base64 JSON in a header (ASCII-safe through any proxy)
+            import base64
+            import os
+            import urllib.parse
+            info = base64.b64encode(json.dumps(res, ensure_ascii=False).encode("utf-8")).decode("ascii")
+            return web.Response(body=data, content_type="application/zip", headers={
+                "Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(res["path"])),
+                "X-H3MD-Info": info, "Access-Control-Expose-Headers": "Content-Disposition, X-H3MD-Info"})
         except Exception as exc:
             LOG.warning("%s initial plan failed: %s", _TAG, exc)
             return web.json_response({"error": str(exc)}, status=500)

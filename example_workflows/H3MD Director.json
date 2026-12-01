@@ -1,8 +1,8 @@
 {
   "id": "ae199950-ee64-4d60-918b-94513d88482f",
   "revision": 0,
-  "last_node_id": 347,
-  "last_link_id": 204,
+  "last_node_id": 348,
+  "last_link_id": 205,
   "nodes": [
     {
       "id": 75,
@@ -4070,8 +4070,8 @@
         "version": 1,
         "state": {
           "lastGroupId": 6,
-          "lastNodeId": 336,
-          "lastLinkId": 204,
+          "lastNodeId": 348,
+          "lastLinkId": 205,
           "lastRerouteId": 0
         },
         "revision": 0,
@@ -4874,7 +4874,9 @@
                 "localized_name": "video",
                 "name": "video",
                 "type": "VIDEO",
-                "links": null
+                "links": [
+                  205
+                ]
               },
               {
                 "localized_name": "report",
@@ -5372,6 +5374,38 @@
             },
             "color": "#432",
             "bgcolor": "#653"
+          },
+          {
+            "id": 348,
+            "type": "SaveVideo",
+            "pos": [
+              2400,
+              420
+            ],
+            "size": [
+              360,
+              420
+            ],
+            "flags": {},
+            "order": 999,
+            "mode": 0,
+            "inputs": [
+              {
+                "name": "video",
+                "type": "VIDEO",
+                "link": 205
+              }
+            ],
+            "outputs": [],
+            "properties": {
+              "Node name for S&R": "SaveVideo"
+            },
+            "widgets_values": [
+              "video/H3MD_save",
+              "auto",
+              "auto"
+            ],
+            "title": "Save Video (standard, for cloud platforms)"
           }
         ],
         "groups": [
@@ -5524,6 +5558,14 @@
             "target_id": 269,
             "target_slot": 58,
             "type": "VAE"
+          },
+          {
+            "id": 205,
+            "origin_id": 269,
+            "origin_slot": 2,
+            "target_id": 348,
+            "target_slot": 0,
+            "type": "VIDEO"
           }
         ],
         "extra": {

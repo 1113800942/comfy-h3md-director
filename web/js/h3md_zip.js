@@ -89,3 +89,68 @@ export async function readZipEntry(file, entry) {
 export async function readZipText(file, entry) {
   return await (await readZipEntry(file, entry)).text();
 }
+
+// ------------------------------------------------------------------ 0.6.91: writing a zip in the browser
+// For the plan packages (INIT_ / PLAN_) on cloud platforms: the server that builds the package cannot see the media
+// the user uploaded (on RunningHub they live in the user's storage, not on that machine), so the page adds them and
+// writes the zip again.  Stored members only (no compression - the media are already compressed), no ZIP64: a
+// package over 4 GB is refused with a clear message.
+
+let CRC_TABLE = null;
+function crcTable() {
+  if (CRC_TABLE) return CRC_TABLE;
+  CRC_TABLE = new Uint32Array(256);
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    CRC_TABLE[n] = c >>> 0;
+  }
+  return CRC_TABLE;
+}
+
+export function crc32(bytes) {
+  const t = crcTable();
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = t[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function dosTime(d) {
+  return {
+    time: ((d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1)) & 0xffff,
+    date: (((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()) & 0xffff,
+  };
+}
+
+/** entries: [{name, data: Blob | Uint8Array | string}] -> Blob (application/zip), stored members, UTF-8 names. */
+export async function writeZip(entries) {
+  const enc = new TextEncoder();
+  const { time, date } = dosTime(new Date());
+  const parts = [], central = [];
+  let offset = 0;
+  for (const e of entries) {
+    const bytes = typeof e.data === "string" ? enc.encode(e.data)
+      : e.data instanceof Uint8Array ? e.data : new Uint8Array(await e.data.arrayBuffer());
+    const name = enc.encode(e.name);
+    const crc = crc32(bytes), size = bytes.length;
+    if (offset + size + 30 + name.length > 0xfffffff0) throw new Error("the package is over 4 GB - leave out big videos");
+    const loc = new DataView(new ArrayBuffer(30));
+    loc.setUint32(0, 0x04034b50, true); loc.setUint16(4, 20, true); loc.setUint16(6, 0x0800, true);  // UTF-8 names
+    loc.setUint16(8, 0, true); loc.setUint16(10, time, true); loc.setUint16(12, date, true);
+    loc.setUint32(14, crc, true); loc.setUint32(18, size, true); loc.setUint32(22, size, true);
+    loc.setUint16(26, name.length, true); loc.setUint16(28, 0, true);
+    parts.push(loc.buffer, name, bytes);
+    const cen = new DataView(new ArrayBuffer(46));
+    cen.setUint32(0, 0x02014b50, true); cen.setUint16(4, 20, true); cen.setUint16(6, 20, true);
+    cen.setUint16(8, 0x0800, true); cen.setUint16(10, 0, true); cen.setUint16(12, time, true); cen.setUint16(14, date, true);
+    cen.setUint32(16, crc, true); cen.setUint32(20, size, true); cen.setUint32(24, size, true);
+    cen.setUint16(28, name.length, true); cen.setUint32(42, offset, true);
+    central.push(cen.buffer, name);
+    offset += 30 + name.length + size;
+  }
+  const cdSize = central.reduce((s, p) => s + (p.byteLength ?? p.length), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entries.length, true); end.setUint16(10, entries.length, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  return new Blob([...parts, ...central, end.buffer], { type: "application/zip" });
+}

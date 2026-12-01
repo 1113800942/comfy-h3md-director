@@ -366,13 +366,40 @@ def made_with_sig(settings_hash: dict, lora_sig) -> str:
     return C._sha({"settings": settings_hash["full"], "loras": lora_sig or {}})
 
 
-def cache_usable(cache, k: int, segs: list, beta: bool, content=None, made_with=None, base=None) -> bool:
+def is_low_only(man) -> bool:
+    """0.6.91: a cached take made by a 试镜 low-res-only run (only the low-res pass, lifted).  Old manifests
+    (0.6.7-0.6.9) have no flag: their step report has a low-res pass and no high-res pass (a single-pass take reads
+    the same way - it is then rendered again by a full run, which is safe)."""
+    if not man:
+        return False
+    if man.get("low_only"):
+        return True
+    steps = (man.get("report") or {}).get("steps")
+    return isinstance(steps, dict) and "low_res" in steps and "high_res" not in steps
+
+
+def low_only_take(cache, k: int, key) -> bool:
+    """0.6.91: segment k's cached take is a low-res-only trial take - flagged, or (0.6.7-0.6.9, no flag) stored under
+    the trial key of `key` (C._sha({"key": key, "preview": True}))."""
+    man = cache.manifest(k) if cache is not None else None
+    if man is None:
+        return False
+    if is_low_only(man):
+        return True
+    return key is not None and man.get("key") == C._sha({"key": key, "preview": True})
+
+
+def cache_usable(cache, k: int, segs: list, beta: bool, content=None, made_with=None, base=None,
+                 low_ok: bool = False) -> bool:
     """Segment k (0-based) can be taken from the cache as it is (same check as the rerun pre-check).  With `content`
     (segment_contents): only when it was made from this plan's segment k - a cache folder is shared by every plan
     with the same settings (0.5.91: a trial spliced in segment 2 of another plan).  Old manifests without 'content'
-    do not pass."""
+    do not pass.  0.6.91: a low-res-only trial take counts only when `low_ok` (a low-res-only trial run) - a full run
+    never takes it as a finished segment."""
     man = cache.manifest(k) if cache is not None else None
     if man is None or int(man.get("frames", -1)) != int(segs[k]["length"]):
+        return False
+    if is_low_only(man) and not low_ok:
         return False
     if content is not None and man.get("content") != content.get(k):
         return False
@@ -394,19 +421,22 @@ def split_trial_lowres(text: str):
     return t, False
 
 
-def plan_segments_to_run(text: str, segs: list, cache, beta: bool, content=None, made_with=None, base=None):
+def plan_segments_to_run(text: str, segs: list, cache, beta: bool, content=None, made_with=None, base=None,
+                         low_ok: bool = False):
     """v0.3 'segments_to_run' (H3MD Control Panel): one box instead of rerun_segments + stop_after.
     Empty -> None (normal run).  '2' / '1-2' / '3, 6-7, 9' -> (stop_after, rerun list, log line):
     run up to the highest one; the listed segments are generated again even if cached; earlier segments missing
-    from the cache are generated too (a continuation needs the segment before it)."""
+    from the cache are generated too (a continuation needs the segment before it).  0.6.91 `low_ok` (试镜 low-res
+    only): earlier low-res-only trial takes count as cached, so they are reused instead of rendered again."""
     sel = parse_segments(text, len(segs))
     if not sel:
         return None
     stop = max(sel) + 1
-    forced = [k for k in sel if cache_usable(cache, k, segs, beta)]          # made again: any take will do
+    forced = [k for k in sel if cache_usable(cache, k, segs, beta, low_ok=True)]   # made again: any take will do
     missing = [k for k in range(stop) if k not in sel
-               and not cache_usable(cache, k, segs, beta, content, made_with, base)]
-    later_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base) for k in range(stop, len(segs)))
+               and not cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)]
+    later_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)
+                       for k in range(stop, len(segs)))
     if forced and later_cached:
         stop = len(segs)   # a repair inside a finished video: keep the whole video (later segments from the cache)
     rerun = sorted(set(sel) | set(missing)) if forced else []
@@ -416,7 +446,8 @@ def plan_segments_to_run(text: str, segs: list, cache, beta: bool, content=None,
     return stop, rerun, line
 
 
-def plan_trial(text: str, segs: list, cache, beta: bool, content=None, made_with=None, base=None):
+def plan_trial(text: str, segs: list, cache, beta: bool, content=None, made_with=None, base=None,
+               low_ok: bool = False):
     """0.4.5 试镜 (trial) in window mode: '2' / '1, 3' -> (indices, rerun list, log line).
     Only the listed parts run; a part that starts with a continuation (overlapIn > 0: a long take with no hard cut
     inside the group limit) also needs the part before it (taken from the cache, or generated when missing).
@@ -432,11 +463,11 @@ def plan_trial(text: str, segs: list, cache, beta: bool, content=None, made_with
         while j > 0 and int(segs[j]["overlapIn"]) > 0:
             j -= 1
             need.add(j)
-    forced = [k for k in sel if cache_usable(cache, k, segs, beta)]          # made again: any take will do
+    forced = [k for k in sel if cache_usable(cache, k, segs, beta, low_ok=True)]   # made again: any take will do
     missing = sorted(k for k in need if k not in sel
-                     and not cache_usable(cache, k, segs, beta, content, made_with, base))
-    others_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base) for k in range(len(segs))
-                        if k not in sel)
+                     and not cache_usable(cache, k, segs, beta, content, made_with, base, low_ok))
+    others_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)
+                        for k in range(len(segs)) if k not in sel)
     indices = list(range(len(segs))) if (forced and others_cached) else sorted(need)
     rerun = sorted(set(sel) | set(missing)) if forced else []
     one = lambda ks: ", ".join(str(k + 1) for k in ks) or "-"   # noqa: E731
@@ -930,11 +961,19 @@ class H3MDLoopSampler:
         for gone in ("drift_handoff_match", "drift_seam_anchor", "drift_detail"):  # removed 2026-10-30 (ineffective)
             if sampler_kwargs.pop(gone, None):
                 LOG.warning("%s '%s' was removed (it did not stop the drift): use lowres_anchor", _TAG, gone)
-        if trial_low and run_text:   # 0.6.7 试镜 low-res only: the listed parts stop after the low-res pass
+        # 0.6.91 (GitHub request 11-30): in a low-res-only trial the parts the listed ones continue from stay low-res
+        # too - an earlier low-res trial take of them is reused, a part with no usable take is rendered low-res only
+        self._trial_low_run = bool(trial_low and run_text)
+        if self._trial_low_run:   # 0.6.7 试镜 low-res only: the listed parts stop after the low-res pass
             self._trial_low = set(parse_segments(run_text, len(plan["segments"])))
             LOG.info("%s low-res only: parts %s stop after the low-res pass (saved as *_lowres; with seamless "
-                     "long video the full run later reuses their low-res pass and only adds the high-res pass)",
-                     _TAG, ", ".join(str(k + 1) for k in sorted(self._trial_low)))
+                     "long video the full run later reuses their low-res pass and only adds the high-res pass); "
+                     "parts needed before them come from the cache (a finished take or an earlier low-res trial) "
+                     "or are rendered low-res only", _TAG, ", ".join(str(k + 1) for k in sorted(self._trial_low)))
+            if not resume_from_cache:
+                LOG.warning("%s low-res only with resume_from_cache off: the cache is not read, so every part needed "
+                            "before the tried one is rendered again (low-res only). Turn resume_from_cache on to "
+                            "reuse earlier trials.", _TAG)
         if self._anchor > 0 and continue_lowres_prefix != BETA:
             LOG.warning("%s lowres_anchor needs continue_lowres_prefix=%s (the reference is the low-res result); off",
                         _TAG, BETA)
@@ -988,7 +1027,7 @@ class H3MDLoopSampler:
         if run_text and isinstance(plan, dict) and plan.get("windowMode"):   # 0.4.5 试镜: only the chosen parts
             t_indices, selected, line = plan_trial(run_text, segs, cache if resume_from_cache else None,
                                                    continue_lowres_prefix == BETA, segment_contents(plan), made_with,
-                                                   base_sig)
+                                                   base_sig, self._trial_low_run)
             LOG.info("%s %s", _TAG, line)
             if t_indices != indices:
                 indices = t_indices
@@ -998,7 +1037,7 @@ class H3MDLoopSampler:
         elif run_text:   # v0.3 segments_to_run: decide rerun vs. normal resume from what is really in the cache
             planned = plan_segments_to_run(run_text, segs, cache if resume_from_cache else None,
                                            continue_lowres_prefix == BETA, segment_contents(plan), made_with,
-                                           base_sig)
+                                           base_sig, self._trial_low_run)
             _stop, selected, line = planned
             LOG.info("%s %s", _TAG, line)
             if _stop != len(indices):   # whole video kept (repair) or shorter test run
@@ -1135,8 +1174,10 @@ class H3MDLoopSampler:
             # for a finished segment; the progress cache keeps the full run's key, so the full run reuses this low-res
             # pass (pass1.pt) and only adds the high-res pass
             preview = k in getattr(self, "_trial_low", ())
+            low_run = bool(getattr(self, "_trial_low_run", False))   # 0.6.91: this run is a low-res-only trial
+            trial_key = C._sha({"key": key, "preview": True}) if key is not None else None
             if key is not None and preview:
-                key = C._sha({"key": key, "preview": True})
+                key = trial_key
             # window-exp local redraw: windowMode.redraw [[start_s, end_s], ...] re-renders only those seconds of the
             # cached segment.  0.4.0: the prompt, the pictures and the reference media may have changed since the
             # segment was rendered (only the redrawn seconds use the new ones); length, size and hard cuts may not.
@@ -1165,13 +1206,31 @@ class H3MDLoopSampler:
                     key = man["key"]
             if rerun:  # H3MD rerun: not selected = cached (validated above), selected = re-rendered
                 hit = k not in rerun
-                if hit and not cache.has(k, key) and not preview:
+                if hit and not preview and low_only_take(cache, k, key):
+                    # 0.6.91: the kept take is a low-res-only trial take.  In a low-res-only trial it is used as it is
+                    # (never relabelled); a full run renders the segment properly instead of splicing in a low-res
+                    # take (before, adopt() gave it the finished key and the next full run took it as finished)
+                    if low_run:
+                        # the chain goes on from the take's own key, as when that trial ran
+                        key = (cache.manifest(k) or {}).get("key") or trial_key
+                        self._trial_low.add(k)
+                        LOG.info("%s %s: earlier low-res trial take reused (low-res only run)", _TAG, where)
+                    else:
+                        LOG.info("%s %s: the cached take is a low-res-only trial - rendering it in full", _TAG, where)
+                        hit = False
+                elif hit and not cache.has(k, key) and not preview:
                     # new chain key, so a later normal resume reuses it too (not with the low-res trial key: that
                     # would relabel a finished full-quality segment as a trial and the next full run would redo it)
                     cache.adopt(k, key)
             else:
                 hit = cache is not None and (resume or bool((plan.get("windowMode") or {}).get("redraw"))) \
                     and not redraw and cache.has(k, key)
+                if not hit and low_run and not preview and not redraw and resume and cache is not None \
+                        and trial_key is not None and cache.has(k, trial_key):
+                    # 0.6.91: a part the tried one continues from has an earlier low-res trial take: reuse it
+                    hit, key = True, trial_key
+                    self._trial_low.add(k)
+                    LOG.info("%s %s: earlier low-res trial take reused (low-res only run)", _TAG, where)
                 if hit and not C.same_base((cache.manifest(k) or {}).get("base_model"), base_sig):
                     # 0.6.4: same plan, settings and LoRAs, but the base model was swapped since
                     LOG.info("%s %s: the cached segment was made with another base model - rendering it again.", _TAG, where)
@@ -1181,6 +1240,15 @@ class H3MDLoopSampler:
                 LOG.info("%s %s: cached segment has no BETA low-res carry (written in another mode); re-rendering",
                          _TAG, where)
                 hit = False
+            if not hit and low_run and not preview and not redraw:
+                # 0.6.91: a part the tried one continues from, with no usable take: low-res only as well (before, it
+                # ran low + high, so the trial came out as finished earlier parts + a low-res tried part)
+                preview = True
+                if key is not None:
+                    key = trial_key
+                self._trial_low.add(k)
+                LOG.info("%s %s: needed before the tried part(s) and not in the cache: rendered low-res only",
+                         _TAG, where)
             if hit:
                 man = cache.manifest(k)
                 final = cache.load_latent(k)
@@ -1439,6 +1507,7 @@ class H3MDLoopSampler:
                     cache.write(k, key, final, imgs, aud,
                                 dict({"trim": trims[-1], "report": report[-1], "content": contents.get(k),
                                       "made_with": made_with,
+                                      "low_only": bool(preview),   # 0.6.91: a full run never takes it as finished
                                       "base_model": base_sig,   # 0.6.4: which base model file(s) made it
                                       "cuts": [int(c) for c in seg.get("windowCuts") or []]},   # redraw check
                                      **({"base_key": base_key, "redraw": redraw} if redraw else {})),

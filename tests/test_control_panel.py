@@ -143,7 +143,8 @@ def test_066_simple_and_remake_workflows_need_no_other_node_pack_to_open():
     gone = {"Label (rgthree)", "H3SigmaRefiner", "MiniMaxChunkFeedForward", "VOSR2ModelLoader",
             "MiniMaxH3MemoryEfficientSageAttentionPatch", "H3MDRedraw", "H3MDRedrawPreview", "H3MDSemanticBridge"}
     core_or_ours = ("H3MD", "MarkdownNote", "Note", "UNETLoader", "VAELoader", "CLIPLoader", "KSamplerSelect",
-                    "BasicScheduler", "LoraLoaderModelOnly")
+                    "BasicScheduler", "LoraLoaderModelOnly",
+                    "SaveVideo")   # 0.6.91: ComfyUI's own Save Video (cloud platforms publish only with it)
     for name in ("H3MD Director simple.json", "H3MD Director Remake.json"):
         wf, subs = _example(name)
         sub_ids = {s["id"] for s in subs}
