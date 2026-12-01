@@ -6,6 +6,7 @@ import { api } from "../../scripts/api.js";
 import { sageStatus, sageHelp } from "./h3md_speed_patches.js";
 import { L, onLocaleChange } from "./h3md_i18n.js";
 import { setResolutionFromPlan } from "./h3md_resolution_ui.js";
+import { pickLora, pickButton } from "./h3md_lora_pick.js";
 
 const NODE = "H3MDControlPanel";
 export const REMAKE_STYLE = "remake";
@@ -425,6 +426,7 @@ const CSS = `
 .h3mdcp .box{border:1px solid #444;border-radius:6px;padding:4px}.h3mdcp .head{display:flex;align-items:center;gap:6px;margin-bottom:3px}
 .h3mdcp .head b{flex:1}.h3mdcp .head button,.h3mdcp .add{font-size:11px;padding:2px 6px;border:1px solid #555;border-radius:4px;background:#2a2a2a;color:#ccc;cursor:pointer}
 .h3mdcp .row{display:flex;align-items:center;gap:4px;margin:2px 0}.h3mdcp .row select{flex:1;min-width:0;background:#1e1e1e;color:#ddd;border:1px solid #444;border-radius:3px;font-size:11px}
+.h3mdcp .row .h3md-lora-pick{flex:1;min-width:0;background:#1e1e1e;color:#ddd;border:1px solid #444;border-radius:3px;font-size:11px;padding:1px 4px}
 .h3mdcp .row input[type=number]{width:52px;background:#1e1e1e;color:#ddd;border:1px solid #444;border-radius:3px;font-size:11px}
 .h3mdcp .row.off select,.h3mdcp .row.off input[type=number]{opacity:.45}.h3mdcp .row .x{cursor:pointer;color:#999;padding:0 3px}
 .h3mdcp .row.missing select{border-style:dashed;color:#999}.h3mdcp .row .nd{font-size:10px;color:#9aa;white-space:nowrap;text-decoration:none;border:1px solid #556;border-radius:8px;padding:0 5px}.h3mdcp a.nd:hover{color:#cde;border-color:#8ab}
@@ -513,19 +515,25 @@ class Panel {
       const missing = optional || ((!r.key || !P.info?.[r.key]) && P.loras?.length && !installed.has(r.lora));
       const info = optional ? P.info?.[r.key] : null;
       const upd = (patch) => { const rs = rowsOf(this.node, which); rs[i] = { ...rs[i], ...patch }; setRows(this.node, which, rs); this.render(); };
-      const sel = el("select", { title: r.lora + (optional ? "\n" + L("not downloaded - optional, the run works without it", "未下载（可选推荐，没有也能跑）") : missing ? "\n" + L("not found in models/loras, skipped when run", "找不到这个文件，运行时会跳过") : ""), onchange: (e) => upd({ lora: e.target.value, key: null }) });
-      // 0.4.3: only this row's LoRA at first; the full list (every file in models/loras - hundreds, times 16-18 rows =
-      // thousands of <option>s, ~76 ms per panel re-render) is filled in when this dropdown is opened or focused
-      sel.append(loraOption(r.lora));
-      sel.value = r.lora;
-      const fill = () => {
-        if (sel.dataset.full) return;
-        sel.dataset.full = "1";
-        sel.replaceChildren(...[...new Set([r.lora, ...(P.loras || [])])].map(loraOption));
+      // 0.6.91: no LoRA list from the server (RunningHub and other clouds): a button that opens the platform's LoRA
+      // library (or asks for the file name) instead of an empty dropdown that did nothing
+      const listed = (P.loras || []).length > 0;
+      const sel = listed ? el("select", { title: r.lora + (optional ? "\n" + L("not downloaded - optional, the run works without it", "未下载（可选推荐，没有也能跑）") : missing ? "\n" + L("not found in models/loras, skipped when run", "找不到这个文件，运行时会跳过") : ""), onchange: (e) => upd({ lora: e.target.value, key: null }) })
+        : pickButton(el, r.lora, (name) => upd({ lora: name, key: null }), { style: { minWidth: "0", flex: "1" } });
+      if (listed) {
+        // 0.4.3: only this row's LoRA at first; the full list (every file in models/loras - hundreds, times 16-18 rows =
+        // thousands of <option>s, ~76 ms per panel re-render) is filled in when this dropdown is opened or focused
+        sel.append(loraOption(r.lora));
         sel.value = r.lora;
-      };
-      sel.addEventListener("pointerdown", fill);
-      sel.addEventListener("focus", fill);
+        const fill = () => {
+          if (sel.dataset.full) return;
+          sel.dataset.full = "1";
+          sel.replaceChildren(...[...new Set([r.lora, ...(P.loras || [])])].map(loraOption));
+          sel.value = r.lora;
+        };
+        sel.addEventListener("pointerdown", fill);
+        sel.addEventListener("focus", fill);
+      }
       box.append(el("div", { class: `row${r.on ? "" : " off"}${missing ? " missing" : ""}` },
         el("span", { class: "rec", title: r.key ? L("recommended (follows the style buttons)", "推荐（跟着风格按钮变）") : L("your own LoRA", "你自己加的 LoRA") }, r.key ? "★" : ""),
         el("input", { type: "checkbox", checked: !!r.on, onchange: (e) => upd({ on: e.target.checked }) }),
@@ -535,10 +543,14 @@ class Panel {
         el("input", { type: "number", step: "0.05", value: String(r.strength), onchange: (e) => upd({ strength: Number(e.target.value) || 0 }) }),
         el("span", { class: "x", title: L("remove this row", "删除这一行"), onclick: () => { const rs = rowsOf(this.node, which); rs.splice(i, 1); setRows(this.node, which, rs); this.render(); } }, "✕")));
     });
-    box.append(el("button", { class: "add", onclick: () => {
-      const rs = rowsOf(this.node, which);
-      const first = (P.loras || []).find((n) => !rs.some((r) => r.lora === n)) || (P.loras || [])[0] || "";
-      if (!first) return;
+    box.append(el("button", { class: "add", onclick: async () => {
+      let rs = rowsOf(this.node, which);
+      let first = (P.loras || []).find((n) => !rs.some((r) => r.lora === n)) || (P.loras || [])[0] || "";
+      if (!first) {   // 0.6.91: no list from the server: the platform's LoRA library (RunningHub) or a typed name
+        first = await pickLora("");
+        if (!first) return;
+        rs = rowsOf(this.node, which);   // re-read: the rows may have changed while the library was open
+      }
       rs.push({ key: null, lora: first, on: true, strength: 1.0 });
       setRows(this.node, which, rs); this.render();
     } }, L("+ Add LoRA", "＋ 添加 LoRA")));

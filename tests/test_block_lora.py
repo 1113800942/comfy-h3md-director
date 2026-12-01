@@ -148,6 +148,9 @@ def test_initial_plan_package(tmp_path, monkeypatch):
     assert plan["segments"][0]["prompt"] == "dance"   # the Director's own plan is not touched
     assert ini["blocks"][1]["changes"] == ORBIT and "orbit.safetensors" in ini["loraInfo"]
     assert ini["loraInfo"]["orbit.safetensors"].get("missing") is True   # not installed here: listed, not fatal
+    # 0.6.91: the same package goes back to the page for the browser download (RunningHub: the saved copy is out of reach)
+    with open(r1["path"], "rb") as f:
+        assert r1["_data"] == f.read()
 
 
 def test_hidden_row_is_off_and_kept():

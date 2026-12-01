@@ -15,6 +15,7 @@ import { hideWidgets } from "./h3md_hide_widgets.js";
 import * as BLU from "./h3md_block_lora_ui.js";
 import { L } from "./h3md_i18n.js";
 import * as Z from "./h3md_zip.js";   // 0.6.7 RH: plan zips are read in the browser   // 0.6.7 H3MD Director Advance: LoRA table per shot
+import * as PD from "./h3md_plan_download.js";   // 0.6.91: plan zips downloaded with the media the server could not see
 
 const NODE_CLASS = "H3MDDirectorRefMod";
 // v0.3 simple Director: rarely used buttons are hidden (code kept). Settings → H3MD → "Show advanced Director buttons".
@@ -828,14 +829,13 @@ class DirectorEditor {
         body: JSON.stringify({ plan_json: M.serializePlan(this.plan), workflow: wf, with_media: withMedia,
           include_big_videos: !!st.withBig, name: wfName, prefixes: this.savePrefixes() }) });
       if (!r.ok) { const j = await r.json().catch(() => ({})); throw new Error(j.error || `HTTP ${r.status}`); }
-      const blob = await r.blob();
-      const cd = r.headers.get("Content-Disposition") || "";
-      const m = String(cd).match(/filename\*=UTF-8''([^;]+)/);
-      const name = m ? decodeURIComponent(m[1]) : `${wfName}.zip`;
-      const a = h("a", { href: URL.createObjectURL(blob), download: name });
-      document.body.append(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-      this.setPlanIOMsg(`saved ${name} · ${mb(blob.size)}`);
+      const name = PD.dispositionName(r, `${wfName}.zip`);
+      // 0.6.91: media the server could not see (RunningHub keeps uploads in the user's storage) are added here
+      const filled = withMedia ? await PD.fillMissingMedia(await r.blob()) : { blob: await r.blob(), added: [], stillMissing: [] };
+      const blob = filled.blob;
+      PD.saveBlob(blob, name);
+      this.setPlanIOMsg(`saved ${name} · ${mb(blob.size)}` + (filled.added.length ? ` · +${filled.added.length} media` : "")
+        + (filled.stillMissing.length ? ` · not found: ${filled.stillMissing.join(", ")}` : ""), filled.stillMissing.length > 0);
     } catch (e) {
       this.setPlanIOMsg(`export failed: ${e.message || e}`, true);
     } finally {
