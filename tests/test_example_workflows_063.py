@@ -74,6 +74,32 @@ class ExampleWorkflowDefaults(unittest.TestCase):
                 self.assertGreaterEqual(seen, 2, f"{path.name}: the interpolate / face_refine switches were not found "
                                                  f"- the workflow layout changed, update this test")
 
+    def test_standard_save_video_for_cloud_platforms(self):
+        """0.6.91: RunningHub publishes a workflow only with a standard save node - every workflow with the H3MD save
+        node also has ComfyUI's Save Video, fed from that node's 'video' output in the same graph, switched on."""
+        for path in WORKFLOWS:
+            wf = json.loads(path.read_text(encoding="utf-8"))
+            graphs = [wf] + list((wf.get("definitions") or {}).get("subgraphs") or [])
+            found_h3md = False
+            for g in graphs:
+                nodes = {n["id"]: n for n in g.get("nodes", [])}
+                saves = [n for n in nodes.values() if n["type"] == "H3MDSaveVideoFaceRefineInterp"]
+                if not saves:
+                    continue
+                found_h3md = True
+                links = g.get("links", [])
+                as_dict = [l if isinstance(l, dict) else {"origin_id": l[1], "origin_slot": l[2], "target_id": l[3]}
+                           for l in links]
+                for s in saves:
+                    slot = [o["name"] for o in s["outputs"]].index("video")
+                    targets = [nodes.get(l["target_id"]) for l in as_dict
+                               if l["origin_id"] == s["id"] and l["origin_slot"] == slot]
+                    std = [t for t in targets if t and t["type"] == "SaveVideo" and t.get("mode", 0) == 0]
+                    self.assertTrue(std, f"{path.name}: H3MD save node {s['id']} has no ComfyUI Save Video on its "
+                                         f"'video' output (cloud platforms will not publish the workflow)")
+            if path.name in DIRECTOR_WORKFLOWS:
+                self.assertTrue(found_h3md, f"{path.name}: H3MD save node not found - update this test")
+
     def test_control_panel_code_defaults_are_off(self):
         import re
         src = (ROOT / "h3md_control_panel.py").read_text(encoding="utf-8")

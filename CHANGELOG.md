@@ -2,6 +2,34 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.91] - 2026-11-30
+
+### Fixed / 修复
+- **Trial "low-res only" keeps the parts before it in low-res.** Trying part 5 low-res only after low-res trials of
+  parts 1-5 used to render parts 1-4 again with the high-res pass (resume_from_cache off), or - with resume_from_cache
+  on - took the low-res trial takes of 1-4 as finished parts, so a later full run could splice them in. Now the parts
+  the tried one continues from come from the cache (a finished take, or your earlier low-res trial take as it is);
+  a part with no usable take is rendered low-res only. A full run never uses a low-res trial take. Turn
+  resume_from_cache on to reuse earlier trials. (GitHub request)
+  试镜「只跑低清」时，前面要接的段也保持低清：有完整成片或之前的低清试镜就直接用，没有就只跑低清；正式整片跑绝不会把低清试镜当成片。
+  要复用之前的试镜，请打开 resume_from_cache。
+- **RunningHub: choosing LoRAs in the Control Panel and in Advance.** RunningHub does not list its LoRA files to
+  ComfyUI, so the LoRA dropdowns were empty and clicking did nothing. On RunningHub a LoRA name and "+ Add LoRA" now
+  open RunningHub's own LoRA library; the picked file goes into the row. Other platforms with an empty list ask for
+  the file name. Locally nothing changes.
+  RunningHub 上总控台和 Advance 的 LoRA 表：点 LoRA 名字或「+ 添加 LoRA」直接打开 RunningHub 自己的 LoRA 库，选中即填入。本地不变。
+- **RunningHub: plan packages reach your computer.** "Make initial plan" (INIT_) and the Director's "Export plan"
+  (PLAN_) now download the zip in the browser, with the pictures / videos / songs you uploaded added to it (the
+  server that builds the package cannot see them on RunningHub). Locally the INIT_ package is still saved in
+  output/H3MD_plans and its path copied, as before.
+  RunningHub 上的计划包：初始计划包（INIT_）和导出计划（PLAN_）都直接下载到你的电脑，包里带上你上传的图 / 视频 / 歌。
+
+### Changed / 改动
+- **Example workflows have ComfyUI's own Save Video** after the H3MD save node (its `video` output, prefix
+  `video/H3MD_save`). RunningHub and other cloud platforms publish a workflow only when it has a standard save node.
+  The H3MD save node still saves the video as before; the standard node keeps a second copy.
+  示例工作流在 H3MD 保存节点后接了 ComfyUI 自带的 Save Video（云平台要有标准保存节点才让发布），成片会多存一份。
+
 ## [0.6.9] - 2026-11-30
 
 ### Added / 新增
