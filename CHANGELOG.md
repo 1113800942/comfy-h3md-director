@@ -2,6 +2,32 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.92] - 2026-12-01
+
+### Changed / 改动
+- **The full run builds the high-res pass on your low-res takes.** After you have tried the parts low-res only and
+  are happy with them, the full run no longer renders their low-res pass again: each part takes its low-res take as
+  it is and only adds the high-res pass, with the seed that take was made with (also when the seed widget is set to
+  random). This now works in segmented mode as well as with seamless long video, for every part - before, only the
+  first part (or a part after a hard cut) could reuse it with seamless long video, and segmented mode rendered
+  everything again. A part is rendered low-res again only when something its low-res pass depends on changed: its
+  prompt / pictures / media, the low-res LoRAs or base model, the settings, or the part it continues from. The log
+  lists which parts reused their low-res take and why the others did not. (GitHub request)
+  整片跑高清时直接用你看中的低清：只跑低清把各段试满意后，出整片不再重跑低清，每段直接在原来的低清上补高清，种子也用那份低清当时的种子（种子设成随机也一样）。分段模式和无接缝长视频都可以，每段都能用上（以前只有无接缝长视频的第 1 段 / 硬切后的段能用上，分段模式全部重跑）。只有影响低清的东西变了（这段的提示词 / 图 / 素材、低清 LoRA 或底模、设置、或它接着的上一段）才重跑低清。日志会列出哪些段用了原来的低清、其余的为什么重跑。（GitHub 网友反馈）
+- **Trial and rerun are one rule.** A tried part whose next part already exists (a finished part or a low-res take)
+  is locked to it at both ends, so the parts after it stay as they are - also when not every later part exists.
+  When the next part is only a low-res take, the lock holds on the low-res pass and the high-res tail is refined
+  freely (a low-res picture never becomes a high-res tail). A trial with "low-res only" off builds on the part's
+  low-res take when it has one. "Low-res only" on a part where nothing changed makes a new take (new seed); after
+  you changed the part it keeps the seed, so you see only your change.
+  试镜和重跑合成一个规则：试的段后面那段已经有了（成片或低清都算），就两头锁住，后面的段不动（不再要求后面每段都有）。后面那段只有低清时，低清锁住、高清尾巴放开细化（不会把低清画面当成高清尾巴）。不勾「只跑低清」的试镜，这段有低清就在低清上补高清。勾「只跑低清」时：什么都没改就重新抽一张（换种子）；改过这段就沿用原种子，只看你的改动。
+
+### Fixed / 修复
+- After a low-res-only retry of a part in a finished video, the full run rendered that part with the old seed (not
+  the take you chose) and rendered the finished parts after it again. It now uses the take you chose, keeps the
+  finished parts after it and locks its tail to the next one.
+  成片里某段只跑低清重抽后再出整片，以前会用旧种子重出这段（不是你选的那版），后面已经出好的段也跟着重跑。现在用你选的那版，后面的成片保留，尾巴锁到下一段开头。
+
 ## [0.6.91] - 2026-11-30
 
 ### Fixed / 修复

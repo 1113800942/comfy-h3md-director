@@ -370,7 +370,7 @@ class H3MDSampler:
                release_upscaler=True, unload_idle_models=True,
                h3md_low_res_prefix=None, h3md_low_res_prefix_source="pixel_reencode", h3md_capture_lowres=False,
                h3md_on_lowres_end=None, h3md_low_res_suffix=None, h3md_lowres_anchor=None, h3md_progress=None, h3md_low_only=False,
-               h3md_low_res_base=None, unique_id=None, **unknown):
+               h3md_low_res_base=None, h3md_high_free_tail=None, unique_id=None, **unknown):
         """Internal keyword inputs (set by the H3MD Loop):
         h3md_low_res_prefix: [1,24,vt,h,w] low-grid latent of the kept overlap prefix (engine low_res_head);
         h3md_capture_lowres: keep the low-res pass endpoint in self.last_lowres (next segment's native carry);
@@ -379,7 +379,9 @@ class H3MDSampler:
         h3md_lowres_anchor: {"strength", "ref": {"mean", "std"}} - pull the new low-res rows back to the shot's first
         segment before the lift (also applied to the captured carry);
         h3md_low_res_base: [1,24,T,h,w] low-grid latent for EVERY kept row (local redraw: the segment's own low-res
-        result)."""
+        result);
+        h3md_high_free_tail: (video_tokens, audio_tokens) - 0.6.92: the tail lock holds on the low grid only, the
+        high-res pass refines those rows freely (the next part exists only as a low-res take)."""
         sigmas_low_override = unknown.pop("h3md_sigmas_low", None)
         sigmas_high_override = unknown.pop("h3md_sigmas_high", None)
         remake_low_complete = bool(unknown.pop("h3md_remake_low_complete", False))
@@ -477,6 +479,7 @@ class H3MDSampler:
                 float(rho), float(w_min), float(w_max), latent_lifter=lifter, high_res_model=high,
                 low_res_head=head, sigmas_low=sig_low, sigmas_high=sig_high, lift=lift, low_res_tail=tail,
                 pass1_store=h3md_progress, low_only=bool(h3md_low_only), low_res_base=base,
+                high_free_tail=h3md_high_free_tail,
                 remake_low_complete=remake_low_complete, sampler_audio=sampler,
                 audio_frozen=(lambda: self._audio_frozen()) if highres_tiling else None)
         except BaseException as exc:

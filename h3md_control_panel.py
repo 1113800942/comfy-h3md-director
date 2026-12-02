@@ -390,7 +390,9 @@ class H3MDControlPanel:
                 "segments_to_run": ("STRING", {"default": "", "tooltip":
                                     "Trial. Empty: render the whole video (cached parts reused). 2 / 1-2 / 3, 6-7: render only these "
                                     "parts - with Seamless long video a part is one of the buttons under the box (shots + seconds), "
-                                    "otherwise a segment. The box keeps its value (orange banner) until you clear it."}),
+                                    "otherwise a segment. A tried part whose next part already exists is locked to it "
+                                    "at both ends, so the parts after it stay. The box keeps its value (orange banner) "
+                                    "until you clear it."}),
                 "style": (STYLES, {"default": "balanced", "tooltip":
                           "balanced: drama, walking, dancing · high_motion: fights, gunfights · motion_copy: dance / motion transfer · remake (button): low-res Remake swap path, requires remake_model on the Loop (not auto-wired). Sets the recommended LoRAs except remake, "
                           "which leaves the current LoRA lists in place (no semantic bridge: un-bypass the Semantic Bridge node in the workflow to use one)."}),
@@ -405,9 +407,11 @@ class H3MDControlPanel:
                            "(greyed out otherwise)."}),
                 # 0.6.7: appended LAST (saved workflows keep loading); the editor draws it with the trial row
                 "trial_low_only": ("BOOLEAN", {"default": False, "tooltip":
-                                   "Trial low-res only. Off (default): the trial parts run low-res + high-res. On: they stop "
-                                   "after the low-res pass (quick look; saved as *_lowres). With seamless long video the "
-                                   "full run later reuses that low-res pass and only adds the high-res pass."}),
+                                   "Trial low-res only. Off (default): the trial parts run low-res + high-res - a part that "
+                                   "already has a low-res take only gets the high-res pass on it. On: they stop after the "
+                                   "low-res pass (quick look; saved as *_lowres): a new take (new seed) when nothing "
+                                   "changed, the same seed when you changed the part. The full run later builds the "
+                                   "high-res pass on these low-res takes (same seed) instead of rendering them again."}),
             },
         }
 

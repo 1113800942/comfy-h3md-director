@@ -182,6 +182,38 @@ def _write_low_tail(low_video, low_mask, tail_latent):
     return low_video
 
 
+def _x0_kept_exact(x0, low_video, low_masks, latent_format, nested):
+    """H3MD 0.6.92: the saved low-res pass (pass1.pt) holds the KEPT video rows (mask 0: continuation head, tail lock)
+    exactly, so a later run that reuses it without the same lock (the full run after a tail-locked low-res trial)
+    gets the same low-res picture there.  The current run is unchanged (it applies its own mask)."""
+    if low_masks is None:
+        return x0
+    try:
+        streams = list(_split(x0)[0])
+        kept = latent_format.process_in(low_video.to(streams[0])).to(streams[0])
+        streams[0] = torch.where(low_masks[0].to(streams[0].device) == 0, kept, streams[0])
+        return _pack(streams, nested)
+    except Exception as exc:   # never lose the low-res pass over this
+        logging.warning("[H3MD Progress] kept rows not written exactly into the saved low-res pass (%s)", exc)
+        return x0
+
+
+def _free_tail(masks, video_tokens: int, audio_tokens: int):
+    """H3MD 0.6.92: masks for the high-res pass with the last `video_tokens` video rows / `audio_tokens` audio rows
+    open again (1).  Used when the tail is locked on the LOW grid only - the next part exists only as a low-res take,
+    so its lifted picture must not become this part's high-res tail; the high-res pass refines the tail freely from
+    the locked low-res rows."""
+    if masks is None or (video_tokens <= 0 and audio_tokens <= 0):
+        return masks
+    out = [m.clone() for m in masks]
+    if video_tokens > 0:
+        out[0][:, :, -video_tokens:] = 1.0
+    if audio_tokens > 0:
+        for m in out[1:]:
+            m[..., -audio_tokens:] = 1.0
+    return out
+
+
 def _sample(model, noise, latent, masks, nested, positive, negative, cfg, sampler, sigmas, seed, on_x0=None):
     preview = None
     try:
@@ -245,12 +277,14 @@ def two_pass_sample(low_res_model, positive, negative, vae, latent_image, sample
                     latent_lifter=None, high_res_model=None, low_res_head=None, highres_denoise=None,
                     sigmas_low=None, sigmas_high=None, lift=None, low_res_tail=None, pass1_store=None,
                     low_only=False, low_res_base=None, remake_low_complete=False, audio_frozen=None,
-                    sampler_audio=None):
+                    sampler_audio=None, high_free_tail=None):
     """Return (latent, low_res_latent), both ComfyUI LATENT dicts in VAE space.
 
     `sigmas_low` / `sigmas_high` override the computed schedules. `lift` defaults to `luna_lift.lift_video`.
     `audio_frozen` (H3MD 0.5.2): callable, True when pass 2 kept the audio at pass 1's hand-over estimate (H3MD
     high-res tiling with 2+ strips); the audio is then finished by `finish_audio_low` on the low grid.
+    `high_free_tail` (H3MD 0.6.92): (video_tokens, audio_tokens) of a tail locked on the LOW grid only - after pass 1
+    those rows are opened again (see `_free_tail`).
     """
     if not 1 <= transition < total_steps:
         raise ValueError("Luna-H3-Sampler: transition must be at least 1 and below total_steps")
@@ -322,12 +356,20 @@ def two_pass_sample(low_res_model, positive, negative, vae, latent_image, sample
                             on_x0=lambda x0: last_x0.__setitem__("x0", x0))
         if pass1_store is not None and "x0" in last_x0:
             try:
-                pass1_store.save_pass1(last_x0["x0"], state_vae)
+                pass1_store.save_pass1(_x0_kept_exact(last_x0["x0"], low_video, low_masks, latent_format, nested),
+                                       state_vae)
             except Exception as exc:
                 logging.warning("[H3MD Progress] could not save the low-res pass (%s)", exc)
     if "x0" not in last_x0:
         raise RuntimeError("Luna-H3-Sampler: pass 1 gave no clean estimate (the sampler reported no step)")
     x0_streams = [s.to(device).float() for s in _split(last_x0["x0"])[0]]
+    if low_masks is not None:   # 0.6.92: kept low-res rows exact (also when pass 1 came from the saved file)
+        z_kept = latent_format.process_in(low_video.to(x0_streams[0])).to(x0_streams[0])
+        x0_streams[0] = torch.where(low_masks[0].to(x0_streams[0].device) == 0, z_kept, x0_streams[0])
+    if high_free_tail:
+        masks = _free_tail(masks, int(high_free_tail[0]), int(high_free_tail[1]))
+        logging.info("[Luna-H3-Sampler] tail locked on the low grid only: last %d video / %d audio rows refined "
+                     "freely in pass 2", int(high_free_tail[0]), int(high_free_tail[1]))
     sigma_k = float(sigmas_low[-1])
     sigma_s = float(sigmas_high[0])
 
