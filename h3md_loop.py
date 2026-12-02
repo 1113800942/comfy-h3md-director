@@ -433,16 +433,19 @@ def plan_segments_to_run(text: str, segs: list, cache, beta: bool, content=None,
         return None
     stop = max(sel) + 1
     forced = [k for k in sel if cache_usable(cache, k, segs, beta, low_ok=True)]   # made again: any take will do
+    # 0.6.92 (trial = rerun): a listed part whose next part exists locks its tail to it, so the parts after it stay
+    locked = [k for k in sel if k + 1 not in sel and lock_mode(cache, k + 1, segs, beta, content, made_with, base)]
     missing = [k for k in range(stop) if k not in sel
                and not cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)]
     later_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)
                        for k in range(stop, len(segs)))
     if forced and later_cached:
         stop = len(segs)   # a repair inside a finished video: keep the whole video (later segments from the cache)
-    rerun = sorted(set(sel) | set(missing)) if forced else []
+    rerun = sorted(set(sel) | set(missing)) if (forced or locked) else []
     one = lambda ks: ", ".join(str(k + 1) for k in ks) or "-"   # noqa: E731
     line = (f"segments_to_run '{text}': run up to segment {stop}; listed: {one(sel)} (cached, generated again: "
-            f"{one(forced)}); missing earlier segments generated too: {one(missing)}; the rest from the cache")
+            f"{one(forced)}); missing earlier segments generated too: {one(missing)}; tail locked to the next "
+            f"segment: {one(locked)}; the rest from the cache")
     return stop, rerun, line
 
 
@@ -464,16 +467,17 @@ def plan_trial(text: str, segs: list, cache, beta: bool, content=None, made_with
             j -= 1
             need.add(j)
     forced = [k for k in sel if cache_usable(cache, k, segs, beta, low_ok=True)]   # made again: any take will do
+    locked = [k for k in sel if k + 1 not in sel and lock_mode(cache, k + 1, segs, beta, content, made_with, base)]
     missing = sorted(k for k in need if k not in sel
                      and not cache_usable(cache, k, segs, beta, content, made_with, base, low_ok))
     others_cached = all(cache_usable(cache, k, segs, beta, content, made_with, base, low_ok)
                         for k in range(len(segs)) if k not in sel)
     indices = list(range(len(segs))) if (forced and others_cached) else sorted(need)
-    rerun = sorted(set(sel) | set(missing)) if forced else []
+    rerun = sorted(set(sel) | set(missing)) if (forced or locked) else []
     one = lambda ks: ", ".join(str(k + 1) for k in ks) or "-"   # noqa: E731
     line = (f"trial '{text}': parts {one(sel)}; needed before them (a long take continues): "
             f"{one(sorted(need - set(sel)))} (missing, generated: {one(missing)}); cached and taken again: {one(forced)}; "
-            f"output = parts {one(indices)}")
+            f"tail locked to the next part: {one(locked)}; output = parts {one(indices)}")
     return indices, rerun, line
 
 
@@ -756,14 +760,77 @@ def low_pass_key(settings_hash, plan, k, key_seed, seg_seed, continued, prev_key
     return low
 
 
-def progress_store(cache, k, key, plan, where="", low_key=None, base=None):
+# ---------------------------------------------------------------------------
+# 0.6.92 low-res takes: the full run builds the high-res pass on the low-res take the user approved
+# ---------------------------------------------------------------------------
+
+def low_take_sig(settings_hash: str, plan, k: int, continued: bool, dkey, lora_sig) -> str:
+    """What segment k's LOW-RES pass is made from, without the seed and without the previous segment (the take record
+    keeps those apart): settings, the segment itself (prompt, pictures, media, length), depth, the low-res LoRAs.
+    High-res-only things (high-res windows, high-res LoRAs) are left out, so changing them keeps the low-res take."""
+    wm = plan.get("windowMode") if isinstance(plan, dict) else None
+    plan_low = plan
+    if wm:
+        plan_low = dict(plan, windowMode={x: v for x, v in wm.items() if x not in ("highLength", "highOverlap")})
+    segs_all = plan.get("segments") or []
+    seg_t = segs_all[k].get(BL.KEY) if 0 <= k < len(segs_all) and isinstance(segs_all[k], dict) else None
+    if seg_t is not None:   # a shot table's high-res rows do not touch the low-res pass
+        segs_low = list(plan["segments"])
+        segs_low[k] = dict(segs_low[k], **{BL.KEY: {"low": seg_t.get("low") or [], "high": []}})
+        plan_low = dict(plan_low, segments=segs_low)
+    sig = C.segment_key(settings_hash, plan_low, k, 0, continued, "chain" if continued else None)
+    if dkey is not None:
+        sig = C._sha({"key": sig, "depth_control": dkey})
+    lows = {x: v for x, v in (lora_sig or {}).items() if x in ("low", "low_patches", "block_low") and v is not None
+            and (v or x == "block_low")}
+    if lows:
+        sig = C._sha({"key": sig, "loras": lows})
+    return sig
+
+
+def chain_tail(man, key=None):
+    """The id a continuation of this cached segment is built on: its take's tail id, or (written before 0.6.92) an
+    id made from its cache key."""
+    ch = (man or {}).get("chain") if isinstance(man, dict) else None
+    if isinstance(ch, dict) and ch.get("tail"):
+        return str(ch["tail"])
+    return f"key:{(man or {}).get('key') or key}"
+
+
+def chain_head(man):
+    """What this cached segment continued from (None: written before 0.6.92 - not checked)."""
+    ch = (man or {}).get("chain") if isinstance(man, dict) else None
+    return str(ch["head"]) if isinstance(ch, dict) and ch.get("head") else None
+
+
+def lock_mode(cache, nk: int, segs: list, beta: bool, content=None, made_with=None, base=None):
+    """0.6.92 trial / rerun: can a re-rendered segment lock its tail to segment nk's take, and how.
+    'full' = a finished take (low + high-res tail lock), 'low' = a low-res trial take (low-res tail lock only, the
+    high-res tail is refined freely), None = nothing usable (nk continues from the new take and is rendered again)."""
+    if cache is None or not 0 <= nk < len(segs) or int(segs[nk].get("overlapIn") or 0) <= 0:
+        return None
+    if cache_usable(cache, nk, segs, beta, content, made_with, base):
+        return "full"
+    man = cache.manifest(nk)
+    if is_low_only(man) and cache_usable(cache, nk, segs, beta, content, None, base, low_ok=True):
+        return "low"
+    return None
+
+
+def progress_dir(cache, k) -> str:
+    return os.path.join(cache.dir, f"seg_{int(k):03d}_progress")
+
+
+def progress_store(cache, k, key, plan, where="", low_key=None, base=None, low=None):
     """window-exp: the segment's progress cache (low-res result + per-step state) in the segment cache folder, or None
-    (no disk cache, no key, or not a window-mode plan)."""
-    if cache is None or not key or not isinstance(plan, dict) or not plan.get("windowMode"):
+    (no disk cache, no key).  0.6.92: with `low` (the Loop's low-res take decision) in every mode; without it (old
+    callers) window-mode plans only, as before."""
+    if cache is None or not key or not isinstance(plan, dict):
+        return None
+    if low is None and not plan.get("windowMode"):
         return None
     try:
-        return PROG.ProgressStore(os.path.join(cache.dir, f"seg_{int(k):03d}_progress"), key, low_key=low_key,
-                                  base=base)
+        return PROG.ProgressStore(progress_dir(cache, k), key, low_key=low_key, base=base, low=low)
     except Exception as exc:
         LOG.warning("%s %s: progress cache unavailable (%s)", _TAG, where, exc)
         return None
@@ -783,7 +850,9 @@ class H3MDLoopSampler:
                 "Re-render only these segments (1-based, as in the log): e.g. 3  or  4-6  or  8-10, 13-14. Empty = "
                 "normal run. Needs resume_from_cache on and every other segment in the cache. Each selected block "
                 "starts from the end of the segment before it and its last overlap frames are locked to the start of "
-                "the cached segment after it, so nothing else is re-rendered. Old files go to _replaced_<time>."}),
+                "the cached segment after it, so nothing else is re-rendered. Old files go to _replaced_<time>. "
+                "A segment that has a low-res take only gets the high-res pass on it; with rerun_new_seed on it gets "
+                "a new take (new seed)."}),
             "stop_after": ("INT", {"default": 0, "min": 0, "max": 255, "tooltip":
                 "Run segments 1..N only (0 = all). Short test: 1 = only the first segment; set it back to 0 later "
                 "and the cached segments are reused."}),
@@ -881,8 +950,10 @@ class H3MDLoopSampler:
         # v0.3 H3MD Control Panel, appended LAST: one box for "which segments" (empty / not connected = old widgets)
         opt["segments_to_run"] = ("STRING", {"default": "", "tooltip":
             "Type here or connect H3MD Control Panel. Empty: run everything (cached segments reused). '2' / '1-2' / '3, 6-7, 9': "
-            "generate only these this time (cached ones again too); missing earlier segments are generated as well. Overrides "
-            "rerun_segments / stop_after when not empty."})
+            "generate only these this time (cached ones again too); missing earlier segments are generated as well. A listed "
+            "segment whose next segment already exists is locked to it at both ends, so the segments after it stay. A segment "
+            "with a low-res take only gets the high-res pass on it (same seed). Overrides rerun_segments / stop_after when "
+            "not empty."})
         # 0.6.5 live preview, appended LAST (old workflows load); display only: never part of a cache key
         opt["live_preview"] = (list(LP.MODES), {"default": LP.DEFAULT_MODE, "tooltip":
             "Watch each segment while it samples: from the step set below, the model's current guess of the finished "
@@ -928,6 +999,14 @@ class H3MDLoopSampler:
         run_text = str(sampler_kwargs.pop("segments_to_run", "") or "").strip()   # v0.3 Control Panel box
         run_text, trial_low = split_trial_lowres(run_text)   # 0.6.7: Control Panel "只跑低清" adds ' lowres'
         self._trial_low = set()
+        # 0.6.92: a NEW low-res take (new seed) only where the user asks for one: the parts listed in a low-res-only
+        # trial, or rerun_segments with rerun_new_seed.  Everything else builds on the low-res take it already has.
+        if run_text:
+            self._reroll_sel = set(parse_segments(run_text, len(plan["segments"]))) if trial_low else set()
+        else:
+            self._reroll_sel = set(parse_segments(rerun_segments, len(plan["segments"]))) if rerun_new_seed else set()
+        self._panel_run = bool(run_text)
+        self._user_sel = set(parse_segments(run_text or rerun_segments, len(plan["segments"])))
         if run_text:
             parse_segments(run_text, len(plan["segments"]))   # wrong writing -> error before anything runs
             rerun_segments, stop_after = "", max(parse_segments(run_text, len(plan["segments"]))) + 1
@@ -966,8 +1045,8 @@ class H3MDLoopSampler:
         self._trial_low_run = bool(trial_low and run_text)
         if self._trial_low_run:   # 0.6.7 试镜 low-res only: the listed parts stop after the low-res pass
             self._trial_low = set(parse_segments(run_text, len(plan["segments"])))
-            LOG.info("%s low-res only: parts %s stop after the low-res pass (saved as *_lowres; with seamless "
-                     "long video the full run later reuses their low-res pass and only adds the high-res pass); "
+            LOG.info("%s low-res only: parts %s stop after the low-res pass (saved as *_lowres; the full run later "
+                     "builds the high-res pass on these low-res takes, same seed); "
                      "parts needed before them come from the cache (a finished take or an earlier low-res trial) "
                      "or are rendered low-res only", _TAG, ", ".join(str(k + 1) for k in sorted(self._trial_low)))
             if not resume_from_cache:
@@ -1099,6 +1178,9 @@ class H3MDLoopSampler:
         hires_strength = float(getattr(self, "_hires_anchor", 0.0) or 0.0)  # H3MD hi-res anchor
         hires_ref = None    # per-channel stats of the current shot's first segment (high-res final latent)
         tail_from = {}
+        tail_mode = {}    # 0.6.92: "full" (finished next segment) / "low" (low-res take: low-res tail lock only)
+        prev_chain = None  # 0.6.92: id of the take the next segment continues from
+        low_log = []       # 0.6.92: per-segment low-res take summary (log)
         archive = None
         contents = segment_contents(plan) if cache is not None else {}
         made_with = made_with_sig(settings_hash, lora_sig)
@@ -1127,8 +1209,14 @@ class H3MDLoopSampler:
                                  f"resume folder differs (same settings needed).")
             for k in rerun:
                 nk = k + 1
-                if nk in indices and nk not in rerun and segs[nk]["overlapIn"] > 0:
-                    tail_from[k] = nk
+                if nk < len(segs) and nk not in rerun and segs[nk]["overlapIn"] > 0:
+                    if nk in indices:   # checked above: usable from the cache
+                        tail_from[k] = nk
+                        tail_mode[k] = "low" if is_low_only(cache.manifest(nk)) else "full"
+                    else:               # 0.6.92: the next part exists but is not in this run's output - lock to it
+                        mode = lock_mode(cache, nk, segs, beta, contents, made_with, base_sig)
+                        if mode:
+                            tail_from[k], tail_mode[k] = nk, mode
             archive = cache.archive_dir()
             LOG.info("%s RERUN plan (cache %s, old files of re-rendered segments -> %s):\n%s", _TAG, cache.dir,
                      archive, describe_rerun(rerun, indices, segs, tail_from))
@@ -1138,6 +1226,24 @@ class H3MDLoopSampler:
         # 0.6.7 Advance: a segment with its own LoRA table runs on a clone of the incoming model with that table's
         # changes (BL.SegmentModels); segments without one use the incoming models exactly as before
         base_low, base_high = low_res_model, high_res_model
+
+        def next_key(j, prev_k):
+            """0.6.92: the cache key segment j gets when it continues from a segment with key prev_k (same recipe
+            as below) - to see ahead whether segment j will come from the cache."""
+            if cache is None or prev_k is None:
+                return None
+            sj = segs[j]
+            j_seed = int(seed) + (j if seed_mode == "increment" else 0)
+            j_cont = C.segment_uses_cont_settings(sj, True, highres_tiling)
+            kj = C.segment_key(settings_hash["full" if j_cont else "base"], plan, j, j_seed, True, prev_k)
+            dj = depth.segment_cache_settings(plan, j)
+            if dj is not None:
+                kj = C._sha({"key": kj, "depth_control": dj})
+            lj = BL.segment_sig(lora_sig, sj)
+            if lj:
+                kj = C._sha({"key": kj, "loras": lj})
+            return kj
+
         seg_models = BL.SegmentModels()
         seg_models_remake = BL.SegmentModels()
         for step, k in enumerate(indices):
@@ -1152,9 +1258,7 @@ class H3MDLoopSampler:
             seg_lora_sig = BL.segment_sig(lora_sig, seg)
             seg_seed = int(seed) + (k if seed_mode == "increment" else 0)
             key_seed = seg_seed   # the cache key keeps the run's seed, so a later normal resume reuses a rerun
-            if rerun and k in rerun and rerun_new_seed:  # H3MD rerun: fresh seed for a re-rendered segment
-                import random
-                seg_seed = random.SystemRandom().randrange(1, 2 ** 50)
+            # 0.6.92: the seed of a re-rendered segment is decided with its low-res take (below)
             will_continue = seg["overlapIn"] > 0 and prev is not None
             uses_cont = C.segment_uses_cont_settings(seg, will_continue, highres_tiling)
             key = C.segment_key(settings_hash["full" if uses_cont else "base"], plan, k, key_seed, will_continue,
@@ -1164,18 +1268,13 @@ class H3MDLoopSampler:
                 key = C._sha({"key": key, "depth_control": dkey})
             if key is not None and seg_lora_sig:   # 0.3.4: LoRAs recorded by H3MD loaders / the Control Panel
                 key = C._sha({"key": key, "loras": seg_lora_sig})   # 0.6.7: + this shot's own table (Advance)
-            pkey = key   # progress cache key (low-res pass1.pt, per-step resume)
-            if key is not None and seg_seed != key_seed:
-                # 11-08 review: a rerun with a new seed must not reuse the old take's low-res pass (pass1.pt)
-                pkey = C._sha({"key": key, "seed": seg_seed})
-            low_key = low_pass_key(settings_hash["full" if uses_cont else "base"], plan, k, key_seed, seg_seed,
-                                   will_continue, prev_key, dkey, seg_lora_sig) if key is not None else None
             # 0.6.7 试镜 low-res only (restores the 0.4 window preview): its own segment-cache key, so it is never taken
             # for a finished segment; the progress cache keeps the full run's key, so the full run reuses this low-res
             # pass (pass1.pt) and only adds the high-res pass
             preview = k in getattr(self, "_trial_low", ())
             low_run = bool(getattr(self, "_trial_low_run", False))   # 0.6.91: this run is a low-res-only trial
             trial_key = C._sha({"key": key, "preview": True}) if key is not None else None
+            full_key = key   # 0.6.92: the chain of keys always goes on from the full-run key (see prev_key below)
             if key is not None and preview:
                 key = trial_key
             # window-exp local redraw: windowMode.redraw [[start_s, end_s], ...] re-renders only those seconds of the
@@ -1204,8 +1303,77 @@ class H3MDLoopSampler:
                 man = cache.manifest(k) or {}
                 if man.get("base_key") == key and man.get("key"):
                     key = man["key"]
+            # ---- 0.6.92 low-res take: build on the take the user approved when it still fits ----
+            head_id = prev_chain if will_continue else "cut"
+            lock = None    # (next segment, "full" | "low", the id the next segment continued from)
+            if cache is not None and rerun and k in tail_from:
+                nman = cache.manifest(tail_from[k]) or {}
+                lock = (tail_from[k], tail_mode.get(k, "full"), chain_head(nman) or f"lock:{nman.get('key')}")
+            take, take_rec, take_ok, take_why = None, None, False, "no low-res take yet"
+            old_chain = (cache.manifest(k) or {}).get("chain") if cache is not None else None
+            if cache is not None and key is not None and not redraw:
+                pdir = progress_dir(cache, k)
+                pmeta = PROG.read_meta(pdir)
+                take_rec = pmeta.get("low") if isinstance(pmeta.get("low"), dict) else None
+                own_sig = low_take_sig(settings_hash["full" if uses_cont else "base"], plan, k, will_continue, dkey,
+                                       seg_lora_sig)
+                if take_rec is None or not os.path.exists(os.path.join(pdir, "pass1.pt")):
+                    take_why = "no low-res take yet"
+                elif take_rec.get("sig") != own_sig:
+                    take_why = "prompt / pictures / settings / low-res LoRAs changed"
+                elif take_rec.get("head") != head_id:
+                    take_why = "the part it continues from changed"
+                elif not PROG._same_base(pmeta.get("base"), base_sig, ("low",)):
+                    take_why = "the low-res base model changed"
+                elif will_continue and not beta:
+                    take_why = f"continue_lowres_prefix is not {BETA} (the low-res pass depends on the high-res one)"
+                elif lock is not None and take_rec.get("tail") != lock[2]:
+                    take_why = "its tail is now locked to the next part"
+                else:
+                    take_ok = True
+                if take_ok and lock is None and not rerun and resume and step + 1 < len(indices) \
+                        and indices[step + 1] == k + 1 and int(segs[k + 1]["overlapIn"]) > 0:
+                    # the next segment will come from the cache and continues from THIS take: lock our tail to it
+                    nman = cache.manifest(k + 1) or {}
+                    if chain_head(nman) is not None and chain_head(nman) == take_rec.get("tail") \
+                            and not is_low_only(nman) and next_key(k + 1, key) in (nman.get("key"), nman.get("base_key")) \
+                            and C.same_base(nman.get("base_model"), base_sig) and (not beta or nman.get("lowres")):
+                        lock = (k + 1, "full", take_rec["tail"])
+                reroll = take_ok and k in getattr(self, "_reroll_sel", ()) and bool(rerun) and k in rerun
+                if take_ok and not reroll:
+                    take = take_rec
+                    seg_seed = int(take_rec.get("seed", seg_seed))
+                else:
+                    if reroll or (take_rec is None and rerun and k in rerun and rerun_new_seed
+                                  and k in getattr(self, "_user_sel", ())):
+                        import random
+                        seg_seed = random.SystemRandom().randrange(1, 2 ** 50)
+                        take_why = "new take asked for (new seed)" if reroll else take_why
+                    elif take_rec is not None and take_rec.get("seed") is not None:
+                        seg_seed = int(take_rec["seed"])   # same seed as the earlier take: only the change shows
+                    import uuid
+                    tid = uuid.uuid4().hex[:16]
+                    take = {"sig": own_sig, "head": head_id, "seed": seg_seed,
+                            "tail": lock[2] if lock is not None else tid, "take": tid}
+            elif rerun and k in rerun and rerun_new_seed and not redraw:   # no disk cache: as before
+                import random
+                seg_seed = random.SystemRandom().randrange(1, 2 ** 50)
+            pkey = key   # progress cache key (per-step resume)
+            if key is not None and seg_seed != key_seed:
+                pkey = C._sha({"key": key, "seed": seg_seed})
+            reused_take = take is not None and take is take_rec
+            same_done = False
+            if reused_take and rerun and k in rerun and not low_run:
+                # a listed part whose finished take was made from this very low-res take: nothing to render again
+                cman = cache.manifest(k) or {}
+                if not is_low_only(cman) and (cman.get("chain") or {}).get("take") == take_rec.get("take") \
+                        and cache_usable(cache, k, segs, beta, contents, made_with, base_sig) \
+                        and (lock is None or lock[1] == "full"):
+                    same_done = True
+                    LOG.info("%s %s: nothing changed since its finished take (same low-res take) - kept. For a new "
+                             "take run it low-res only first.", _TAG, where)
             if rerun:  # H3MD rerun: not selected = cached (validated above), selected = re-rendered
-                hit = k not in rerun
+                hit = k not in rerun or same_done
                 if hit and not preview and low_only_take(cache, k, key):
                     # 0.6.91: the kept take is a low-res-only trial take.  In a low-res-only trial it is used as it is
                     # (never relabelled); a full run renders the segment properly instead of splicing in a low-res
@@ -1231,6 +1399,11 @@ class H3MDLoopSampler:
                     hit, key = True, trial_key
                     self._trial_low.add(k)
                     LOG.info("%s %s: earlier low-res trial take reused (low-res only run)", _TAG, where)
+                if hit and will_continue and chain_head(cache.manifest(k)) not in (None, prev_chain):
+                    # 0.6.92: it continued from another take of the segment before (a new take was made since)
+                    LOG.info("%s %s: the cached segment continued from an earlier take of the part before - rendering "
+                             "it again.", _TAG, where)
+                    hit = False
                 if hit and not C.same_base((cache.manifest(k) or {}).get("base_model"), base_sig):
                     # 0.6.4: same plan, settings and LoRAs, but the base model was swapped since
                     LOG.info("%s %s: the cached segment was made with another base model - rendering it again.", _TAG, where)
@@ -1256,7 +1429,11 @@ class H3MDLoopSampler:
                 ctx_prevs.append(None)  # resumed: frames come from the cache (disk mode only)
                 trims.append(int(man["trim"]))
                 report.append(dict(man["report"], resumed=True))
-                prev, prev_key, prev_tail = final, key, None
+                # 0.6.92: a low-res trial take passes on the full-run key - the parts after it keep their keys, so a
+                # finished part after a re-tried one is not re-labelled (adopt) under a trial-only key
+                prev, prev_key, prev_tail = final, (full_key if key == trial_key else key), None
+                prev_chain = chain_tail(man, key)   # 0.6.92
+                low_log.append(f"{k + 1}: from the cache")
                 depth.reset_tail()  # H3MD depth: a resumed segment leaves no control tail
                 prev_low = cache.load_lowres(k) if beta else None
                 if anchor_strength > 0 and not (seg["overlapIn"] > 0 and step > 0):  # H3MD low-res anchor: shot start
@@ -1271,17 +1448,17 @@ class H3MDLoopSampler:
                     pbar.update_absolute(step + 1, len(indices))
                 continue
             tail_lat, tail_low, tail_ov = None, None, 0
-            if rerun and k in rerun:
-                if k in tail_from:
-                    nk = tail_from[k]
-                    tail_ov = int(segs[nk]["overlapIn"])
-                    tail_lat = cache.load_latent(nk)
-                    nlow = cache.load_lowres(nk) if beta else None
-                    tvt = D.video_tokens(tail_ov)
-                    if isinstance(nlow, torch.Tensor) and nlow.ndim == 5 and nlow.shape[2] >= tvt:
-                        tail_low = nlow[:1, :, :tvt].clone()
-                    LOG.info("%s %s: RERUN, tail locked to the first %d frames of segment %d (low-res tail %s)",
-                             _TAG, where, tail_ov, nk + 1, "native" if tail_low is not None else "engine resize")
+            if lock is not None:   # H3MD rerun / 0.6.92: tail lock to the next segment's take
+                nk = lock[0]
+                tail_ov = int(segs[nk]["overlapIn"])
+                tail_lat = cache.load_latent(nk)
+                nlow = cache.load_lowres(nk) if beta else None
+                tvt = D.video_tokens(tail_ov)
+                if isinstance(nlow, torch.Tensor) and nlow.ndim == 5 and nlow.shape[2] >= tvt:
+                    tail_low = nlow[:1, :, :tvt].clone()
+                LOG.info("%s %s: tail locked to the first %d frames of segment %d (low-res tail %s%s)",
+                         _TAG, where, tail_ov, nk + 1, "native" if tail_low is not None else "engine resize",
+                         "; high-res tail refined freely - the next part is a low-res take" if lock[1] == "low" else "")
             if getattr(self, "_watch", None) is not None:  # H3MD memguard: step-time baseline per segment shape
                 self._watch.shape = (int(seg["length"]), int(plan.get("width") or 0), int(plan.get("height") or 0))
             h3md_vram.log_memory(f"before {where}")  # H3MD memguard
@@ -1346,6 +1523,8 @@ class H3MDLoopSampler:
                 extra["h3md_capture_lowres"] = True
             if tail_low is not None:  # H3MD rerun: tail lock on the low grid
                 extra["h3md_low_res_suffix"] = tail_low
+            if lock is not None and lock[1] == "low" and tail_lat is not None:   # 0.6.92
+                extra["h3md_high_free_tail"] = (D.video_tokens(tail_ov), D.audio_tokens(tail_ov))
             if continued and anchor_strength > 0:  # H3MD low-res anchor
                 if anchor_ref is not None:
                     extra["h3md_lowres_anchor"] = {"strength": anchor_strength, "ref": anchor_ref}
@@ -1353,7 +1532,16 @@ class H3MDLoopSampler:
                     LOG.warning("%s %s: lowres_anchor has no reference (the shot's first segment has no low-res "
                                 "result in the cache); not applied", _TAG, where)
             low_model, high_model, dctl = model, high_res_model, None
-            progress = None if redraw else progress_store(cache, k, pkey, plan, where, low_key, base_sig)
+            progress = None if redraw else progress_store(cache, k, pkey, plan, where, None, base_sig,
+                                                          low={"reuse": reused_take, "take": take} if take else None)
+            if take is not None:
+                low_log.append(f"{k + 1}: low-res take reused (seed {seg_seed}) - high-res pass only"
+                               if reused_take and not preview else
+                               (f"{k + 1}: low-res take reused (seed {seg_seed})" if reused_take else
+                                f"{k + 1}: low-res rendered ({take_why}; seed {seg_seed})"))
+                if reused_take:
+                    LOG.info("%s %s: low-res take reused (seed %d)%s", _TAG, where, seg_seed,
+                             "" if preview else " - only the high-res pass runs")
             if progress is not None:
                 extra["h3md_progress"] = progress
             if redraw:   # local redraw: the cached segment is the starting point, only the ranges are re-rendered
@@ -1416,7 +1604,8 @@ class H3MDLoopSampler:
                 progress.finish()
             if hires_strength > 0:  # H3MD hi-res anchor (v0.2.0)
                 final, hires_ref, hinfo = hires_anchor_step(final, hires_ref, continued, overlap, hires_strength, where,
-                                                          tail_ov if tail_lat is not None else 0)
+                                                          tail_ov if (tail_lat is not None and lock[1] == "full")
+                                                          else 0)
             else:
                 hinfo = None
             finals.append(final)
@@ -1431,9 +1620,11 @@ class H3MDLoopSampler:
                 report[-1]["hires_anchor"] = hinfo
             if rerun and k in rerun:  # H3MD rerun
                 report[-1]["rerun"] = True
-                if tail_lat is not None:
-                    report[-1]["tail_lock"] = {"segment": tail_from[k] + 1, "frames": tail_ov,
-                                               "lowres": tail_low is not None}
+            if tail_lat is not None:
+                report[-1]["tail_lock"] = {"segment": lock[0] + 1, "frames": tail_ov, "lowres": tail_low is not None,
+                                           "mode": lock[1]}
+            if take is not None:
+                report[-1]["low_take"] = "reused" if reused_take else "new"
             del tail_lat, tail_low
             if dseg is not None and depth.last_report is not None:  # H3MD depth (no key when depth is not used)
                 report[-1]["depth"] = depth.last_report
@@ -1447,7 +1638,8 @@ class H3MDLoopSampler:
                 report[-1]["tiling_plan"] = {"tiles": plan_ct.get("tiles"), "axis": plan_ct.get("axis_name"),
                                              "spans": [list(x[:2]) for x in plan_ct.get("spans", [])]}
             report[-1]["steps"] = step_summary(getattr(sampler_node, "last_steps", None))
-            prev, prev_key, prev_tail = final, key, None
+            prev, prev_key, prev_tail = final, (full_key if (preview or key == trial_key) else key), None
+            prev_chain = take["tail"] if take is not None else chain_tail({"chain": old_chain}, key)
             prev_low = getattr(sampler_node, "last_lowres", None) if beta else None
             if redraw and isinstance(prev_low, torch.Tensor) and cache is not None:
                 # local redraw: the low-res pass started from the DOWNSCALED final picture; outside the redrawn
@@ -1508,6 +1700,8 @@ class H3MDLoopSampler:
                                 dict({"trim": trims[-1], "report": report[-1], "content": contents.get(k),
                                       "made_with": made_with,
                                       "low_only": bool(preview),   # 0.6.91: a full run never takes it as finished
+                                      "chain": ({x: take[x] for x in ("head", "tail", "take")} if take is not None
+                                                else old_chain),   # 0.6.92
                                       "base_model": base_sig,   # 0.6.4: which base model file(s) made it
                                       "cuts": [int(c) for c in seg.get("windowCuts") or []]},   # redraw check
                                      **({"base_key": base_key, "redraw": redraw} if redraw else {})),
@@ -1541,6 +1735,8 @@ class H3MDLoopSampler:
                 else:
                     h3md_vram.unload_idle_models([low_res_model, high_res_model], f"(after {where})")
         check_interrupt()
+        if low_log:   # 0.6.92
+            LOG.info("%s low-res takes:\n  %s", _TAG, "\n  ".join(low_log))
         joined = join_latents(finals, trims)
 
         images, audio = None, None

@@ -130,7 +130,8 @@ class LoopBase(Files):
         self.assertIn('"base_model": base_sig', src)                                    # written with the segment
         self.assertIn('C.same_base((cache.manifest(k) or {}).get("base_model"), base_sig)', src)   # normal resume
         self.assertIn("(made with another base model)", src)                            # rerun pre-check
-        self.assertIn("progress_store(cache, k, pkey, plan, where, low_key, base_sig)", src)
+        self.assertIn("progress_store(cache, k, pkey, plan, where, None, base_sig,", src)   # 0.6.92: + take decision
+        self.assertIn('PROG._same_base(pmeta.get("base"), base_sig, ("low",))', src)       # 0.6.92: low-res take
 
 
 class ProgressBase(Files):

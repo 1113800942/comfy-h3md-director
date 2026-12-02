@@ -34,15 +34,43 @@ def _same_base(stored, current, roles=None) -> bool:
                    for role, sig in stored.items() if roles is None or role in roles)
 
 
+def read_meta(folder: str) -> dict:
+    """0.6.92: the progress folder's meta.json ({} when missing / unreadable)."""
+    try:
+        with open(os.path.join(folder, "meta.json"), encoding="utf-8") as f:
+            m = json.load(f)
+        return m if isinstance(m, dict) else {}
+    except Exception:
+        return {}
+
+
+def _same_take(a, b) -> bool:
+    """0.6.92: two low-res take records describe the same render (the take id itself is new every time)."""
+    if not isinstance(a, dict) or not isinstance(b, dict):
+        return False
+    return all(a.get(x) == b.get(x) for x in ("sig", "head", "seed", "tail"))
+
+
 class ProgressStore:
-    def __init__(self, folder: str, key: str, keep: int = 2, low_key: str = None, base: dict = None):
+    def __init__(self, folder: str, key: str, keep: int = 2, low_key: str = None, base: dict = None,
+                 low: dict = None):
         """low_key (11-08): the key of everything the LOW-RES pass depends on.  When only high-res settings changed
         (high-res LoRAs, high-res windows), the key differs but low_key matches: pass1.pt is kept, the step files go.
         base (0.6.4): {'low': .., 'high': ..} base model signatures (h3md_cache.base_model_signature).  Progress made
         with another base model is discarded like progress made with other settings; when only the high-res model
-        changed, pass1.pt is kept.  Progress written before 0.6.4 (nothing recorded) is kept."""
+        changed, pass1.pt is kept.  Progress written before 0.6.4 (nothing recorded) is kept.
+        low (0.6.92, set by the Loop in every mode): {"reuse": bool, "take": {...}} - the Loop has already decided
+        whether the saved low-res pass (the segment's low-res take) is still right for this run.  reuse: pass1.pt and
+        its take record stay (step files go when the key changed).  Not reuse: pass1.pt goes; the new take record is
+        written next to pass1.pt when the low-res pass is saved.  Step files stay only for a resume of the very same
+        render (same key, same take record) - e.g. after a crash."""
         self.dir, self.key, self.keep = folder, str(key), int(keep)
+        self._resumed = set()
+        self._low_take = None
         os.makedirs(self.dir, exist_ok=True)
+        if low is not None:
+            self._init_low(low, base)
+            return
         meta = os.path.join(self.dir, "meta.json")
         old = old_low = old_base = None
         try:
@@ -74,12 +102,42 @@ class ProgressStore:
             _write_json(meta, new_meta)
         self._resumed = set()
 
+    def _init_low(self, low: dict, base):
+        m = read_meta(self.dir)
+        meta = os.path.join(self.dir, "meta.json")
+        base = {k: v for k, v in (base or {}).items() if v} or None
+        if low.get("reuse") and os.path.exists(self._p1()):
+            if m.get("key") != self.key:
+                for p in glob.glob(os.path.join(self.dir, "step_*.pt")):
+                    _remove(p)
+            new = dict(m, key=self.key)
+            if base:
+                new["base"] = base
+            _write_json(meta, new)
+            return
+        take = low.get("take") or {}
+        resume = m.get("key") == self.key and _same_take(m.get("pending"), take)
+        for p in glob.glob(os.path.join(self.dir, "*.pt")):
+            if os.path.basename(p) == "pass1.pt" or not resume:
+                _remove(p)
+        if m.get("low") is not None or not resume:
+            LOG.info("%s new low-res take in %s", _TAG, self.dir)
+        self._low_take = take
+        new = {"key": self.key, "low": None, "pending": take}
+        if base:
+            new["base"] = base
+        _write_json(meta, new)
+
     # ---------------------------------------------------------------- low-res pass result
     def _p1(self):
         return os.path.join(self.dir, "pass1.pt")
 
     def save_pass1(self, x0, state):
         _save(self._p1(), {"x0": _pack(x0), "state": _pack(state)})
+        if self._low_take is not None:   # 0.6.92: the take record goes with the file
+            m = read_meta(self.dir)
+            m["low"] = self._low_take
+            _write_json(os.path.join(self.dir, "meta.json"), m)
         LOG.info("%s low-res pass saved (%s)", _TAG, self._p1())
 
     def load_pass1(self):
