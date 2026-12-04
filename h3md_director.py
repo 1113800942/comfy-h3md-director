@@ -1853,7 +1853,10 @@ def sigma_step_ratio(sigma, sigmas) -> float:
         return 0.0
     if sigmas is None or len(sigmas) == 0:
         return 1.0
-    sig = torch.as_tensor(sigmas, dtype=torch.float64).flatten()
+    if torch.is_tensor(sigmas):   # CPU first, then float64: MPS (Apple Silicon) has no float64, and a one-step
+        sig = sigmas.detach().flatten().cpu().to(torch.float64)   # .to("cpu", float64) fails there too
+    else:                         # a plain list: straight to float64 (no float32 round trip)
+        sig = torch.tensor(sigmas, dtype=torch.float64).flatten()
     idx = int(torch.argmin((sig - cur).abs()))
     nxt = float(sig[idx + 1]) if idx + 1 < sig.numel() else 0.0
     return float(min(max(nxt / cur, 0.0), 1.0))

@@ -176,7 +176,8 @@ def _feed_patch(h, v, depth: int = 0) -> None:
             n = int(flat.numel())
             if n:
                 idx = torch.linspace(0, n - 1, steps=min(n, PATCH_SAMPLES)).round().long().to(flat.device)
-                h.update(flat[idx].to("cpu", torch.float64).numpy().tobytes())
+                # CPU first, then float64 (MPS has no float64; the one-step cast fails there)
+                h.update(flat[idx].cpu().to(torch.float64).numpy().tobytes())
         except Exception:
             h.update(b"<unread>")
         return
