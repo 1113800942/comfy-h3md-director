@@ -16,6 +16,11 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
   内置的 Luna-H3-Sampler 引擎（`h3md_luna/`）已移除。H3MD 用到的功能结果和以前一样（和旧引擎逐位对比了 27 种情况：普通、接续段、锁尾、
   局部重画、只跑低清、已存的低清、锁定歌曲、多人换人、分条后补音频），所以缓存里的成片和低清照常能用。放大器网络直接取自 LBH-123-AI 的
   项目（MIT）。0.6.93 及之前的版本用的是 lunaaispace-eng 的 Luna-H3-Sampler，在此致谢。
+- **H3MD Chunk FeedForward runs on H3MD's own code.** The node now uses the slicing code behind `ff_chunk_rows`
+  (`h3md_ffchunk.py`) instead of the KJNodes method. Same inputs, same picture (this patch only lowers the VRAM
+  peak). With this and the engine above, the package holds no GPL-licensed code any more.
+  H3MD Chunk FeedForward 节点改用 H3MD 自己的分块代码（就是 `ff_chunk_rows` 用的那份），不再用 KJNodes 的做法。输入不变，画面不变
+  （这个补丁只降显存峰值）。加上上面的引擎，包里不再有 GPL 许可的代码。
 - **An upscaler is required.** With `upscaler_model = none` the run now stops at once and says where to get one
   (before: nearest-neighbour lift, a visibly softer picture).
   必须选放大器：`upscaler_model = none` 时直接停下并提示去哪里下载（以前会用最近邻放大，画面明显发软）。

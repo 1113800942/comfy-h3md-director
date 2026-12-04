@@ -150,26 +150,17 @@ inputs and the same sigmas out, so the example workflows no longer need that pac
 `h3md_sigma_refiner.py`（H3MD Sigma Refiner 节点）移植自 yc 的 ComfyUI-YCNodes-MiniMax-H3 里的 `H3SigmaRefiner`
 （MIT 许可），输入和算出的 sigma 完全相同，示例工作流不再需要装那个包。
 
-## 2g. Chunked feed-forward patch (included since 0.6.6) / 前馈分块补丁（0.6.6 起内置）
+## 2g. Chunked feed-forward and SageAttention nodes / 前馈分块和 SageAttention 节点
 
-`h3md_speed_patches.py` (node H3MD Chunk FeedForward) uses the method of `MiniMaxChunkFeedForward` from
-**ComfyUI-KJNodes** by Kijai (<https://github.com/kijai/ComfyUI-KJNodes>, **GPL-3.0**): the feed-forward of every
-MiniMax H3 block runs over the tokens in chunks. The node H3MD Sage Attention in the same file contains no KJNodes
+`h3md_speed_patches.py`. Since 0.6.94 the node H3MD Chunk FeedForward runs on H3MD's own slicing code
+(`h3md_ffchunk.py`); only its two inputs (`chunks`, `seq_threshold`) are named like those of `MiniMaxChunkFeedForward`
+in **ComfyUI-KJNodes** by Kijai (<https://github.com/kijai/ComfyUI-KJNodes>), so a workflow can swap one node for the
+other. From 0.6.6 to 0.6.93 the node used KJNodes' method (GPL-3.0). The node H3MD Sage Attention contains no KJNodes
 code: it calls KJNodes' own SageAttention patch node when that pack is installed and does nothing otherwise.
 
-`h3md_speed_patches.py` 里的 H3MD Chunk FeedForward 节点用的是 Kijai 的 ComfyUI-KJNodes（GPL-3.0）里
-`MiniMaxChunkFeedForward` 的做法。同一文件里的 H3MD Sage Attention 不含 KJNodes 的代码：装了 KJNodes 就调用它的
-SageAttention 补丁节点，没装就什么都不做。
-
-## 2h. H3MD Resolution node design (since 0.6.7) / 分辨率节点的界面（0.6.7 起）
-
-The look and behaviour of the H3MD Resolution node (`h3md_resolution.py`, `web/js/h3md_resolution_ui.js`) follow the
-AspectRatio node of **ComfyUI-Dehypnotic** by Dehypnotic (<https://github.com/Dehypnotic/ComfyUI-Dehypnotic>,
-**MIT License, Copyright (c) 2026 Dehypnotic**, see `LICENSES/Dehypnotic-MIT.txt`). The code is our own and has none of
-its image / VAE / latent / scaling parts.
-
-H3MD 分辨率节点的界面和用法参照 Dehypnotic 的 ComfyUI-Dehypnotic 里的 AspectRatio 节点（MIT 许可，见
-`LICENSES/Dehypnotic-MIT.txt`）；代码是我们自己写的，不含它的图片 / VAE / latent / 缩放部分。
+0.6.94 起 H3MD Chunk FeedForward 节点用的是 H3MD 自己的分块代码（`h3md_ffchunk.py`），只有两个输入的名字和 Kijai 的
+ComfyUI-KJNodes 里 `MiniMaxChunkFeedForward` 相同，方便工作流互换；0.6.6 到 0.6.93 用的是 KJNodes 的做法（GPL-3.0）。
+H3MD Sage Attention 不含 KJNodes 的代码：装了 KJNodes 就调用它的 SageAttention 补丁节点，没装就什么都不做。
 
 ## 3. Runtime dependencies (not included) / 运行时依赖（不包含在本包里）
 
