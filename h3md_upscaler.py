@@ -1,38 +1,45 @@
-"""Built-in learned MiniMax H3 video latent upscaler.
+"""H3MD's learned latent upscaler: lifts the low-res pass result to the full grid between the two passes.
 
-Network and normalization adapted from:
-https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler
-nodes/minimax_h3_latent_upscaler_3d.py (retrieved 2026-10-28).
+The network (AttnBlock3D, ResBlockEmb3D, TemporalConv, LatentResizer3D), its helpers `normalization` / `zero_module`
+and the H3 latent statistics (LATENTS_MEAN, LATENTS_STD, _make_norm_tensors) between the two marker lines below are
+taken as they are from
+    https://github.com/LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler
+    nodes/minimax_h3_latent_upscaler_3d.py (retrieved 2026-12-04)
+under its MIT License:
 
-MIT License
+    MIT License
 
-Copyright (c) 2026 LBH-123-AI
+    Copyright (c) 2026 LBH-123-AI
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+    Permission is hereby granted, free of charge, to any person obtaining a copy
+    of this software and associated documentation files (the "Software"), to deal
+    in the Software without restriction, including without limitation the rights
+    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the Software is
+    furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+    The above copyright notice and this permission notice shall be included in all
+    copies or substantial portions of the Software.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+    SOFTWARE.
+
+Everything else in this file (finding and reading checkpoints, working out the network layout, running it inside
+ComfyUI's memory management) is written by H3MD and is under H3MD's license (AGPL-3.0-or-later, see LICENSE).
+Model weights are not part of H3MD.
 """
 
 from __future__ import annotations
 
 import gc
-import os
+import logging
 import re
-from threading import Lock
+import threading
 
 import torch
 import torch.nn as nn
@@ -43,6 +50,10 @@ import comfy.model_management as mm
 import comfy.utils
 import folder_paths
 
+LOG = logging.getLogger("H3MD")
+_TAG = "[H3MD Upscaler]"
+
+# ---- begin: LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler (MIT) -----------------------------------------------------
 LATENTS_MEAN = [
     0.858090341091156, -0.9606591463088989, 1.0661640167236328, -0.5090325474739075,
     -0.2727581858634949, -1.3675414323806763, -0.2553254961967468, -0.26907554268836975,
@@ -64,6 +75,7 @@ def _make_norm_tensors(device, dtype):
     mean = torch.tensor(LATENTS_MEAN, dtype=dtype, device=device).view(1, -1, 1, 1, 1)
     std = torch.tensor(LATENTS_STD, dtype=dtype, device=device).view(1, -1, 1, 1, 1)
     return mean, std
+
 
 def normalization(channels):
     return nn.GroupNorm(32, channels)
@@ -179,7 +191,7 @@ class LatentResizer3D(nn.Module):
         if target_size is not None:
             size = target_size
         elif scale is not None:
-            size = (x.shape[2], *(int(round(s * scale)) for s in x.shape[-2:]))
+            size = tuple(int(round(s * scale)) for s in x.shape[-3:])
         else:
             return x
 
@@ -272,166 +284,140 @@ class LatentResizer3D(nn.Module):
         x = self.conv_out(x)
         return x
 
-
-# ComfyUI integration. Cached models stay on CPU between calls.
-MODEL_CACHE: dict[str, LatentResizer3D] = {}
-_MODEL_LOCK = Lock()
-_MODEL_FOLDERS = ("latent_upscale_models", "upscale_models")
+# ---- end: LBH-123-AI/Comfyui_Minimax_h3_latent_Upscaler (MIT) -------------------------------------------------------
 
 
-def list_upscaler_models() -> list[str]:
-    """List compatible H3 3D checkpoints, including configured extra model paths."""
-    names = set()
-    for folder in _MODEL_FOLDERS:
-        try:
-            files = folder_paths.get_filename_list(folder)
-        except (KeyError, FileNotFoundError):
-            continue
-        for name in files:
-            name = name.replace("\\", "/")
-            stem, ext = os.path.splitext(name.rsplit("/", 1)[-1].lower())
-            if stem.startswith("minimax_h3_latent_upscaler_3d") and ext in {".safetensors", ".sft", ".pth", ".pt"}:
-                names.add(name)
-    return ["none", *sorted(names)]
+FOLDERS = ("latent_upscale_models", "upscale_models")   # where a checkpoint may sit
+VIDEO_CHANNELS = 24
+DOWNLOAD_HINT = ("Put an H3 latent upscaler into models/latent_upscale_models, for example "
+                 "h3_upscaler_lms_v0.1_fp32.safetensors from huggingface.co/Alissonerdx/Minimax-H3-ComfyUI (folder "
+                 "latent_upscaler/) or minimax_h3_latent_upscaler_3d_fp16.safetensors from "
+                 "huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler, then pick it in upscaler_model.")
+
+EXTRA = {}            # name -> callable(z, (H, W)) -> tensor: upscalers that are not checkpoints (tests register one)
+_networks = {}        # checkpoint name -> LatentResizer3D, kept on the CPU between calls
+_busy = threading.Lock()
 
 
-def _extract_upscaler_sd(state):
-    for wrapper in ("state_dict", "model"):
-        if wrapper in state and isinstance(state[wrapper], dict):
-            state = state[wrapper]
-    if any(key.startswith("upscaler.") for key in state):
-        state = {key[len("upscaler."):]: value for key, value in state.items()
-                 if key.startswith("upscaler.")}
-    return state
+class UpscalerError(RuntimeError):
+    pass
 
 
-def _detect_arch(state):
-    """Infer channels, residual counts and temporal layout from checkpoint keys.
-
-    The upstream checkpoint uses temporal_every=2. Infer other compatible layouts
-    too, rather than silently forcing that value or disabling attention weights.
-    """
-    conv = state.get("conv_in.weight")
-    if conv is None or conv.ndim != 5 or conv.shape[1] != 24:
-        raise ValueError("Expected a 3D H3 upscaler checkpoint with 24 input channels")
-    channels = conv.shape[0]
-    if channels % 32:
-        raise ValueError("3D H3 upscaler channels must be divisible by 32")
-    observed = {}
-    temporal_kernels = set()
-    for prefix in ("in_blocks", "out_blocks"):
-        observed[prefix] = {"res": set(), "temporal": set(), "attn": set()}
-        for key, value in state.items():
-            match = re.fullmatch(rf"{prefix}\.(\d+)\.(in_layers\.2|dwconv|q)\.weight", key)
-            if match:
-                index, layer = match.groups()
-                kind = {"in_layers.2": "res", "dwconv": "temporal", "q": "attn"}[layer]
-                observed[prefix][kind].add(int(index))
-                if kind == "temporal":
-                    temporal_kernels.add(value.shape[2])
-    counts = {prefix: len(layout["res"]) for prefix, layout in observed.items()}
-    attn = any(layout["attn"] for layout in observed.values())
-    has_temporal = any(layout["temporal"] for layout in observed.values())
-    if temporal_kernels and (len(temporal_kernels) != 1 or next(iter(temporal_kernels)) % 2 == 0):
-        raise ValueError("Unsupported 3D H3 temporal kernels")
-    candidates = range(1, max(counts.values()) + 1) if has_temporal else (0,)
-    for every in candidates:
-        matches = True
-        for prefix, count in counts.items():
-            expected = {"res": set(), "temporal": set(), "attn": set()}
-            index = 0
-            for block in range(count):
-                if attn and (block == 1 or block == count - 1):
-                    expected["attn"].add(index)
-                    index += 1
-                expected["res"].add(index)
-                index += 1
-                if every and block % every == 0:
-                    expected["temporal"].add(index)
-                    index += 1
-            matches &= expected == observed[prefix]
-        if matches:
-            return dict(in_channels=24, channels=channels, in_blocks=counts["in_blocks"],
-                        out_blocks=counts["out_blocks"], dropout=0.1, attn=attn,
-                        temporal_every=every, temporal_kernel=next(iter(temporal_kernels), 5))
-    raise ValueError("Unsupported 3D H3 upscaler block layout")
-
-
-def _model_from_state_dict(state) -> LatentResizer3D:
-    state = _extract_upscaler_sd(state)
-    config = _detect_arch(state)
-    # Avoid allocating a second full float32 copy of a large fp16 checkpoint.
-    with torch.device("meta"):
-        model = LatentResizer3D(**config)
-    state = {key: value.to(torch.float16) if value.dtype == torch.float8_e4m3fn else value
-             for key, value in state.items()}
-    model.load_state_dict(state, strict=True, assign=True)
-    return model.train(False).requires_grad_(False)
-
-
-def _load_model(name: str) -> LatentResizer3D:
-    if name in MODEL_CACHE:
-        return MODEL_CACHE[name]
-    path = None
-    for folder in _MODEL_FOLDERS:
+def _find(name: str):
+    for folder in FOLDERS:
         try:
             path = folder_paths.get_full_path(folder, name)
-        except KeyError:
-            continue
-        if path is not None:
-            break
-    if path is None:
-        raise FileNotFoundError(f"H3 latent upscaler not found in {_MODEL_FOLDERS}: {name}")
-    state = comfy.utils.load_torch_file(path, safe_load=True, device=torch.device("cpu"))
-    model = _model_from_state_dict(state)
-    MODEL_CACHE[name] = model
-    return model
+        except Exception:
+            path = None
+        if path:
+            return path
+    raise UpscalerError(f"{_TAG} upscaler '{name}' was not found in {' / '.join('models/' + f for f in FOLDERS)}. "
+                        + DOWNLOAD_HINT)
 
 
-def learned_latent_lift(z: torch.Tensor, out_hw: tuple[int, int], model_name: str) -> torch.Tensor:
-    """VAE-space [B,24,T,h,w] -> [B,24,T,H,W], preserving dtype/device and T.
+def _weights(path: str) -> dict:
+    """The upscaler's own tensors from a checkpoint file (plain, wrapped in 'model' / 'state_dict', or stored under
+    an 'upscaler.' prefix next to other things)."""
+    sd = comfy.utils.load_torch_file(path, safe_load=True, device=torch.device("cpu"))
+    for box in ("state_dict", "model"):
+        if isinstance(sd.get(box), dict):
+            sd = sd[box]
+    pre = "upscaler."
+    if any(k.startswith(pre) for k in sd):
+        sd = {k[len(pre):]: v for k, v in sd.items() if k.startswith(pre)}
+    fp8 = getattr(torch, "float8_e4m3fn", None)
+    return {k: (v.to(torch.float16) if fp8 is not None and v.dtype == fp8 else v) for k, v in sd.items()}
 
-    This backbone supports a variable spatial scale and explicit target_size.
-    Normalize for its learned space, infer with the source's temporal chunking,
-    and denormalize back to H3 VAE space. No audio enters this function.
-    """
-    if z.ndim != 5 or z.shape[1] != 24 or not z.is_floating_point():
-        raise ValueError("learned_latent_lift expects floating [B,24,T,h,w] H3 video")
-    if len(out_hw) != 2 or any(int(size) != size or size < 1 for size in out_hw):
-        raise ValueError("out_hw must contain two positive integer dimensions")
-    out_hw = tuple(int(size) for size in out_hw)
-    if min(z.shape) < 1:
-        raise ValueError("H3 latent dimensions must be positive")
-    if out_hw == tuple(z.shape[-2:]):
+
+def _layout(sd: dict) -> dict:
+    """The constructor arguments that give exactly this checkpoint's parameter names.
+
+    Width, block counts and the temporal kernel are read from the tensors; whether there are attention blocks and how
+    often a temporal block follows a residual block is found by building the candidates (no memory: meta device) and
+    taking the one whose parameter names are the checkpoint's."""
+    first = sd.get("conv_in.weight")
+    if first is None or first.ndim != 5 or first.shape[1] != VIDEO_CHANNELS:
+        raise UpscalerError(f"{_TAG} not an H3 3D latent upscaler (no 5-D conv_in with {VIDEO_CHANNELS} input channels)")
+    blocks = {}
+    for side in ("in_blocks", "out_blocks"):
+        blocks[side] = len({k.split(".")[1] for k in sd if re.fullmatch(side + r"\.\d+\.emb_layers\.1\.weight", k)})
+    kernels = {int(v.shape[2]) for k, v in sd.items() if k.endswith(".dwconv.weight")}
+    if len(kernels) > 1:
+        raise UpscalerError(f"{_TAG} temporal blocks with different kernel sizes {sorted(kernels)} are not supported")
+    base = dict(in_channels=VIDEO_CHANNELS, channels=int(first.shape[0]), in_blocks=blocks["in_blocks"],
+                out_blocks=blocks["out_blocks"], dropout=0.1, temporal_kernel=(kernels.pop() if kernels else 5))
+    wanted = set(sd)
+    with torch.device("meta"):
+        for attn in (False, True):
+            for every in range(0, max(blocks.values()) + 1):
+                try:
+                    names = set(LatentResizer3D(attn=attn, temporal_every=every, **base).state_dict())
+                except Exception:
+                    continue
+                if names == wanted:
+                    return dict(base, attn=attn, temporal_every=every)
+    raise UpscalerError(f"{_TAG} this checkpoint's layout is not one the H3 3D latent upscaler network can take "
+                        f"({base['channels']} channels, {blocks['in_blocks']}+{blocks['out_blocks']} blocks)")
+
+
+def _network(name: str):
+    net = _networks.get(name)
+    if net is None:
+        sd = _weights(_find(name))
+        with torch.device("meta"):
+            net = LatentResizer3D(**_layout(sd))
+        net.load_state_dict(sd, strict=True, assign=True)   # the checkpoint's own tensors, no second copy
+        net = net.train(False).requires_grad_(False)
+        _networks[name] = net
+    return net
+
+
+def forget(name: str) -> bool:
+    """Drop a loaded upscaler from RAM. True when it was loaded."""
+    return _networks.pop(name, None) is not None
+
+
+def upscale(z: torch.Tensor, out_hw, name: str) -> torch.Tensor:
+    """[B, 24, T, h, w] -> [B, 24, T, H, W] with the upscaler `name`; same dtype and device as `z`, T unchanged."""
+    H, W = int(out_hw[0]), int(out_hw[1])
+    if z.ndim != 5 or z.shape[1] != VIDEO_CHANNELS or not z.is_floating_point():
+        raise UpscalerError(f"{_TAG} expected a [B, {VIDEO_CHANNELS}, T, h, w] float video latent, got "
+                            f"{tuple(z.shape)}")
+    if (H, W) == tuple(z.shape[-2:]):
         return z
-    with _MODEL_LOCK:
-        model = _load_model(model_name)
-        device = mm.get_torch_device()
-        dtype = torch.float16 if device.type != "cpu" and mm.should_use_fp16(device) else torch.float32
-        normalized = output = mean = std = None
+    if name in EXTRA:
+        out = EXTRA[name](z, (H, W))
+    else:
+        out = _run(z, (H, W), name)
+    want = (*z.shape[:3], H, W)
+    if tuple(out.shape) != want:
+        raise UpscalerError(f"{_TAG} upscaler '{name}' returned {tuple(out.shape)}, expected {want}")
+    return out.to(device=z.device, dtype=z.dtype)
+
+
+def _run(z, hw, name):
+    with _busy:
+        net = _network(name)
+        dev = mm.get_torch_device()
+        half = dev.type != "cpu" and mm.should_use_fp16(dev)
+        dtype = torch.float16 if half else torch.float32
         try:
-            if device.type != "cpu":
-                parameter_bytes = sum(p.numel() for p in model.parameters()) * torch.empty((), dtype=dtype).element_size()
-                # Reserve working space for several high-grid feature tensors.
-                features = getattr(getattr(model, "conv_in", None), "out_channels", 512)
-                activation_bytes = z.shape[0] * features * min(z.shape[2], 48) * out_hw[0] * out_hw[1] * 4 * 8
-                mm.free_memory(parameter_bytes + activation_bytes, device)
-            model.to(device=device, dtype=dtype)
+            if dev.type != "cpu":   # make room first: the weights + the widest feature maps on the full grid
+                width = int(net.conv_in.out_channels)
+                steps = min(int(z.shape[2]), 48)
+                need = sum(p.numel() for p in net.parameters()) * (2 if half else 4)
+                need += int(z.shape[0]) * width * steps * hw[0] * hw[1] * (2 if half else 4) * 12
+                mm.free_memory(need, dev)
+            net.to(device=dev, dtype=dtype)
             with torch.inference_mode():
-                mean, std = _make_norm_tensors(device, dtype)
-                normalized = (z.to(device=device, dtype=dtype) - mean) / std
-                scale = (out_hw[0] / z.shape[-2] + out_hw[1] / z.shape[-1]) / 2
-                output = model(normalized, scale=scale, target_size=(z.shape[2], *out_hw), enable_chunking=True)
-                if output.ndim != 5 or tuple(output.shape[:3]) != tuple(z.shape[:3]):
-                    raise ValueError("H3 upscaler changed batch, channel or temporal dimensions")
-                if tuple(output.shape[-2:]) != out_hw:
-                    output = F.interpolate(output, size=(z.shape[2], *out_hw), mode="trilinear", align_corners=False)
-                output = output * std + mean
-                result = output.to(device=z.device, dtype=z.dtype)
-            return result
+                mean, std = _make_norm_tensors(dev, dtype)
+                x = (z.to(device=dev, dtype=dtype) - mean) / std
+                factor = (hw[0] / z.shape[-2] + hw[1] / z.shape[-1]) / 2
+                y = net(x, scale=factor, target_size=(int(z.shape[2]), hw[0], hw[1]), enable_chunking=True)
+                y = y * std + mean
+                return y.to(device=z.device, dtype=z.dtype)
         finally:
-            model.to(device="cpu")
-            normalized = output = mean = std = None
+            net.to(device="cpu")
+            x = y = mean = std = None
             gc.collect()
             mm.soft_empty_cache()
-

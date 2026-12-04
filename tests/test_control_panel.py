@@ -6,7 +6,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import h3md_control_panel as CP  # noqa: E402
 
 

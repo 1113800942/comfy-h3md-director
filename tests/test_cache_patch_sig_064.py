@@ -8,7 +8,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: E402
+import h3md_fixtures  # noqa: E402
 import torch  # noqa: E402
 import h3md_cache as C  # noqa: E402
 import h3md_loop as L  # noqa: E402
@@ -64,7 +64,7 @@ class PatchSignature(unittest.TestCase):
         self.assertIsNotNone(C.patch_signature(Fake({"k.weight": [(1.0, Odd(), 1.0, None, len)]})))
 
     def test_real_model_patcher(self):
-        m = h3_harness.tiny_h3_model()
+        m = h3md_fixtures.tiny_h3_model()
         self.assertIsNone(C.patch_signature(m))
         key = next(k for k in m.model.state_dict() if k.startswith("diffusion_model.") and k.endswith(".weight"))
         w = m.model.state_dict()[key]

@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import h3md_director as D  # noqa: E402
 
 PROMPT = "Duration: 229.71 s (5513 frames).\n\nsubject_definitions:\n<Subject 1> is ..."

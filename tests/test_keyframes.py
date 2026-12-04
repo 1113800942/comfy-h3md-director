@@ -7,11 +7,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import torch  # noqa: E402
 import h3md_director as D  # noqa: E402
 import h3md_cache as C  # noqa: E402
-from h3md_luna import luna_two_pass as L  # noqa: E402
+import h3md_two_pass as L  # noqa: E402
 
 IMAGES = [{"id": "a", "file": "a.png"}, {"id": "b", "file": "b.png"}]
 
@@ -138,7 +138,7 @@ class HighResDrop(unittest.TestCase):
         cond = [[torch.zeros(1), {"minimax_keyframes": [{"h3md_low_only": True, "i": 1}, {"i": 2}]}],
                 [torch.zeros(1), {"minimax_keyframes": [{"h3md_low_only": True}]}],
                 [torch.zeros(1), {"y": 3}]]
-        out = L._without_low_only_keyframes(cond)
+        out = L.without_low_only_keyframes(cond)
         self.assertEqual(out[0][1]["minimax_keyframes"], [{"i": 2}])
         self.assertNotIn("minimax_keyframes", out[1][1])
         self.assertEqual(out[2][1], {"y": 3})

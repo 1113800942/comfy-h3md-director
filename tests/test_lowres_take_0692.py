@@ -2,7 +2,7 @@
 low-res take the user approved (same seed), in segmented and window mode; trial and rerun are one rule (a listed part
 locks its tail to the next part when that part exists).
 
-CPU, tiny real H3 model (h3_harness), the fake encoder of test_rerun.py and a fake sampler that uses the real progress
+CPU, tiny real H3 model (h3md_fixtures), the fake encoder of test_rerun.py and a fake sampler that uses the real progress
 store (pass1.pt) like the engine does.
 """
 import json
@@ -16,7 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-import test_rerun as TR  # noqa: E402  (h3_harness first, CPU)
+import test_rerun as TR  # noqa: E402  (h3md_fixtures first, CPU)
 
 import torch  # noqa: E402
 
@@ -24,7 +24,7 @@ import h3md_director as D  # noqa: E402
 import h3md_loop as L  # noqa: E402
 import h3md_progress as P  # noqa: E402
 import h3md_sampler as S  # noqa: E402
-from h3_harness import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402
+from h3md_fixtures import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402
 
 
 class TakeSampler:
@@ -211,7 +211,7 @@ class EngineTailTests(unittest.TestCase):
         low_tail = torch.full((1, 24, tt, 4, 4), 0.125)
         node = S.H3MDSampler()
         out = node.sample(model, empty_cond(), empty_cond(), vae, lat, sampler("euler"), TR.SIG, seed=7, cfg=1.0,
-                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none",
+                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest",
                           highres_tiling=False, h3md_capture_lowres=True, h3md_low_res_suffix=low_tail,
                           h3md_high_free_tail=(tt, D.audio_tokens(TR.OV)))[0]
         v, _ = TR.streams(out)

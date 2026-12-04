@@ -1,6 +1,6 @@
-"""Stage 1 (2026-10-29): Luna engine, drift-only continuation, high-res tiling, seed resume.
+"""Stage 1 (2026-10-29): two-pass engine, drift-only continuation, high-res tiling, seed resume.
 
-Runs on CPU with ComfyUI's real MiniMax H3 code and a tiny one-block model (h3_harness).
+Runs on CPU with ComfyUI's real MiniMax H3 code and a tiny one-block model (h3md_fixtures).
 COMFYUI_ROOT must point at a ComfyUI checkout.  Run from the repo root:  python -m pytest -q tests
 """
 import logging
@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-from h3_harness import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402  (CPU first)
+from h3md_fixtures import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402  (CPU first)
 
 import torch  # noqa: E402
 
@@ -49,7 +49,7 @@ class SamplerTests(unittest.TestCase):
         kw.setdefault("highres_tiling", False)
         out = node.sample(model or self.model, empty_cond(), empty_cond(), self.vae, latent, sampler("euler"), SIG,
                           seed=7, cfg=1.0, transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0,
-                          upscaler_model="none", **kw)
+                          upscaler_model="fixture_nearest", **kw)
         return node, out[0]
 
     def test_input_types_static(self):
@@ -114,13 +114,13 @@ class SamplerTests(unittest.TestCase):
         head = torch.full((1, 24, vt, 4, 4), 0.25)
         self.assertIsNone(S.check_low_res_head(head, latent, 0.5))
         seen = {}
-        real = S.LUNA.two_pass_sample
+        real = S.TP.two_pass
 
         def spy(*a, **k):
-            seen["head"] = k.get("low_res_head")
+            seen["head"] = k.get("head")
             return real(*a, **k)
 
-        with patch.object(S.LUNA, "two_pass_sample", spy):
+        with patch.object(S.TP, "two_pass", spy):
             node, _ = self.run_sampler(latent, model=model, h3md_low_res_prefix=head, h3md_capture_lowres=True,
                                        h3md_low_res_prefix_source="native_lowres_carry")
         self.assertIs(seen["head"]["samples"], head)
@@ -135,14 +135,14 @@ class SamplerTests(unittest.TestCase):
         latent, model, _ = self.continuation()
         high = tiny_h3_model(seed=5)
         seen = {}
-        real = S.LUNA.two_pass_sample
+        real = S.TP.two_pass
 
         def spy(*a, **k):
-            seen["high"] = k["high_res_model"]
-            seen["low"] = a[0]
+            seen["high"] = k["high_model"]
+            seen["low"] = k["low_model"]
             return real(*a, **k)
 
-        with patch.object(S.LUNA, "two_pass_sample", spy):
+        with patch.object(S.TP, "two_pass", spy):
             self.run_sampler(latent, model=model, high_res_model=high)
         drift = model.model_options["h3md_drift"]
         self.assertIs(seen["high"].model_options.get("denoise_mask_function"), drift)
@@ -249,7 +249,7 @@ class ContinueTests(unittest.TestCase):
 
 class CacheSeedTests(unittest.TestCase):
     def test_run_seed_roundtrip(self):
-        from h3_harness import cache_tmpdir
+        from h3md_fixtures import cache_tmpdir
         with cache_tmpdir() as d:
             c = C.SegmentCache(d, "abc" * 10, True)
             self.assertIsNone(c.run_seed())

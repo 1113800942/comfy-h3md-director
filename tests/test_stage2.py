@@ -1,5 +1,5 @@
 """Stage 2 (2026-10-29): size alignment, feed-forward chunking, out-of-memory retry, local calibration, readable
-out-of-memory errors.  CPU, tiny real H3 model (h3_harness)."""
+out-of-memory errors.  CPU, tiny real H3 model (h3md_fixtures)."""
 import os
 import sys
 import tempfile
@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-from h3_harness import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402
+from h3md_fixtures import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model  # noqa: E402
 
 import torch  # noqa: E402
 
@@ -46,7 +46,7 @@ class Base(unittest.TestCase):
         node = S.H3MDSampler()
         out = node.sample(self.model, empty_cond(), empty_cond(), self.vae, latent, sampler("euler"), SIG, seed=7,
                           cfg=1.0, transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0,
-                          upscaler_model="none", **kw)
+                          upscaler_model="fixture_nearest", **kw)
         return node, out[0]
 
 
@@ -126,12 +126,12 @@ class RetryTests(Base):
         self.assertIn("out of GPU memory in the high-res pass", str(cm.exception))
 
     def test_low_res_oom_message(self):
-        real = S.LUNA._sample
+        real = S.TP.sample_pass
 
         def boom(model, *a, **k):
             raise OOM("CUDA out of memory (simulated)")
 
-        with patch.object(S.LUNA, "_sample", boom):
+        with patch.object(S.TP, "sample_pass", boom):
             with self.assertRaises(S.SamplerOutOfMemory) as cm:
                 self.run_sampler(av_latent(t=7, h=8, w=8), highres_tiling=False)
         self.assertIn("LOW-res", str(cm.exception))

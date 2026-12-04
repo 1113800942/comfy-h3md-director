@@ -11,7 +11,7 @@ import { api } from "../../scripts/api.js";
 import * as M from "./h3md_plan.js";
 import { setPanelsFromRemake, setPanelsSize } from "./h3md_control_panel.js";
 import { PERF_CSS, videoThumb, attachHoverPlay, installMoveWatch, watchNode, unwatchNode } from "./h3md_director_perf.js";
-import { hideWidgets } from "./h3md_hide_widgets.js";
+import { hideWidgets, LOOP_HIDDEN } from "./h3md_hide_widgets.js";
 import * as BLU from "./h3md_block_lora_ui.js";
 import { L } from "./h3md_i18n.js";
 import * as Z from "./h3md_zip.js";   // 0.6.7 RH: plan zips are read in the browser   // 0.6.7 H3MD Director Advance: LoRA table per shot
@@ -2466,10 +2466,11 @@ class DirectorEditor {
   }
 }
 
-// H3MD Loop Sampler + RefMod: hide delete_cache like h3md_hide_widgets_ext.js does for H3MDLoopSampler2 (value kept)
+// H3MD Loop Sampler + RefMod: hide delete_cache and (0.6.94) rho / w_min / w_max like h3md_hide_widgets_ext.js does for
+// H3MDLoopSampler2 (values kept)
 function hideLoopWidgets(nodeType) {
   const apply = (node) => {
-    try { if (hideWidgets(node, ["delete_cache"]).length) node.setSize?.([node.size[0], node.computeSize()[1]]); }
+    try { if (hideWidgets(node, LOOP_HIDDEN).length) node.setSize?.([node.size[0], node.computeSize()[1]]); }
     catch (e) { console.error("[H3MD] hide widgets failed", e); }
   };
   const onCreated = nodeType.prototype.onNodeCreated;

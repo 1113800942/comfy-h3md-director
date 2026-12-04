@@ -103,7 +103,7 @@ def test_shipped_examples_compare_clean_and_flag_changes():
 
 def _h3md_lookup():
     import importlib
-    import h3_harness  # noqa: F401  (ComfyUI on CPU)
+    import h3md_fixtures  # noqa: F401  (ComfyUI on CPU)
     m = {}
     for name in ("h3md_control_panel", "h3md_loop", "h3md_loop_split", "h3md_director_refmod", "h3md_face_refine_save",
                  "h3md_depth_control", "h3md_lora", "h3md_semantic_bridge", "h3md_window"):

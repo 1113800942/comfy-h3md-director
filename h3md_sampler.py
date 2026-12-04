@@ -1,9 +1,9 @@
-"""H3MD Sampler (H3MDSampler) - two-pass MiniMax H3 sampling for H3MD on the bundled Luna-H3-Sampler engine.
+"""H3MD Sampler (H3MDSampler) - two-pass MiniMax H3 sampling for H3MD.
 
-Engine: h3md_luna/luna_two_pass.two_pass_sample (Luna-H3-Sampler, GPL-3.0, vendored, modified by H3MD).  One schedule
-(`sigmas`) is split at `transition_step`: pass 1 runs sigmas[0..t] on a grid of lowres_scale, the clean video
-estimate is lifted to the full grid (learned H3 latent upscaler, optionally blended with the pixel route by
-rho / w_min / w_max) and re-noised, pass 2 runs sigmas[t..end] at full size.  Audio is one trajectory through both
+Engine: h3md_two_pass.two_pass (H3MD's own since 0.6.94; the versions up to 0.6.93 ran on the bundled
+Luna-H3-Sampler).  One schedule (`sigmas`) is split at `transition_step`: pass 1 runs sigmas[0..t] on a grid of
+lowres_scale, the clean video estimate is lifted to the full grid by the learned H3 latent upscaler
+(h3md_upscaler) and re-noised, pass 2 runs sigmas[t..end] at full size.  Audio is one trajectory through both
 passes.  Mask-0 regions of latent_image (kept continuation prefix, locked audio) come out exactly as they went in.
 
 What H3MD adds around the engine (own code, no monkeypatching of the engine):
@@ -31,27 +31,23 @@ try:
     from . import h3md_ffchunk as FF
     from . import h3md_lowres_anchor as LA
     from . import h3md_live_preview as LP
-    from .h3md_luna import luna_two_pass as LUNA
-    from .h3md_luna import luna_lift
-    from .h3md_luna import luna_upscaler
+    from . import h3md_two_pass as TP
+    from . import h3md_upscaler as UPS
 except ImportError:  # flat import (tests)
     import h3md_vram
     import h3md_tiled_hires as TILED
     import h3md_ffchunk as FF
     import h3md_lowres_anchor as LA
     import h3md_live_preview as LP
-    from h3md_luna import luna_two_pass as LUNA
-    from h3md_luna import luna_lift
-    from h3md_luna import luna_upscaler
-
-try:
-    from .h3md_luna import LUNA_COMMIT
-except ImportError:
-    from h3md_luna import LUNA_COMMIT
+    import h3md_two_pass as TP
+    import h3md_upscaler as UPS
 
 LOG = logging.getLogger("H3MD")
 _TAG = "[H3MD Sampler]"
-ENGINE = "luna-" + LUNA_COMMIT[:8]   # part of the Loop's cache settings: a new engine never reuses old segments
+# Part of the Loop's cache settings: a new value never reuses old segments.  0.6.94 keeps the value the caches were
+# written with up to 0.6.93: H3MD's own engine gave the same result bit for bit in the side-by-side runs made for
+# 0.6.94, so finished segments and low-res takes made before stay usable.
+ENGINE = "luna-c5c67294"
 CATEGORY = "MiniMax H3/H3MD"
 PREFERRED_UPSCALER = ("minimax_h3_latent_upscaler_3d_fp16", "minimax_h3_latent_upscaler_3d_bf16")
 
@@ -79,10 +75,8 @@ def sanitize_latent(latent: dict) -> dict:
 
 
 def low_res_hw(target_hw, lowres_scale: float):
-    """The engine's low-res latent grid (luna_two_pass: max(2, round(H * s / 2) * 2))."""
-    H, W = int(target_hw[0]), int(target_hw[1])
-    s = float(lowres_scale)
-    return max(2, round(H * s / 2) * 2), max(2, round(W * s / 2) * 2)
+    """The engine's low-res latent grid."""
+    return TP.low_grid(int(target_hw[0]), int(target_hw[1]), float(lowres_scale))
 
 
 def exact_grid_note(latent: dict, lowres_scale: float):
@@ -279,18 +273,22 @@ UPSCALER_EXT = (".safetensors", ".sft", ".pth", ".pt")
 
 def upscaler_choices():
     """Every checkpoint in models/latent_upscale_models (fine-tunes of the H3 3D upscaler such as
-    h3_upscaler_sharpness_* have other file names) + the engine's own list (also scans upscale_models)."""
-    try:
-        names = set(luna_upscaler.list_upscaler_models())
-    except Exception:
-        names = {"none"}
+    h3_upscaler_sharpness_* have other file names) + the files in models/upscale_models named like the H3 3D
+    upscaler.  "none" only stands for "nothing chosen": the sampler asks for an upscaler when it runs."""
+    names = set()
     try:
         import folder_paths
-        for n in folder_paths.get_filename_list("latent_upscale_models"):
-            if n.lower().endswith(UPSCALER_EXT):
-                names.add(n.replace("\\", "/"))
     except Exception:
-        pass
+        folder_paths = None
+    for folder, only in (("latent_upscale_models", ""), ("upscale_models", "minimax_h3_latent_upscaler_3d")):
+        try:
+            files = folder_paths.get_filename_list(folder)
+        except Exception:
+            continue
+        for n in files:
+            n = n.replace("\\", "/")
+            if n.lower().endswith(UPSCALER_EXT) and n.rsplit("/", 1)[-1].lower().startswith(only):
+                names.add(n)
     names = ["none"] + sorted(n for n in names if n != "none")
     default = next((n for p in PREFERRED_UPSCALER for n in names if n.rsplit("/", 1)[-1].startswith(p)),
                    next((n for n in names if n != "none"), "none"))
@@ -311,7 +309,7 @@ class H3MDSampler:
                                                        "high_res_model is not connected)."}),
                 "positive": ("CONDITIONING",),
                 "negative": ("CONDITIONING",),
-                "vae": ("VAE", {"tooltip": "Video VAE (pixel route of the lift when rho > 0)."}),
+                "vae": ("VAE", {"tooltip": "Video VAE (kept for old workflows; the sampler itself does not use it)."}),
                 "latent_image": ("LATENT", {"tooltip": "Target-size H3 audio+video latent; noise_mask 0 = keep."}),
                 "sampler": ("SAMPLER",),
                 "sigmas": ("SIGMAS", {"tooltip": "One schedule for both passes; split at transition_step."}),
@@ -322,14 +320,18 @@ class H3MDSampler:
                                                "resolution."}),
                 "lowres_scale": ("FLOAT", {"default": 0.5, "min": 0.25, "max": 1.0, "step": 0.05,
                                  "tooltip": "Size of the low-res pass (0.5 = half width and height)."}),
+                # rho / w_min / w_max: hidden in the UI (web/js/h3md_hide_widgets.js), slots kept so old workflows
+                # load; no effect since 0.6.94 (the pixel-route blend they set was never on in H3MD's workflows)
                 "rho": ("FLOAT", {"default": 0.0, "min": 0.0, "max": 1.0, "step": 0.05,
-                        "tooltip": "Share of the most inconsistent positions corrected toward the pixel-VAE route. "
-                                   "0 = learned upscaler only (no VAE round trip)."}),
-                "w_min": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05}),
-                "w_max": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05}),
+                        "tooltip": "Hidden / no effect since 0.6.94."}),
+                "w_min": ("FLOAT", {"default": 0.5, "min": 0.0, "max": 1.0, "step": 0.05,
+                          "tooltip": "Hidden / no effect since 0.6.94."}),
+                "w_max": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.05,
+                          "tooltip": "Hidden / no effect since 0.6.94."}),
                 "upscaler_model": (names, {"default": default,
-                                   "tooltip": "Learned H3 3D latent upscaler for the lift (models/latent_upscale_models "
-                                              "or upscale_models). none = nearest."}),
+                                   "tooltip": "Learned H3 3D latent upscaler that lifts the low-res pass to full size "
+                                              "(models/latent_upscale_models or upscale_models). Required: with "
+                                              "none the sampler stops and says where to get one."}),
             },
             "optional": {
                 "high_res_model": ("MODEL", {"tooltip": "Model for the high-res pass (default: low_res_model)."}),
@@ -356,7 +358,7 @@ class H3MDSampler:
     FUNCTION = "sample"
     CATEGORY = CATEGORY
     DESCRIPTION = ("Two-pass MiniMax H3 sampling (low-res pass, latent lift, full-res pass) on the bundled "
-                   "Luna-H3-Sampler engine, with H3MD drift, low-res head, VRAM release between the passes and "
+                   "H3MD two-pass engine, with H3MD drift, low-res head, VRAM release between the passes and "
                    "high-res tiling. Outputs only the final latent.")
 
     last_lowres = None   # low-res pass endpoint (CPU, VAE space, low grid) of the last call, when captured
@@ -436,13 +438,15 @@ class H3MDSampler:
                          tuple(h3md_low_res_base.shape))
             else:
                 LOG.warning("%s low-res base not used (%s); the kept rows are the downscaled final latent", _TAG, why)
-        lifter = None
-        if upscaler_model and upscaler_model != "none":
-            lifter = lambda z, hw: luna_upscaler.learned_latent_lift(z, hw, upscaler_model)  # noqa: E731
+        if not upscaler_model or upscaler_model == "none":
+            raise ValueError(f"{_TAG} no latent upscaler chosen (upscaler_model = none). " + UPS.DOWNLOAD_HINT)
+        if float(rho or 0.0) != 0.0:
+            LOG.warning("%s rho = %s is ignored: the pixel-route blend (rho / w_min / w_max) was removed in 0.6.94; "
+                        "the lift uses the learned upscaler only", _TAG, rho)
 
         passes = {"low_done": False, "anchor": None}
 
-        def lift(z0_low, vae_, out_hw, rho_, w_min_, w_max_, latent_format, latent_lifter=None, mask=None):
+        def lift(z0_low, out_hw, latent_format, mask):
             passes["low_done"] = True
             if h3md_lowres_anchor:  # H3MD low-res anchor (2026-10-30): new rows back to the shot's first segment
                 xf = LA.transform(z0_low, LA.held_rows(mask, int(z0_low.shape[2])),
@@ -455,12 +459,13 @@ class H3MDSampler:
                              xf["report"]["new_steps"], xf["report"]["strength"], xf["report"]["mean_shift"],
                              *xf["report"]["std_ratio"])
             self._between_passes(h3md_on_lowres_end, unload_idle_models, [low, high])
-            try:
-                return luna_lift.lift_video(z0_low, vae_, out_hw, rho_, w_min_, w_max_, latent_format,
-                                            latent_lifter=latent_lifter, mask=mask)
+            if tuple(out_hw) == tuple(z0_low.shape[-2:]):   # lowres_scale 1: nothing to lift
+                return z0_low
+            try:   # the upscaler works on the model's own latent scale
+                up = UPS.upscale(latent_format.process_in(z0_low), out_hw, upscaler_model)
+                return latent_format.process_out(up).to(device=z0_low.device, dtype=z0_low.dtype)
             finally:
-                if release_upscaler and lifter is not None and \
-                        luna_upscaler.MODEL_CACHE.pop(upscaler_model, None) is not None:
+                if release_upscaler and UPS.forget(upscaler_model):
                     LOG.info("%s upscaler '%s' released from RAM", _TAG, upscaler_model)
 
         n_low, n_high = sig_low.numel() - 1, sig_high.numel() - 1
@@ -471,16 +476,14 @@ class H3MDSampler:
         h3md_vram.log_memory("before low-res pass")
         self._tiling_main = None
         try:
-            latent, low_latent = LUNA.two_pass_sample(
-                low, positive, negative, vae, latent_in,
-                timed_sampler(sampler, "low_res", n_low, self.last_steps, h3md_progress),
-                timed_sampler(sampler, "high_res", n_high, self.last_steps, h3md_progress),
-                "simple", n_low + n_high, n_low, int(seed), float(cfg), float(cfg), float(lowres_scale),
-                float(rho), float(w_min), float(w_max), latent_lifter=lifter, high_res_model=high,
-                low_res_head=head, sigmas_low=sig_low, sigmas_high=sig_high, lift=lift, low_res_tail=tail,
-                pass1_store=h3md_progress, low_only=bool(h3md_low_only), low_res_base=base,
-                high_free_tail=h3md_high_free_tail,
-                remake_low_complete=remake_low_complete, sampler_audio=sampler,
+            latent, low_latent = TP.two_pass(
+                low_model=low, high_model=high, positive=positive, negative=negative, latent_image=latent_in,
+                sampler_low=timed_sampler(sampler, "low_res", n_low, self.last_steps, h3md_progress),
+                sampler_high=timed_sampler(sampler, "high_res", n_high, self.last_steps, h3md_progress),
+                sampler_audio=sampler, sigmas_low=sig_low, sigmas_high=sig_high, seed=int(seed), cfg=float(cfg),
+                lowres_scale=float(lowres_scale), upscale=lift, head=head, tail=tail, base=base,
+                store=h3md_progress, low_only=bool(h3md_low_only), free_tail=h3md_high_free_tail,
+                remake_low_complete=remake_low_complete,
                 audio_frozen=(lambda: self._audio_frozen()) if highres_tiling else None)
         except BaseException as exc:
             if not TILED.is_oom(exc) or isinstance(exc, TILED.HighResOutOfMemory):
