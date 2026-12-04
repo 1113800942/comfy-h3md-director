@@ -357,8 +357,8 @@ class H3MDSampler:
     RETURN_NAMES = ("latent",)
     FUNCTION = "sample"
     CATEGORY = CATEGORY
-    DESCRIPTION = ("Two-pass MiniMax H3 sampling (low-res pass, latent lift, full-res pass) on the bundled "
-                   "H3MD two-pass engine, with H3MD drift, low-res head, VRAM release between the passes and "
+    DESCRIPTION = ("Two-pass MiniMax H3 sampling (low-res pass, latent lift, full-res pass) on H3MD's own "
+                   "two-pass engine, with H3MD drift, low-res head, VRAM release between the passes and "
                    "high-res tiling. Outputs only the final latent.")
 
     last_lowres = None   # low-res pass endpoint (CPU, VAE space, low grid) of the last call, when captured

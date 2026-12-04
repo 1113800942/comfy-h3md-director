@@ -9,12 +9,14 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
   hand-over) is now H3MD's own code (`h3md_two_pass.py`, `h3md_upscaler.py`); the bundled Luna-H3-Sampler engine
   (`h3md_luna/`) is removed. Everything H3MD used gives the same result as before - checked bit for bit against the
   old engine in 27 cases (plain, continued parts, tail lock, local redraw, low-res only, saved low-res takes, locked
-  song, multi-person swap, audio after a high-res pass in strips) - so finished parts and low-res takes in your
+  song, multi-person swap, audio after a high-res pass in strips), and on an RTX 5090 a real 124-frame part gave
+  byte-identical latents, frames and audio on 0.6.93 and 0.6.94 - so finished parts and low-res takes in your
   cache stay usable. The upscaler network is taken directly from LBH-123-AI's project (MIT). The versions up to
   0.6.93 ran on Luna-H3-Sampler by lunaaispace-eng - thank you.
   两段式采样换成 H3MD 自己的引擎：低清、学习型放大器、高清、音频衔接都是 H3MD 自己的代码（`h3md_two_pass.py`、`h3md_upscaler.py`），
   内置的 Luna-H3-Sampler 引擎（`h3md_luna/`）已移除。H3MD 用到的功能结果和以前一样（和旧引擎逐位对比了 27 种情况：普通、接续段、锁尾、
-  局部重画、只跑低清、已存的低清、锁定歌曲、多人换人、分条后补音频），所以缓存里的成片和低清照常能用。放大器网络直接取自 LBH-123-AI 的
+  局部重画、只跑低清、已存的低清、锁定歌曲、多人换人、分条后补音频；在 RTX 5090 上实跑一段 124 帧，0.6.93 和 0.6.94 的 latent、画面帧、
+  音频逐字节相同），所以缓存里的成片和低清照常能用。放大器网络直接取自 LBH-123-AI 的
   项目（MIT）。0.6.93 及之前的版本用的是 lunaaispace-eng 的 Luna-H3-Sampler，在此致谢。
 - **H3MD Chunk FeedForward runs on H3MD's own code.** The node now uses the slicing code behind `ff_chunk_rows`
   (`h3md_ffchunk.py`) instead of the KJNodes method. Same inputs, same picture (this patch only lowers the VRAM
