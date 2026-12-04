@@ -2,6 +2,26 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.93] - 2026-12-04
+
+### Fixed / 修复
+- **Apple Silicon (MPS): continued parts no longer fail.** Every part that continues the one before (and every
+  group after the first with seamless long video) stopped at its first step with "Cannot convert a MPS Tensor to
+  float64". The step ratio is now read on the CPU. The cache fingerprint had the same cast: on MPS it silently
+  ignored the values of a tensor, so two inputs of the same shape could be taken as the same - fixed the same way.
+  Results on NVIDIA / CPU are unchanged. Apple Silicon runs but is not a tested platform. (GitHub #32, thanks
+  beetz12)
+  苹果芯片（MPS）：接续段不再报错。以前每个接续段（无接缝长视频的第 2 组起）第一步就报 "Cannot convert a MPS Tensor to
+  float64"；现在先把数值取到 CPU 再算。缓存指纹里有同样的写法：在 MPS 上它会悄悄忽略张量的内容，形状相同的两个输入可能被当成同一个，
+  一并修好。N 卡 / CPU 上结果不变。苹果芯片可以运行，但不是测试过的平台。（GitHub #32，感谢 beetz12）
+
+### Changed / 改动
+- **Luna-H3-Sampler credit corrected.** The links now point to Luna-MinimaxH3 (the standalone repository was
+  closed), and the notes no longer call the bundled engine files "unchanged": NOTICE.md lists what H3MD added.
+  (GitHub #31)
+  Luna-H3-Sampler 的致谢改正：链接改到 Luna-MinimaxH3（原独立仓库已关闭）；不再把内置的引擎文件说成"未修改"，NOTICE.md 列出了
+  H3MD 加的内容。（GitHub #31）
+
 ## [0.6.92] - 2026-12-01
 
 ### Changed / 改动

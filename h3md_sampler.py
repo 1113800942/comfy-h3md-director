@@ -1,6 +1,6 @@
 """H3MD Sampler (H3MDSampler) - two-pass MiniMax H3 sampling for H3MD on the bundled Luna-H3-Sampler engine.
 
-Engine: h3md_luna/luna_two_pass.two_pass_sample (Luna-H3-Sampler, GPL-3.0, vendored unchanged).  One schedule
+Engine: h3md_luna/luna_two_pass.two_pass_sample (Luna-H3-Sampler, GPL-3.0, vendored, modified by H3MD).  One schedule
 (`sigmas`) is split at `transition_step`: pass 1 runs sigmas[0..t] on a grid of lowres_scale, the clean video
 estimate is lifted to the full grid (learned H3 latent upscaler, optionally blended with the pixel route by
 rho / w_min / w_max) and re-noised, pass 2 runs sigmas[t..end] at full size.  Audio is one trajectory through both

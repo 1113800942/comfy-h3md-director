@@ -613,7 +613,7 @@ H3MD 站在很多人的肩膀上。下面这些作者的代码、模型或公开
 **引擎、模型与节点**
 - 👍 [MiniMax](https://huggingface.co/MiniMaxAI) 开源 H3，[Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3) 做了 ComfyUI 原生支持
 - 👍 [Comfy-Org](https://github.com/comfyanonymous/ComfyUI)：ComfyUI 核心里给 MiniMax H3 用的 Context Windows，CCW 就是在它上面改的（上下文窗口的思路最早来自 Kosinkadink 的 [AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved) context options）
-- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-H3-Sampler)：两段式采样引擎（H3MD 内置，GPL-3.0）
+- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-MinimaxH3)，作者 lunaaispace-eng（现位于 Luna-MinimaxH3）：两段式采样引擎（H3MD 内置，有 H3MD 的改动，GPL-3.0）
 - 👍 [LBH-123-AI](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler)：学习型潜空间放大器（MIT）
 - 👍 [Alissonerdx](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI)：lms（旧名 sharpness）放大器和 lms LoRA
 - 👍 [nkxx188/ComfyUI-MiniMaxH3-Easy](https://github.com/nkxx188/ComfyUI-MiniMaxH3-Easy)：高清条带分块的思路（MIT）
