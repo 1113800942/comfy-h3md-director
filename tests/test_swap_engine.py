@@ -8,13 +8,13 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import torch  # noqa: E402
 import h3md_director as D  # noqa: E402
 import h3md_cache as C  # noqa: E402
 import h3md_sampler as S  # noqa: E402
 import h3md_remake_engine as SWAP  # noqa: E402
-from h3md_luna import luna_two_pass as L  # noqa: E402
+import h3md_two_pass as L  # noqa: E402
 
 IMAGES = [{"id": "k1", "file": "k1.png"}, {"id": "k2", "file": "k2.png"}]
 VIDEOS = [{"id": "src", "file": "src.mp4", "duration": 10.125, "hasAudio": True}]
@@ -126,10 +126,9 @@ class Schedule(unittest.TestCase):
         # default path still forbids dividing by sigma 0; remake complete-low uses a separate branch
         x0 = torch.ones(2)
         state = torch.ones(2)
-        _x0, eps0 = L.audio_handover(state, x0, 0.0, 0.8, 1.0, 1.0)
+        eps0 = L.audio_noise(state, x0, 0.0)
         self.assertFalse(torch.isfinite(eps0).all())  # default formula is undefined at sigma 0
-        x0_vae, eps = L.audio_handover(state * 0.2, x0, 0.2, 0.8, 1.0, 1.0)
-        self.assertEqual(float(x0_vae[0]), 1.0)
+        eps = L.audio_noise(state * 0.2, x0, 0.2)
         self.assertTrue(torch.isfinite(eps).all())
 
 
@@ -199,8 +198,8 @@ class Encode(unittest.TestCase):
         video, audio = lat["samples"].unbind()
         self.assertEqual(tuple(video.shape), (1, 24, D.video_tokens(243), 960 // 16, 1664 // 16))
         # pass 2 drops them, pass 1 keeps them on the low grid (same 832x480 canvas: unchanged)
-        self.assertNotIn("minimax_keyframes", L._without_low_only_keyframes(pos)[0][1])
-        self.assertEqual(len(L._keyframes_at(pos, 30, 52)[0][1]["minimax_keyframes"]), 2)
+        self.assertNotIn("minimax_keyframes", L.without_low_only_keyframes(pos)[0][1])
+        self.assertEqual(len(L.keyframes_on_grid(pos, 30, 52)[0][1]["minimax_keyframes"]), 2)
 
     def test_pin_out_of_segment_rejected(self):
         p = D.parse_plan(json.dumps(raw_plan()))
@@ -236,7 +235,7 @@ class RealKeyframeUntil(unittest.TestCase):
         old = dict(nodes.NODE_CLASS_MAPPINGS)
         try:
             nodes.NODE_CLASS_MAPPINGS["RemakeKeyframeUntil"] = mod.RemakeKeyframeUntil
-            m = SWAP.keyframe_until(h3_harness.tiny_h3_model())
+            m = SWAP.keyframe_until(h3md_fixtures.tiny_h3_model())
             import comfy.patcher_extension
             found = m.get_wrappers(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, "viggle_remake_keyframe_until")
             self.assertTrue(found)
@@ -277,7 +276,7 @@ class WrapperIsolation(unittest.TestCase):
         old = dict(nodes.NODE_CLASS_MAPPINGS)
         try:
             nodes.NODE_CLASS_MAPPINGS["RemakeKeyframeUntil"] = mod.RemakeKeyframeUntil
-            base = h3_harness.tiny_h3_model()
+            base = h3md_fixtures.tiny_h3_model()
             low = SWAP.keyframe_until(base)
             key = "viggle_remake_keyframe_until"
             self.assertTrue(low.get_wrappers(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, key))
@@ -307,7 +306,7 @@ class WrapperIsolation(unittest.TestCase):
 
     def test_remake_complete_renoises_finite(self):
         x0 = torch.ones(2, 4)
-        _x0, eps0 = L.audio_handover(x0, x0, 0.0, 0.8, 1.0, 1.0)
+        eps0 = L.audio_noise(x0, x0, 0.0)
         self.assertFalse(torch.isfinite(eps0).all())
         import comfy.sample
         noise = comfy.sample.prepare_noise(x0, 123)

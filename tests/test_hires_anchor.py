@@ -7,7 +7,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-from h3_harness import av_latent  # noqa: E402  (CPU ComfyUI first)
+from h3md_fixtures import av_latent  # noqa: E402  (CPU ComfyUI first)
 
 import torch  # noqa: E402
 

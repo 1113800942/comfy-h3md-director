@@ -11,7 +11,7 @@ Multi-segment MiniMax H3 pipeline nodes (category `MiniMax H3/H3MD`):
 | H3MDSegmentEncode | H3MD Segment Encode | calls ComfyUI core `MiniMaxH3ReferenceToVideo.execute` (official label order) |
 | H3MDSegmentContinue | H3MD Segment Continue | final-latent-only handoff, nested noise_mask, H3MD drift (strength 0 = prefix kept unchanged), locked audio, VRAM release between segments |
 | H3MDSegmentJoin | H3MD Segment Join | trims overlap frames/audio of the new segment and appends (optional crossfade) |
-| H3MDSampler | H3MD Sampler (two-pass) | bundled Luna-H3-Sampler two-pass engine + drift, low-res head, VRAM release between the passes, high-res tiling, per-step log; outputs only the final latent |
+| H3MDSampler | H3MD Sampler (two-pass) | H3MD's own two-pass engine (`h3md_two_pass.py`, learned upscaler `h3md_upscaler.py`) + drift, low-res head, VRAM release between the passes, high-res tiling, per-step log; outputs only the final latent |
 | H3MDLoopSampler2 | H3MD Loop Sampler | main loop node: runs ALL segments (Encode -> Continue -> H3MD Sampler -> VRAM release) and joins them; advanced switches via `options` |
 | H3MDLoopOptions | H3MD Loop Options | advanced Loop switches (Alpha/Beta prefix, handoff, seams, ref windows, tiling, cache details) -> `options` |
 | H3MDLoopSampler | H3MD Loop Sampler (legacy) | the original single node, inputs unchanged, kept so saved workflows load exactly; same computation |
@@ -135,7 +135,7 @@ rewrite `plan_json`; the text only changes when you edit something.
 
 ### Two-node layout (`h3md_loop_split.py`): H3MD Loop Sampler + H3MD Loop Options
 * **H3MD Loop Sampler** (`H3MDLoopSampler2`): rerun_segments, stop_after, rerun_new_seed (top), plan, clip, vae, audio_vae, low_res_model, sampler, sigmas, seed, the
-  sampler widgets (cfg, transition_step, lowres_scale, rho, w_min, w_max, upscaler_model), seed_mode, decode_output;
+  sampler widgets (cfg, transition_step, lowres_scale, rho / w_min / w_max (hidden, no effect since 0.6.94), upscaler_model), seed_mode, decode_output;
   optional high_res_model, highres_tiling, cache_mode, delete_cache,
   resume_from_cache, `semantic_bridge` (link), `options` (link, `H3MD_LOOP_OPTIONS`), `depth_control` (link).
 * **H3MD Loop Options** (`H3MDLoopOptions`): ref_image_size, continue_audio, drift_strength, drift_lock_tokens,
@@ -598,5 +598,5 @@ See [NOTICE.md](../NOTICE.md) (third-party sources, what was adapted vs. used as
 
 ### Requirements
 ComfyUI with core MiniMax H3 nodes (`comfy_extras.nodes_minimax_h3`), PyAV, torch, numpy, Pillow, einops (all in a
-standard ComfyUI install). The two-pass engine is bundled in `h3md_luna/` (Luna-H3-Sampler, GPL-3.0).
+standard ComfyUI install). The two-pass engine is H3MD's own (`h3md_two_pass.py`; up to 0.6.93 the bundled Luna-H3-Sampler).
 

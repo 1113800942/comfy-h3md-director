@@ -234,7 +234,7 @@ def require_remake_model(remake_model, low_res_model, high_res_model):
 
 
 def low_short_edge(width: int, height: int, lowres_scale: float = 0.5) -> int:
-    """Short edge in pixels of the two-pass engine's low-res grid (same rounding as luna_two_pass)."""
+    """Short edge in pixels of the two-pass engine's low-res grid (same rounding as h3md_two_pass.low_grid)."""
     h = max(2, round(int(height) // 16 * lowres_scale / 2) * 2) * 16
     w = max(2, round(int(width) // 16 * lowres_scale / 2) * 2) * 16
     return min(h, w)

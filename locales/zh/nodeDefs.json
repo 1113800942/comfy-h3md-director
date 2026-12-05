@@ -1,7 +1,7 @@
 {
   "H3MDChunkFeedForward": {
     "display_name": "H3MD 前馈分块（省显存）",
-    "description": "降低 MiniMax H3 的显存峰值：每个模块的前馈按 token 分块计算，结果和不分块一样。已内置在 H3MD 里（方法来自 KJNodes 的 MiniMax H3 Chunk FeedForward，GPL-3.0），不用另装 KJNodes。",
+    "description": "降低 MiniMax H3 的显存峰值：每个模块的前馈按 token 分块计算，结果和不分块一样。已内置在 H3MD 里，不用另装 KJNodes。",
     "inputs": {
       "chunks": {
         "tooltip": "前馈分几块算：越多显存峰值越低、略慢；1 = 不分。"

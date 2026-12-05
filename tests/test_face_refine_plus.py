@@ -8,7 +8,7 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import h3md_face_refine_save as F  # noqa: E402
 
 STITCH_KW = {"paste_region": "face_only", "mask_dilation": 16, "feather": 6, "colour_match": 1.0, "blend": 0.9,

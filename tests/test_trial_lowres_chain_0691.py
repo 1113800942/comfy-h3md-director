@@ -5,7 +5,7 @@ low-res trial takes of 1-4 the finished key, so the next full run spliced them i
 Now: earlier low-res trial takes are reused as they are (never relabelled), a part with no usable take is rendered
 low-res only, and a full run never takes a low-res trial take.
 
-CPU, tiny real H3 model (h3_harness), the same fake encoder / sampler as test_rerun.py.
+CPU, tiny real H3 model (h3md_fixtures), the same fake encoder / sampler as test_rerun.py.
 """
 import json
 import os
@@ -17,7 +17,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-import test_rerun as TR  # noqa: E402  (h3_harness first, CPU)
+import test_rerun as TR  # noqa: E402  (h3md_fixtures first, CPU)
 
 import h3md_loop as L  # noqa: E402
 

@@ -9,7 +9,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-import h3_harness  # noqa: E402,F401  (CPU ComfyUI first)
+import h3md_fixtures  # noqa: E402,F401  (CPU ComfyUI first)
 
 import h3md_window as WIN  # noqa: E402
 

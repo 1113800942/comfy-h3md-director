@@ -9,7 +9,7 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-import h3_harness  # noqa: E402,F401  (CPU first, ComfyUI on the path)
+import h3md_fixtures  # noqa: E402,F401  (CPU first, ComfyUI on the path)
 import folder_paths  # noqa: E402
 
 import h3md_paths as P  # noqa: E402

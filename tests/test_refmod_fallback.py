@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(ROOT, "tests"))
 sys.path.insert(0, os.environ.get("COMFYUI_ROOT", os.path.join(os.path.dirname(ROOT), "ComfyUI")))
 
 
-import h3_harness  # noqa: E402,F401  (CPU first, ComfyUI on the path)
+import h3md_fixtures  # noqa: E402,F401  (CPU first, ComfyUI on the path)
 
 
 def _setup(tmp):

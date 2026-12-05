@@ -7,7 +7,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import h3md_director as D  # noqa: E402
 import h3md_window as WIN  # noqa: E402
 import h3md_cache as C  # noqa: E402
@@ -1101,7 +1101,7 @@ class ChainRealModel(unittest.TestCase):
         import os
         import tempfile
         import torch
-        from h3_harness import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model
+        from h3md_fixtures import FakeVAE, av_latent, empty_cond, sampler, tiny_h3_model
         import h3md_sampler as S
         import h3md_tiled_hires as TILED
         TILED.LOCAL_PATH = os.path.join(tempfile.mkdtemp(), "cal.json")
@@ -1121,7 +1121,7 @@ class ChainRealModel(unittest.TestCase):
             out = S.H3MDSampler().sample(m, empty_cond(), empty_cond(), FakeVAE(), lat, sampler("euler"),
                                          torch.tensor([1.0, 0.95, 0.9, 0.8, 0.6, 0.3, 0.0]), seed=7, cfg=1.0,
                                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0,
-                                         upscaler_model="none")
+                                         upscaler_model="fixture_nearest")
             v, a = out[0]["samples"].unbind()
             self.assertEqual(len(calls), 6)
             self.assertEqual(tuple(v.shape), (1, 24, 32, 4, 4))

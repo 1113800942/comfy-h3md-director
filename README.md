@@ -341,8 +341,8 @@ videos or audio; untick **prompts** to leave the prompts out. It is only saved o
   start from the tail of the previous segment's final latent (`overlapIn` 22 or 39 frames, drift: lightly re-noised
   while sampling, restored exactly at the end); hard cuts (`overlapIn` 0) are generated independently. Shots over the
   token budget are auto-split into sub-segments.
-* **Two-pass sampling, bundled**: every segment runs through `H3MD Sampler`, built on the bundled Luna-H3-Sampler
-  engine (GPL-3.0): the first steps at low resolution, a learned H3 latent upscaler lifts the video, the rest at full
+* **Two-pass sampling, built in**: every segment runs through `H3MD Sampler` on H3MD's own two-pass engine: the
+  first steps at low resolution, a learned H3 latent upscaler lifts the video, the rest at full
   resolution. Audio is one trajectory across both passes.
 * **Automatic high-res tiling**: with `highres_tiling` (default on) each segment measures the free VRAM and runs the
   full frame when it fits, otherwise the fewest strips that fit. On a CUDA out-of-memory error the high-res pass is
@@ -368,7 +368,7 @@ videos or audio; untick **prompts** to leave the prompts out. It is only saved o
 3. No extra `pip install`: H3MD only uses torch, numpy, PyAV, Pillow and einops, which ship with ComfyUI.
 4. Recommended: a learned latent upscaler in `models/latent_upscale_models/`, e.g.
    `minimax_h3_latent_upscaler_3d_fp16.safetensors` or a fine-tune such as
-   `h3_upscaler_lms_v0.1_fp32.safetensors` (= the older `h3_upscaler_sharpness_2000steps_v0.1_fp32.safetensors`). Without one, set `upscaler_model = none` (nearest, softer).
+   `h3_upscaler_lms_v0.1_fp32.safetensors` (= the older `h3_upscaler_sharpness_2000steps_v0.1_fp32.safetensors`). Since 0.6.94 an upscaler is required: with `upscaler_model = none` the run stops and says where to get one.
 
 **Example workflows**
 * `H3MD Director simple.json` — **start here** (v0.3): Control Panel + Director + preview; models / sampler / save in
@@ -592,8 +592,7 @@ the first one using [`tools/drift_report.py`](tools/drift_report.py) (run it on 
   "the person" makes the video jump to another background or outfit midway. See `skills/` (EN / 中文).
 
 **`H3MD Loop Sampler` + `H3MD Loop Options`**
-* Main node: models, sampler, sigmas, seed, cfg, `transition_step` (low-res steps), `lowres_scale`, `rho` / `w_min` /
-  `w_max`, `upscaler_model`, `seed_mode` (default increment: segment k uses seed + k), `highres_tiling`,
+* Main node: models, sampler, sigmas, seed, cfg, `transition_step` (low-res steps), `lowres_scale`, `upscaler_model` (required), `seed_mode` (default increment: segment k uses seed + k), `highres_tiling`,
   `rerun_segments` / `stop_after` / `rerun_new_seed` (top of the node), `cache_mode`, `resume_from_cache`.
 * Advanced switches live in `H3MD Loop Options`, linked to `options`; not linked = defaults. The node shows the common
   options; tick "advanced" to see all.
@@ -710,8 +709,8 @@ how we solved them — feel free to build on them.
   Overlaps are merged from the later segment.
 
 ### 2. Two-pass sampling with a native low-res carry
-- Half resolution for 6 steps, a learned latent upscaler, then 3 steps at full resolution (engine from
-  Luna-H3-Sampler).
+- Half resolution for 6 steps, a learned latent upscaler, then 3 steps at full resolution (H3MD's own engine since
+  0.6.94; up to 0.6.93 the bundled Luna-H3-Sampler).
 - **Native low-res carry**: the next segment's low-res head is the previous segment's **own low-res result**, not a
   downscale of the high-res output, so both chains stay continuous.
 
@@ -805,7 +804,7 @@ H3MD stands on many shoulders. Their code, models or openly shared findings gave
 **Engine, models and nodes**
 - 👍 [MiniMax](https://huggingface.co/MiniMaxAI) for open-sourcing H3, and [Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3) for native ComfyUI support
 - 👍 [Comfy-Org](https://github.com/comfyanonymous/ComfyUI): the core Context Windows for MiniMax H3 that CCW builds on (the context-window idea goes back to Kosinkadink's [AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved) context options)
-- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-MinimaxH3) by lunaaispace-eng (now maintained in Luna-MinimaxH3): two-pass sampling engine (bundled, modified by H3MD, GPL-3.0)
+- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-MinimaxH3) by lunaaispace-eng (now maintained in Luna-MinimaxH3): the two-pass sampling engine H3MD bundled up to 0.6.93 (since 0.6.94 H3MD runs on its own engine)
 - 👍 [LBH-123-AI](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler): learned latent upscaler (MIT)
 - 👍 [Alissonerdx](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI): latent upscaler (lms, formerly named sharpness) and lms LoRA
 - 👍 [nkxx188/ComfyUI-MiniMaxH3-Easy](https://github.com/nkxx188/ComfyUI-MiniMaxH3-Easy): high-res strip tiling idea (MIT)
@@ -835,5 +834,5 @@ Full node and option reference: [docs/technical-reference.md](docs/technical-ref
 ComfyUI-H3MD is Copyright (C) 2026 YJ and licensed under the GNU Affero General Public License v3.0 or
 later (SPDX `AGPL-3.0-or-later`) with one additional term: keep a visible attribution "Based on H3MD Director (ComfyUI-H3MD-Director) by
 YJ" when you distribute it or offer it as an online service. Commercial use is allowed; a modified version offered over
-a network must publish its source. Full text in [LICENSE](LICENSE), details in [NOTICE.md](NOTICE.md); the bundled
-Luna-H3-Sampler code in `h3md_luna/` is GPL-3.0 ([LICENSES/](LICENSES/)).
+a network must publish its source. Full text in [LICENSE](LICENSE), details in [NOTICE.md](NOTICE.md). Bundled
+third-party code keeps its own license (see NOTICE.md).

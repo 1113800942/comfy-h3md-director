@@ -1,4 +1,4 @@
-"""H3MD high-res tiling (ContTile) for the H3MD two-pass sampler (h3md_sampler.py, Luna engine).
+"""H3MD high-res tiling (ContTile) for the H3MD two-pass sampler (h3md_sampler.py, h3md_two_pass engine).
 
 What it does: the high-res pass of every segment (first, hard cut, continued) runs through an OUTER_SAMPLE wrapper on
 the high-res model clone.  plan_tiles() measures the free VRAM and picks the FEWEST strips whose (calibrated) memory
@@ -10,10 +10,10 @@ of every strip starts from the same full-frame state (neighbours included):
   * keyframe conditioning latents are cropped to the strip; references / text / audio stay whole; RoPE positions of
     the strip rows are the FULL frame's (core H3 normalises positions by sqrt(h*w));
   * audio is not predicted per strip: with N > 1 strips the audio part of the denoise mask is set to 0, so the
-    audio stays at the clean audio Luna handed over from the low-res pass (its x0) during the strips; with 1 strip
-    Luna finishes the audio in the high-res pass as usual.  0.5.2 (issue #5): that hand-over audio is only a
-    mid-schedule estimate (dull sound), so after a 2+ strip pass Luna finishes generated audio with the same
-    high-res recipe on the low grid, the final video held (luna_two_pass.finish_audio_low); locked audio untouched;
+    audio stays at the clean audio the engine handed over from the low-res pass (its x0) during the strips; with 1 strip
+    the engine finishes the audio in the high-res pass as usual.  0.5.2 (issue #5): that hand-over audio is only a
+    mid-schedule estimate (dull sound), so after a 2+ strip pass the engine finishes generated audio with the same
+    high-res recipe on the low grid, the final video held (h3md_two_pass.finish_audio_on_low_grid); locked audio untouched;
   * a PREPARE_SAMPLING wrapper makes ComfyUI reserve memory for the largest strip, not for the full frame.
 
 Attribution: tile_spans follows the strip layout technique of nkxx188/ComfyUI-MiniMaxH3-Easy (nodes.py:

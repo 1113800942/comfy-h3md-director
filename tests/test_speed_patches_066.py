@@ -7,8 +7,9 @@ import torch
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.dirname(HERE))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import comfy.ops  # noqa: E402
+import h3md_ffchunk as FF  # noqa: E402
 import h3md_speed_patches as SP  # noqa: E402
 
 
@@ -24,12 +25,22 @@ class _Mlp(torch.nn.Module):
 
 
 def test_chunked_feedforward_gives_the_same_result():
+    """0.6.94: the node runs on H3MD's own slicing (h3md_ffchunk) with a (parts, min_rows) limit."""
+    import comfy.ops
     mlp, x = _Mlp(), torch.randn(37, 16)
-    whole = SP.chunked_mlp_forward(mlp, x, 1, 8)
+
+    def orig(self, t):
+        return comfy.ops.linear_input_act(self.fc2, self.fc1(t), "swiglu")
+
+    whole = orig(mlp, x)
     for chunks in (2, 3, 5, 64):
-        got = SP.chunked_mlp_forward(mlp, x, chunks, 8)
+        got = FF.chunked_forward(orig, (chunks, 8))(mlp, x)
         assert got.shape == whole.shape and torch.allclose(got, whole, atol=1e-6), chunks
-    assert torch.equal(SP.chunked_mlp_forward(mlp, x, 4, 4096), whole)      # under the threshold: not chunked
+    assert torch.equal(FF.chunked_forward(orig, (4, 4096))(mlp, x), whole)      # under the threshold: not sliced
+    assert FF.rows_for((3, 8), 37) == 13 and FF.rows_for((3, 64), 37) == 0 and FF.rows_for((1, 8), 37) == 0
+    assert FF.rows_for(8, 37) == 8
+    # with a fixed row limit as well, the smaller slice wins
+    assert torch.allclose(FF.chunked_forward(orig, [8, (2, 8)])(mlp, x), whole, atol=1e-6)
 
 
 class _Patcher:
@@ -49,20 +60,28 @@ class _Patcher:
         self.patches[key] = obj
 
 
-def test_chunk_node_patches_every_block_and_leaves_the_input_model_alone():
-    dm = torch.nn.Module()
-    dm.blocks = torch.nn.ModuleList()
-    for _ in range(3):
-        b = torch.nn.Module()
-        b.mlp = _Mlp()
-        dm.blocks.append(b)
-    model = _Patcher(dm)
+def test_chunk_node_wraps_an_h3_model_and_leaves_the_input_model_alone():
+    import h3md_fixtures as HF
+    import comfy.patcher_extension as PE
+    model = HF.tiny_h3_model()
     out = SP.H3MDChunkFeedForward().run(model, 3, 8)[0]
-    assert out is not model and not model.patches
-    assert sorted(out.patches) == [f"diffusion_model.blocks.{i}.mlp.forward" for i in range(3)]
-    x = torch.randn(20, 16)
-    assert torch.allclose(out.patches["diffusion_model.blocks.1.mlp.forward"](x),
-                          SP.chunked_mlp_forward(dm.blocks[1].mlp, x, 1, 8), atol=1e-6)
+    key = PE.WrappersMP.DIFFUSION_MODEL
+    wrappers = lambda m: m.wrappers.get(key, {})  # noqa: E731
+    assert out is not model and FF.SPLIT_KEY in wrappers(out) and FF.SPLIT_KEY not in wrappers(model)
+    assert not getattr(out, "object_patches", {})                              # no forward of the network replaced
+    lat = HF.av_latent(t=7, h=8, w=8, seed=2)
+    sig = torch.linspace(1.0, 0.0, 4)
+    import comfy.sample
+    import comfy.samplers
+
+    def go(m):
+        noise = comfy.sample.prepare_noise(lat["samples"], 5)
+        return comfy.samplers.sample(m, noise, HF.empty_cond(), HF.empty_cond(), 1.0, m.load_device,
+                                     HF.sampler("euler"), sig, m.model_options, latent_image=lat["samples"], seed=5)
+
+    a, b = go(model), go(out)
+    assert all(torch.allclose(x, y, atol=1e-5) for x, y in zip(a.unbind(), b.unbind()))
+    assert FF._ACTIVE == []                                                    # nothing left patched after the run
     assert SP.H3MDChunkFeedForward().run(model, 1, 8)[0] is model            # chunks 1 = off
     other = _Patcher(torch.nn.Module())                                         # not an H3 model: unchanged
     assert SP.H3MDChunkFeedForward().run(other, 3, 8)[0] is other

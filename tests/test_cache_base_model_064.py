@@ -9,7 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: E402,F401
+import h3md_fixtures  # noqa: E402,F401
 import torch  # noqa: E402
 import h3md_cache as C  # noqa: E402
 import h3md_loop as L  # noqa: E402
@@ -49,7 +49,7 @@ class BaseModelSignature(Files):
         self.assertIsNone(C.base_model_signature(Model()))
         self.assertIsNone(C.base_model_signature(object()))
         self.assertIsNone(C.base_model_signature(Model(os.path.join(self.tmp.name, "missing.safetensors"))))
-        self.assertIsNone(C.base_model_signature(h3_harness.tiny_h3_model()))
+        self.assertIsNone(C.base_model_signature(h3md_fixtures.tiny_h3_model()))
 
     def test_same_content_other_name_is_the_same_model(self):
         a = self.file("fl2va.safetensors", b"abc" * 1000)
@@ -79,7 +79,7 @@ class BaseModelSignature(Files):
 
     def test_clone_keeps_it(self):
         a = self.file("a.safetensors", b"abc" * 1000)
-        m = h3_harness.tiny_h3_model()
+        m = h3md_fixtures.tiny_h3_model()
         m.cached_patcher_init = (loader, (a, {}))
         self.assertEqual(C.base_model_signature(m.clone()), C.base_model_signature(Model(a)))
 

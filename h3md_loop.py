@@ -6,7 +6,7 @@ sub-segments by the Director):
   2. continuation (overlapIn > 0): H3MD Segment Continue with previous = the previous segment's
      FINAL two-pass latent ('samples' only);
      hard cut (overlapIn == 0): no previous latent at all (locked audio is still applied)
-  3. H3MD Sampler (two-pass on the bundled Luna engine, VRAM release between the passes, high-res tiling)
+  3. H3MD Sampler (two-pass on H3MD's own engine, VRAM release between the passes, high-res tiling)
   4. between segments: unload idle models (text encoder / VAEs / upscaler leftovers) and
      soft_empty_cache; clones of the shared base UNet are never unloaded
 Decoded output (default cache_mode=disk): each segment is decoded right after it is sampled and written

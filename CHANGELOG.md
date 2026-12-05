@@ -2,6 +2,39 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.6.94] - 2026-12-04
+
+### Changed / 改动
+- **H3MD's own two-pass engine.** The two-pass sampling (low-res pass, learned upscaler, high-res pass, audio
+  hand-over) is now H3MD's own code (`h3md_two_pass.py`, `h3md_upscaler.py`); the bundled Luna-H3-Sampler engine
+  (`h3md_luna/`) is removed. Everything H3MD used gives the same result as before - checked bit for bit against the
+  old engine in 27 cases (plain, continued parts, tail lock, local redraw, low-res only, saved low-res takes, locked
+  song, multi-person swap, audio after a high-res pass in strips), and on an RTX 5090 a real 124-frame part gave
+  byte-identical latents, frames and audio on 0.6.93 and 0.6.94 - so finished parts and low-res takes in your
+  cache stay usable. The upscaler network is taken directly from LBH-123-AI's project (MIT). The versions up to
+  0.6.93 ran on Luna-H3-Sampler by lunaaispace-eng - thank you.
+  两段式采样换成 H3MD 自己的引擎：低清、学习型放大器、高清、音频衔接都是 H3MD 自己的代码（`h3md_two_pass.py`、`h3md_upscaler.py`），
+  内置的 Luna-H3-Sampler 引擎（`h3md_luna/`）已移除。H3MD 用到的功能结果和以前一样（和旧引擎逐位对比了 27 种情况：普通、接续段、锁尾、
+  局部重画、只跑低清、已存的低清、锁定歌曲、多人换人、分条后补音频；在 RTX 5090 上实跑一段 124 帧，0.6.93 和 0.6.94 的 latent、画面帧、
+  音频逐字节相同），所以缓存里的成片和低清照常能用。放大器网络直接取自 LBH-123-AI 的
+  项目（MIT）。0.6.93 及之前的版本用的是 lunaaispace-eng 的 Luna-H3-Sampler，在此致谢。
+- **H3MD Chunk FeedForward runs on H3MD's own code.** The node now uses the slicing code behind `ff_chunk_rows`
+  (`h3md_ffchunk.py`) instead of the KJNodes method. Same inputs, same picture (this patch only lowers the VRAM
+  peak). With this and the engine above, the package holds no GPL-licensed code any more.
+  H3MD Chunk FeedForward 节点改用 H3MD 自己的分块代码（就是 `ff_chunk_rows` 用的那份），不再用 KJNodes 的做法。输入不变，画面不变
+  （这个补丁只降显存峰值）。加上上面的引擎，包里不再有 GPL 许可的代码。
+- **An upscaler is required.** With `upscaler_model = none` the run now stops at once and says where to get one
+  (before: nearest-neighbour lift, a visibly softer picture).
+  必须选放大器：`upscaler_model = none` 时直接停下并提示去哪里下载（以前会用最近邻放大，画面明显发软）。
+
+### Removed / 移除
+- **`rho`, `w_min`, `w_max` have no effect any more and are hidden.** They set the old engine's pixel-route blend,
+  which H3MD's workflows never switched on (`rho` 0). The slots stay on the nodes, so old workflows load unchanged.
+  If you had set `rho` above 0 yourself, the picture changes slightly: the lift now always uses the learned upscaler
+  only (the log says so once).
+  `rho`、`w_min`、`w_max` 不再起作用，并已隐藏。它们控制旧引擎的像素路线混合，H3MD 的工作流从没开过（`rho` 是 0）。格子还留在节点上，
+  旧工作流照常打开。如果你自己把 `rho` 调成过大于 0，画面会有细微变化：放大只用学习型放大器（日志会提示一次）。
+
 ## [0.6.93] - 2026-12-04
 
 ### Fixed / 修复

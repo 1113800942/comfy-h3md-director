@@ -1,6 +1,6 @@
 """H3MD rerun (2026-10-30): rerun_segments / stop_after, tail lock, forced cache reuse, old-file backup.
 
-CPU, tiny real H3 model (h3_harness).  Run from the repo root:  python -m pytest -q tests
+CPU, tiny real H3 model (h3md_fixtures).  Run from the repo root:  python -m pytest -q tests
 """
 import os
 import sys
@@ -13,7 +13,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-from h3_harness import FakeVAE, av_latent, cache_tmpdir, empty_cond, sampler, tiny_h3_model  # noqa: E402  (CPU first)
+from h3md_fixtures import FakeVAE, av_latent, cache_tmpdir, empty_cond, sampler, tiny_h3_model  # noqa: E402  (CPU first)
 
 import torch  # noqa: E402
 
@@ -109,7 +109,7 @@ class TailLockTests(unittest.TestCase):
         self.assertIsNotNone(S.check_low_res_tail(low_tail, av_latent(t=t, h=8, w=8), 0.5))   # no mask
         node = S.H3MDSampler()
         out = node.sample(model, empty_cond(), empty_cond(), self.vae, lat, sampler("euler"), SIG, seed=7, cfg=1.0,
-                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none",
+                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest",
                           highres_tiling=False, h3md_capture_lowres=True, h3md_low_res_suffix=low_tail)[0]
         v, _ = streams(out)
         self.assertTrue(torch.equal(v[:, :, -tt:], streams(nxt)[0][:, :, :tt].to(v)))
@@ -131,7 +131,7 @@ class TailLockTests(unittest.TestCase):
         base = torch.full((1, 24, t, 4, 4), 0.125)
         node = S.H3MDSampler()
         out = node.sample(self.model, empty_cond(), empty_cond(), self.vae, lat, sampler("euler"), SIG, seed=7, cfg=1.0,
-                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none",
+                          transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest",
                           highres_tiling=False, h3md_capture_lowres=True, h3md_low_res_base=base)[0]
         v, _ = streams(out)
         keep = (vm == 0).expand_as(v0)
@@ -149,7 +149,7 @@ class TailLockTests(unittest.TestCase):
         lat, info = D.continue_latent(latent, prev, OV, True, None)
         model, _ = D.install_drift(self.model, t, streams(lat)[1].shape[-1], info["video_tokens"], 2, 0.6)
         head = torch.full((1, 24, tt, 4, 4), 0.25)
-        kw = dict(transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none",
+        kw = dict(transition_step=4, lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest",
                   highres_tiling=False, h3md_capture_lowres=True, h3md_low_res_prefix=head)
         held = LA.held_rows(lat["noise_mask"].unbind()[0], t)
         plain = S.H3MDSampler()
@@ -268,7 +268,7 @@ class LoopRerunTests(unittest.TestCase):
         opts.update(drift or {})
         args = dict(plan=plan, clip=None, vae=FakeVAE(), audio_vae=None, low_res_model=self.model,
                     sampler=sampler("euler"), sigmas=SIG, seed=5, cfg=1.0, transition_step=4, lowres_scale=0.5,
-                    rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none", seed_mode="increment", decode_output=True,
+                    rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest", seed_mode="increment", decode_output=True,
                     high_res_model=None, highres_tiling=False, cache_mode="disk", delete_cache=False,
                     resume_from_cache=True, rerun_segments="", stop_after=0, rerun_new_seed=True)
         args.update(kw)
@@ -538,6 +538,6 @@ class ControlNetOnlyTests(unittest.TestCase):
         with self.assertRaises(ValueError) as cm:
             node.run(options=dict(LS.option_defaults()), plan=plan, clip=None, vae=FakeVAE(), audio_vae=None,
                      low_res_model=None, sampler=None, sigmas=SIG, seed=1, cfg=1.0, transition_step=4,
-                     lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="none", decode_output=True,
+                     lowres_scale=0.5, rho=0.0, w_min=0.5, w_max=1.0, upscaler_model="fixture_nearest", decode_output=True,
                      cache_mode="disk", resume_from_cache=False)
         self.assertIn("Depth Control", str(cm.exception))

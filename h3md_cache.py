@@ -374,7 +374,7 @@ VRAM_ONLY_SAMPLER_KWARGS = ("release_upscaler", "unload_idle_models", "ff_chunk_
 # Cache format/logic version (2026-10-26 final): part of BOTH settings hashes (split_settings), so every segment key,
 # every chained continuation key and the resume_* folder name change; caches written before the syncfix are never
 # reused (they are not deleted - a new resume folder is used).  Bump when segment output logic changes.
-H3MD_CACHE_VERSION = "luna-20261029"   # Luna two-pass engine (oneshot-20261026: one origin for picture/audio)
+H3MD_CACHE_VERSION = "luna-20261029"   # name kept so caches written up to 0.6.93 stay valid (0.6.94: H3MD's own engine, same result)
 
 
 def split_settings(settings: dict):

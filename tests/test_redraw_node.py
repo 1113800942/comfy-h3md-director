@@ -8,7 +8,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
 
-import h3_harness  # noqa: E402,F401  (CPU ComfyUI first)
+import h3md_fixtures  # noqa: E402,F401  (CPU ComfyUI first)
 
 import h3md_window as WIN  # noqa: E402
 
@@ -122,18 +122,18 @@ class LowResBaseTests(unittest.TestCase):
 
     def test_write_low_base(self):
         import torch
-        from h3md_luna import luna_two_pass as LTP
+        import h3md_two_pass as LTP
         low = torch.zeros(1, 4, 6, 2, 2)
         base = torch.arange(1 * 4 * 6 * 2 * 2, dtype=torch.float32).view(1, 4, 6, 2, 2)
         mask = torch.tensor([0, 0, 1, 1, 0, 0], dtype=torch.float32).view(1, 1, 6, 1, 1)
-        out = LTP._write_low_base(low, mask, {"samples": base})
+        out = LTP.write_low_base(low, mask, {"samples": base})
         self.assertTrue(torch.equal(out[:, :, :2], base[:, :, :2]))
         self.assertTrue(torch.equal(out[:, :, 4:], base[:, :, 4:]))
         self.assertTrue(torch.equal(out[:, :, 2:4], low[:, :, 2:4]))   # redrawn rows untouched (noise comes later)
         with self.assertRaises(ValueError):
-            LTP._write_low_base(low, mask, {"samples": base[:, :, :5]})
+            LTP.write_low_base(low, mask, {"samples": base[:, :, :5]})
         with self.assertRaises(ValueError):
-            LTP._write_low_base(low, None, {"samples": base})
+            LTP.write_low_base(low, None, {"samples": base})
 
     def test_check_low_res_base(self):
         import torch

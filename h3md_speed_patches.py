@@ -1,10 +1,11 @@
 """H3MD's own VRAM / speed patch nodes for the MiniMax H3 model (0.6.6), so the example workflows open without red
 nodes when ComfyUI-KJNodes is not installed.
 
-  H3MD Chunk FeedForward   the same method as KJNodes' 'MiniMax H3 Chunk FeedForward' (Kijai,
-                           https://github.com/kijai/ComfyUI-KJNodes, GPL-3.0): the feed-forward of every block runs
-                           over the tokens in chunks, which lowers the VRAM peak.  The rows are independent, so the
-                           result is the same as without the patch.  Needs nothing installed.
+  H3MD Chunk FeedForward   the feed-forward of every block runs over the tokens in slices, which lowers the VRAM
+                           peak.  The rows are independent, so the result is the same as without the patch.  Since
+                           0.6.94 it runs on H3MD's own slicing code (h3md_ffchunk, the code behind ff_chunk_rows);
+                           the inputs are the ones of KJNodes' 'MiniMax H3 Chunk FeedForward', so a workflow can
+                           swap one node for the other.  Needs nothing installed.
   H3MD Sage Attention      SageAttention on the H3 self-attention (faster, less VRAM).  SageAttention is a compiled
                            package that cannot be shipped inside a node pack, so this node USES it when it is there -
                            through KJNodes' 'MiniMax H3 Mem Eff Sage Attention Patch', which follows that package's
@@ -16,9 +17,13 @@ from __future__ import annotations
 
 import logging
 import sys
-import types
 
 import torch
+
+try:
+    from . import h3md_ffchunk as FF
+except ImportError:  # flat import (tests)
+    import h3md_ffchunk as FF
 
 LOG = logging.getLogger("H3MD")
 _TAG = "[H3MD Speed]"
@@ -35,39 +40,24 @@ def _say_once(key, level, msg, *args):
 
 
 # ---------------------------------------------------------------------------------------------- chunk feed-forward
-def chunked_mlp_forward(mlp, x, chunks: int, seq_threshold: int):
-    """The block's SwiGLU feed-forward over the packed tokens (S, hidden), `chunks` slices at a time."""
-    import comfy.ops
-    if x.shape[0] > seq_threshold and chunks > 1:
-        out = torch.empty_like(x)
-        at = 0
-        for part in torch.chunk(x, chunks, dim=0):
-            out[at:at + part.shape[0]] = comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(part), "swiglu")
-            at += part.shape[0]
-        return out
-    return comfy.ops.linear_input_act(mlp.fc2, mlp.fc1(x), "swiglu")
-
-
-def _chunk_patch(mlp, chunks: int, seq_threshold: int):
-    def forward(self, x, *args, **kwargs):
-        return chunked_mlp_forward(self, x, chunks, seq_threshold)
-    return types.MethodType(forward, mlp)
+def uses_h3_feedforward(model) -> bool:
+    """True when the model's network contains MiniMax H3 feed-forward blocks."""
+    try:
+        import comfy.ldm.minimax.model as MM
+        net = model.get_model_object("diffusion_model")
+        return any(isinstance(m, MM.MLP) for m in net.modules())
+    except Exception:
+        return False
 
 
 def apply_chunk_feedforward(model, chunks: int, seq_threshold: int):
+    """H3MD's own feed-forward slicing (h3md_ffchunk) with this node's two settings."""
     if int(chunks) <= 1:
         return model
-    m = model.clone()
-    dm = m.get_model_object("diffusion_model")
-    blocks = getattr(dm, "blocks", None)
-    if not blocks or not hasattr(blocks[0], "mlp") or not hasattr(blocks[0].mlp, "fc1"):
-        LOG.warning("%s Chunk FeedForward: the model does not look like MiniMax H3 (no blocks[*].mlp.fc1 / fc2); "
-                    "model unchanged", _TAG)
+    if not uses_h3_feedforward(model):
+        LOG.warning("%s Chunk FeedForward: the model does not look like MiniMax H3; model unchanged", _TAG)
         return model
-    for idx, block in enumerate(blocks):
-        m.add_object_patch(f"diffusion_model.blocks.{idx}.mlp.forward",
-                           _chunk_patch(block.mlp, int(chunks), int(seq_threshold)))
-    return m
+    return FF.with_ff_split(model, int(chunks), int(seq_threshold))
 
 
 class H3MDChunkFeedForward:
@@ -86,8 +76,7 @@ class H3MDChunkFeedForward:
     FUNCTION = "run"
     CATEGORY = CATEGORY
     DESCRIPTION = ("Lower VRAM peak for MiniMax H3: the feed-forward of every block runs over the tokens in chunks. "
-                   "The result is the same as without it. Built into H3MD (method: KJNodes' MiniMax H3 Chunk "
-                   "FeedForward, GPL-3.0).")
+                   "The result is the same as without it. Built into H3MD.")
 
     def run(self, model, chunks, seq_threshold):
         return (apply_chunk_feedforward(model, chunks, seq_threshold),)

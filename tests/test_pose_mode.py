@@ -157,7 +157,7 @@ class TestPrepare(unittest.TestCase):
 
 class TestRerunClip(unittest.TestCase):
     def test_range_past_end_is_cut(self):
-        import h3_harness  # noqa: F401
+        import h3md_fixtures  # noqa: F401
         import h3md_loop as L
         self.assertEqual(L.parse_segments("1-2", 1), [0])
         self.assertEqual(L.parse_segments("2-9", 3), [1, 2])
@@ -167,7 +167,7 @@ class TestRerunClip(unittest.TestCase):
 
 class TestLoraSig(unittest.TestCase):
     def test_sig_recorded_and_read(self):
-        import h3_harness  # noqa: F401
+        import h3md_fixtures  # noqa: F401
         import h3md_loop as L
         import h3md_lora as HL
 

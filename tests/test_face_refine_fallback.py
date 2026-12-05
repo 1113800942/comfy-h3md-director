@@ -9,7 +9,7 @@ from unittest.mock import patch
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parent))
-import h3_harness  # noqa: F401,E402  (CPU ComfyUI first)
+import h3md_fixtures  # noqa: F401,E402  (CPU ComfyUI first)
 import h3md_face_refine_save as F  # noqa: E402
 
 PLAIN = {"ui": {"x": 1}, "result": ("out.mp4", 243, None, None)}

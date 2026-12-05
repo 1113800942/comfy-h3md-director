@@ -236,7 +236,7 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 * **多段续接**：`H3MD Loop Sampler` 按导演台的计划把所有镜头/分段跑完。续接的镜头用上一段最终 latent 的尾巴做重叠
   前缀（`overlapIn` 22 或 39 帧，drift 方式：采样中轻微重噪、最后精确还原），硬切（`overlapIn` 0）则独立生成。超过
   token 预算的镜头会自动拆成子段。
-* **两段式采样（自带，不用另装）**：每段都走 `H3MD Sampler`，内置 Luna-H3-Sampler 引擎（GPL-3.0）：先低清跑前几步，
+* **两段式采样（自带，不用另装）**：每段都走 `H3MD Sampler`，用 H3MD 自己的两段式引擎：先低清跑前几步，
   用学习型 H3 潜空间放大器放大，再高清跑完。音频在两遍里是同一条轨迹。
 * **高清自动分块**：`highres_tiling`（默认开）每段先测空闲显存，放得下就整帧跑，放不下就切成最少的条带；万一爆显存，
   会自动多切几条重跑高清阶段（低清结果保留），并记住这台机器的情况。
@@ -256,7 +256,7 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 2. 按下表安装需要的节点包，然后重启 ComfyUI。
 3. 不需要额外 `pip install`：H3MD 只用到 ComfyUI 自带的 torch、numpy、PyAV、Pillow、einops。
 4. 下载学习型潜空间放大器（推荐）放到 `models/latent_upscale_models/`：`minimax_h3_latent_upscaler_3d_fp16.safetensors`
-   或它的微调版（如 `h3_upscaler_lms_v0.1_fp32.safetensors`（即旧名字 `h3_upscaler_sharpness_2000steps_v0.1_fp32.safetensors`））。不放也能跑（`upscaler_model = none`，最近邻放大，效果差一些）。
+   或它的微调版（如 `h3_upscaler_lms_v0.1_fp32.safetensors`（即旧名字 `h3_upscaler_sharpness_2000steps_v0.1_fp32.safetensors`））。0.6.94 起必须放一个：`upscaler_model = none` 时会停下并提示去哪里下载。
 
 **示例工作流**
 * `H3MD Director simple.json`（清爽版，**推荐从这里开始**）：总控台 + 导演台 + 预览，模型 / 采样 / 保存收在子图里；不用
@@ -449,8 +449,8 @@ latent 重叠接续，704×1280，`lowres_anchor = 1`。每段都和第 1 段比
   把空场景图写成“人物”会让画面中途跳到别的背景或服装。`skills/` 里有中英文写法说明。
 
 **`H3MD Loop Sampler` + `H3MD Loop Options`**
-* 主节点：模型、采样器、sigmas、seed、cfg、`transition_step`（低清跑几步）、`lowres_scale`、`rho` / `w_min` / `w_max`、
-  `upscaler_model`、`seed_mode`（默认 increment：第 k 段用 seed + k）、`highres_tiling`、最上面的 `rerun_segments` / `stop_after` / `rerun_new_seed`、
+* 主节点：模型、采样器、sigmas、seed、cfg、`transition_step`（低清跑几步）、`lowres_scale`、
+  `upscaler_model`（必选）、`seed_mode`（默认 increment：第 k 段用 seed + k）、`highres_tiling`、最上面的 `rerun_segments` / `stop_after` / `rerun_new_seed`、
   `cache_mode`、`resume_from_cache`。
 * 高级开关在 `H3MD Loop Options` 里，接到 `options`；不接 = 全部默认值。节点默认只显示常用项，勾“高级选项”显示全部。
 * 输出：`latent`、`images`（只是 64x64 占位图）、`audio`、`frame_count`、`summary`（每段的 seed、分块、每步耗时）、`long video`。
@@ -546,7 +546,7 @@ MiniMax H3 单次最多十几秒。要做两三分钟的长视频，难点不在
 - **做法**：直接拿上一段**最终 latent 的最后 39 帧**当下一段的开头（noise mask = 0 锁住），采样时只给开头几帧轻微重加噪，最后再精确还原。合并时重叠部分取后一段的。
 
 ### 2. 两段式采样 + 低清原生接续
-- **做法**：先在一半分辨率跑 6 步，用学习型潜空间放大器放大，再在全分辨率跑 3 步（引擎来自 Luna-H3-Sampler）。
+- **做法**：先在一半分辨率跑 6 步，用学习型潜空间放大器放大，再在全分辨率跑 3 步（0.6.94 起是 H3MD 自己的引擎；0.6.93 及之前内置 Luna-H3-Sampler）。
 - **低清原生接续**：下一段的低清开头直接用上一段**自己的低清结果**，不从高清缩回去，两条链各自连贯。
 
 ### 3. 按显存自动拆段、自动分块
@@ -613,7 +613,7 @@ H3MD 站在很多人的肩膀上。下面这些作者的代码、模型或公开
 **引擎、模型与节点**
 - 👍 [MiniMax](https://huggingface.co/MiniMaxAI) 开源 H3，[Comfy-Org](https://huggingface.co/Comfy-Org/MiniMax-H3) 做了 ComfyUI 原生支持
 - 👍 [Comfy-Org](https://github.com/comfyanonymous/ComfyUI)：ComfyUI 核心里给 MiniMax H3 用的 Context Windows，CCW 就是在它上面改的（上下文窗口的思路最早来自 Kosinkadink 的 [AnimateDiff-Evolved](https://github.com/Kosinkadink/ComfyUI-AnimateDiff-Evolved) context options）
-- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-MinimaxH3)，作者 lunaaispace-eng（现位于 Luna-MinimaxH3）：两段式采样引擎（H3MD 内置，有 H3MD 的改动，GPL-3.0）
+- 👍 [Luna-H3-Sampler](https://github.com/lunaaispace-eng/Luna-MinimaxH3)，作者 lunaaispace-eng（现位于 Luna-MinimaxH3）：H3MD 在 0.6.93 及之前内置的两段式采样引擎（0.6.94 起 H3MD 用自己的引擎）
 - 👍 [LBH-123-AI](https://huggingface.co/LBH-123-AI/Minimax_h3_latent_Upscaler)：学习型潜空间放大器（MIT）
 - 👍 [Alissonerdx](https://huggingface.co/Alissonerdx/Minimax-H3-ComfyUI)：lms（旧名 sharpness）放大器和 lms LoRA
 - 👍 [nkxx188/ComfyUI-MiniMaxH3-Easy](https://github.com/nkxx188/ComfyUI-MiniMaxH3-Easy)：高清条带分块的思路（MIT）
@@ -642,5 +642,5 @@ H3MD 站在很多人的肩膀上。下面这些作者的代码、模型或公开
 ## 许可证
 ComfyUI-H3MD 版权所有 (C) 2026 YJ，按 GNU Affero 通用公共许可证第 3 版或更新版本（SPDX `AGPL-3.0-or-later`）发布，
 附加一条：分发或作为在线服务提供时，必须保留明显的署名“基于 H3MD 导演台 / H3MD Director（ComfyUI-H3MD-Director），作者 YJ”。允许商用；修改后通过网络
-提供给别人用，必须公开修改版源码。全文见 [LICENSE](LICENSE)，说明见 [NOTICE.md](NOTICE.md)；`h3md_luna/` 里自带的
-Luna-H3-Sampler 代码是 GPL-3.0（[LICENSES/](LICENSES/)）。
+提供给别人用，必须公开修改版源码。全文见 [LICENSE](LICENSE)，说明见 [NOTICE.md](NOTICE.md)。包里自带的
+第三方代码各自保留原许可证（见 NOTICE.md）。

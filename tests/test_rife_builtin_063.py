@@ -10,7 +10,7 @@ ROOT = HERE.parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT))
 
-import h3_harness  # noqa: E402,F401  (CPU ComfyUI first)
+import h3md_fixtures  # noqa: E402,F401  (CPU ComfyUI first)
 
 import torch  # noqa: E402
 
