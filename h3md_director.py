@@ -664,6 +664,14 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
             "images": images, "videos": videos, "audios": audios,
             "audioMode": audio_mode, "locked": locked,
         }
+        # exp/hires-ref-crop (2026-12-07, "pad, then trim back"): a shot that follows its reference video is rounded
+        # UP to 5+17n and its guide padded with its last frame (hold_last_frames); the frames added by that rounding
+        # are cut off the output again, so the shot lasts exactly as long as its video.  Key only when > 0 (old plans
+        # and cache keys unchanged); dropped again below when the next shot continues from this one.
+        if content is not None and length >= overlap + content - 1e-3:
+            pad = length - overlap - int(round(content))
+            if pad > 0:
+                seg["_padTail"] = int(pad)
         if not seg["prompt"]:
             raise ValueError(f"H3MD Director: segment {n} has no prompt (segment prompt and globalPrompt empty)")
         if s.get(BL.KEY) is not None:   # 0.6.7 Advance: this shot's changes to the film LoRA table (absent = none)
@@ -743,6 +751,19 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
                 wp["prompt"] = fix_duration_line(wp["prompt"], int(seg["length"]), int(seg["overlapIn"]))
         if continuity and seg["overlapIn"] > 0:
             seg["prompt"] = continuity_note(seg["overlapIn"]) + "\n\n" + seg["prompt"]
+    # pad-then-trim (2026-12-07): only where the shot really ends - the next segment starts fresh (hard cut) or
+    # there is none.  A segment the next one continues from keeps its frames (the overlap is taken from its tail).
+    for j, seg in enumerate(segments):
+        if seg.get("_padTail") and j + 1 < len(segments) and int(segments[j + 1]["overlapIn"]) > 0:
+            seg.pop("_padTail")
+        elif seg.get("_padTail"):
+            seg["_padTail"] = max(0, min(int(seg["_padTail"]), int(seg["length"]) - int(seg["overlapIn"]) - 1))
+            if not seg["_padTail"]:
+                seg.pop("_padTail")
+    trimmed = [(j + 1, seg["_padTail"]) for j, seg in enumerate(segments) if seg.get("_padTail")]
+    if trimmed:
+        notes.append("segments that follow their reference video: frames added by rounding up to 5+17n are cut off "
+                     "the output again (segment, frames): " + ", ".join(f"{a} {b}" for a, b in trimmed))
     if window_mode is not None and window_mode.get("groups", True) and len(segments) > 1:
         segments = group_window_segments(segments, window_mode, notes, continuity)
     ref_video_height = normalize_ref_video_height(raw.get("refVideoHeight"))

@@ -234,6 +234,34 @@ class ChunkedFrames:
         return self._frames(a, b) if b > a else self._frames(0, 1)[:0]
 
 
+def pad_tail(seg: dict) -> int:
+    """Frames cut off a segment's output (pad-then-trim, 2026-12-07): the frames its rounding up to 5+17n added
+    after the reference video ends (h3md_director sets '_padTail' only where the shot really ends).  A window-mode
+    group takes its last shot's."""
+    parts = seg.get("groupParts")
+    src = parts[-1].get("seg", {}) if parts else seg
+    return max(0, int(src.get("_padTail") or 0))
+
+
+def out_frames(seg: dict) -> int:
+    """Frames a finished segment keeps on disk: its length minus pad_tail."""
+    return int(seg["length"]) - pad_tail(seg)
+
+
+def cut_tail(imgs, tail: int):
+    """imgs (tensor or ChunkedFrames) without its last `tail` frames."""
+    if tail <= 0:
+        return imgs
+    n = int(imgs.shape[0])
+    if tail >= n:
+        raise ValueError(f"{_TAG} pad trim {tail} >= {n} frames")
+    if isinstance(imgs, ChunkedFrames):
+        imgs.shape   # noqa: B018 - frame size read before n shrinks
+        imgs.n = n - tail
+        return imgs
+    return imgs[:n - tail]
+
+
 def chunked_decode_ok(video: torch.Tensor, window_mode) -> bool:
     """Chunked decode for window-mode segments longer than one chunk."""
     return bool(window_mode) and video.ndim == 5 and (int(video.shape[2]) - 2) % CLIP_TOKENS == 0 and \
@@ -399,7 +427,7 @@ def cache_usable(cache, k: int, segs: list, beta: bool, content=None, made_with=
     do not pass.  0.6.91: a low-res-only trial take counts only when `low_ok` (a low-res-only trial run) - a full run
     never takes it as a finished segment."""
     man = cache.manifest(k) if cache is not None else None
-    if man is None or int(man.get("frames", -1)) != int(segs[k]["length"]):
+    if man is None or int(man.get("frames", -1)) != out_frames(segs[k]):
         return False
     if is_low_only(man) and not low_ok:
         return False
@@ -698,7 +726,7 @@ def check_redraw_base(cache, k, man: dict, seg: dict, where=""):
     if not man.get("key") or not cache.has(k, man["key"]):
         raise ValueError(f"{_TAG} {where}: local redraw needs this segment finished in the cache (run it once without "
                          f"'redraw', with resume_from_cache on); cache {cache.dir}.")
-    if int(man.get("frames", -1)) != int(seg["length"]):
+    if int(man.get("frames", -1)) != out_frames(seg):
         raise ValueError(f"{_TAG} {where}: local redraw: the segment is {seg['length']} frames now, the cached one "
                          f"{man.get('frames')} - redraw can not change lengths; run the segment again instead.")
     now = [int(c) for c in seg.get("windowCuts") or []]
@@ -1194,7 +1222,7 @@ class H3MDLoopSampler:
                     continue
                 if man is None:
                     missing.append(f"{k + 1} (not cached)")
-                elif int(man.get("frames", -1)) != int(segs[k]["length"]):
+                elif int(man.get("frames", -1)) != out_frames(segs[k]):
                     missing.append(f"{k + 1} (cached {man.get('frames')} frames, plan {segs[k]['length']})")
                 elif beta and not man.get("lowres"):
                     missing.append(f"{k + 1} (no low-res carry)")
@@ -1684,6 +1712,12 @@ class H3MDLoopSampler:
                 else:
                     imgs = decode_video_seam_context(vae, v, ctx_prevs[-1], trims[-1], ctx_clips, where)  # H3MD-Exp
                 ctx_prevs[-1] = None
+                tail = pad_tail(seg)   # pad-then-trim: frames added by rounding up are cut off (audio follows below)
+                if tail:
+                    imgs = cut_tail(imgs, tail)
+                    report[-1]["padTail"] = tail
+                    LOG.info("%s %s: last %d frame(s) cut off (added by rounding up to 5+17n after the reference "
+                             "video ends) -> %d frames", _TAG, where, tail, int(imgs.shape[0]))
                 nxt = segs[indices[step + 1]]["overlapIn"] if step + 1 < len(indices) else 0
                 if nxt > 0 and lowres_prefix_mode in ("pixel_reencode", BETA) and imgs.shape[0] >= nxt:
                     prev_tail = imgs[-nxt:].clone()
@@ -1780,6 +1814,7 @@ class H3MDLoopSampler:
                 v, a = final["samples"].unbind()
                 imgs = decode_video_seam_context(vae, v, ctx_prev, trim, ctx_clips,
                                                  f"segment {rep['segment'] + 1}")  # H3MD-Exp
+                imgs = cut_tail(imgs, pad_tail(segs[rep["segment"]]))   # pad-then-trim
                 aud = D.fit_audio_to_frames(decode_audio(audio_vae, a), imgs.shape[0])  # H3MD syncfix: audio = picture length
                 imgs = self._seam.tone(imgs, trim, f"segment {rep['segment'] + 1}", rep)  # H3MD seam hook
                 merged_images, merged_audio, count = SEAM.join_frames(imgs, aud, trim, merged_images, merged_audio,
@@ -1792,7 +1827,7 @@ class H3MDLoopSampler:
         if decode_output and cache is not None and stream_frames is not None:  # H3MD stream save hook
             frame_count = stream_frames
         else:
-            frame_count = int(images.shape[0]) if decode_output else sum(r["length"] - r["trim"] for r in report)
+            frame_count = int(images.shape[0]) if decode_output else sum(r["length"] - r["trim"] - int(r.get("padTail", 0)) for r in report)
         summary = json.dumps({"segments": report, "frame_count": frame_count,
                               "seconds": round(frame_count / D.FPS, 3)}, ensure_ascii=False)
         LOG.info("%s done: %s", _TAG, summary)
