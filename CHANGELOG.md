@@ -2,6 +2,34 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.0] - 2026-12-07
+
+### Changed / 改动
+- **Faster high-res pass with a reference video.** When the high-res pass has to run in strips, each strip now
+  carries only its own slice of the reference video (the rows that match the strip, plus a small margin, with their
+  positions taken from the whole reference grid) instead of the whole clip. Before, the full reference was computed
+  again for every strip - up to 12 strips x 3 steps. Measured on an RTX 5090, same clip, same plan, same seed, only
+  the code changed: the high-res pass ran 4.4x faster (1449 s -> 333 s, 12 strips -> 3) and the whole segment 2.7x
+  faster (about 29 -> 10.6 min), with no visible seam in the strip overlaps. A 30 s motion-copy / direct-swap job at
+  1088x1920 now takes about 43-48 min. It applies when the reference video is time-aligned with the shot (same
+  length, aspect within 3 %); other references are carried whole as before.
+  有参考视频时高清更快：高清分条时，每一条只带参考视频里对应自己的那一截（外加一点边距，位置按整段参考的网格取），
+  不再每条都带整段参考视频。以前整段参考要被每一条重算一遍（最多 12 条 x 3 步）。RTX 5090 实测，同一段、同一计划、
+  同一种子，只换代码：高清那一步快了 4.4 倍（1449 秒 -> 333 秒，12 条 -> 3 条），整段快了 2.7 倍（约 29 -> 10.6 分钟），
+  分条重叠处看不出接缝。1088x1920 的 30 秒动作复制 / 直接换人，现在约 43-48 分钟。条件是参考视频和镜头时间对齐
+  （同样长、长宽比相差 3 % 以内），其余参考照旧整段带入。
+- **Encodings reused.** A reference picture is VAE-encoded once and reused by every later segment; a segment whose
+  encode inputs did not change is not encoded again. Same result, a little less time.
+  编码复用：同一张参考图只编码一次，后面各段直接用；输入没变的段不重复编码。结果不变，省一点时间。
+- **A shot that follows its reference video lasts exactly as long as the video.** Lengths must be 5+17n frames; the
+  Director now rounds up, the reference video's last frame is held for the extra frames, and the Loop cuts them off
+  after decoding (audio follows). Before, the extra frames stayed in the film, so a cut-up song drifted ahead of
+  its source.
+  跟着参考视频走的镜头，成片长度和参考视频一模一样：长度必须是 5+17n 帧，导演台向上取整、多出的帧用参考视频
+  最后一帧补，Loop 解码后再把这几帧裁掉（声音跟着裁）。以前多出的帧留在成片里，切开的歌会越来越超前。
+- The log now shows how long the text encoder takes per segment (moving it to the GPU vs running it).
+  日志里多了每段文字编码器的耗时（搬上显卡 / 实际计算）。
+
 ## [0.6.94] - 2026-12-04
 
 ### Changed / 改动

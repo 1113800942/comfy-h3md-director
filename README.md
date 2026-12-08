@@ -21,6 +21,9 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
 | <img src="docs/media/multiswap_3dancers_source.gif" width="420"> | <img src="docs/media/multiswap_3dancers_swap.gif" width="420"> |
 
 ## Highlights
+- **Faster high-res with a reference video (0.7.0)**: each high-res strip carries only its own slice of the
+  reference video, so motion copy and direct-swap jobs run the high-res pass up to 4.4x faster (whole segment
+  2.7x; measured on the same clip and seed); a 30 s job at 1088x1920 takes about 43-48 min on an RTX 5090.
 - **Multi-person swap (0.6.0)**: replace 1-5 people in a real video with your own characters - the motion,
   camera, lip movement and sound stay. One keyframe workflow with buttons: link pictures to people on the cast panel,
   an AI writes the keyframe prompts, H3 Image redraws the keyframes, the Director runs Viggle Remake.
@@ -719,6 +722,9 @@ how we solved them — feel free to build on them.
   continuation parts, with cut points moved to quiet moments of the reference video.
 - The high-res pass runs the whole frame when it fits and the fewest strips when it does not; on OOM it retries with
   more strips and remembers the machine.
+- 0.7.0: a reference video that is time-aligned with the shot is cut per strip - each strip gets only the
+  reference rows that match it (plus a margin), positioned on the whole reference grid - so it is no longer
+  computed once per strip.
 - Slow-step guard: a step 4× slower than usual means VRAM ran out (weights streaming), so the run stops with the cache
   kept.
 
