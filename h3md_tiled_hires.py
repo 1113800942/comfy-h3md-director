@@ -240,6 +240,44 @@ def cond_stats(conds, full_t: int | None = None, window_t: int | None = None):
     return text_len, kf_tokens, ref_rows
 
 
+def croppable_ref_videos(conds, full_t: int | None, video_shape):
+    """exp/hires-ref-crop, for the planner: [(t, ref_h, ref_w, whole_rows)] of the reference videos the strips will
+    crop (same test as the strips: ref_crop_reason).  t = the latent frames one strip carries (window mode: the
+    window's).  Taken from the conditioning entry with the most such rows (cond_stats also takes the max)."""
+    T = int(video_shape[2])
+    hw = (int(video_shape[3]), int(video_shape[4]))
+    best, best_rows = [], -1
+    groups = conds.values() if isinstance(conds, dict) else []
+    for g in groups:
+        for d in g or []:
+            got = []
+            for r in d.get("minimax_refs") or []:
+                lat = r.get("latent")
+                if not isinstance(lat, torch.Tensor) or lat.ndim != 5:
+                    continue
+                lt = int(lat.shape[2])
+                if lt not in (T, int(full_t or -1)):
+                    continue
+                if ref_crop_reason(dict(r, latent=lat.narrow(2, 0, 1).expand(-1, -1, T, -1, -1)), T, hw) is not None:
+                    continue
+                rh, rw = int(lat.shape[3]), int(lat.shape[4])
+                got.append((T, rh, rw, T * ((rh + 1) // 2) * ((rw + 1) // 2)))
+            rows = sum(c[3] for c in got)
+            if rows > best_rows:
+                best, best_rows = got, rows
+    return best
+
+
+def ref_strip_rows(c, axis: int, target_len: int, start: int, end: int, overlap: int) -> int:
+    """Packed rows of croppable reference video c = (t, ref_h, ref_w, whole_rows) for target strip [start, end)."""
+    t, rh, rw, _ = c
+    rl = rh if axis == 3 else rw
+    rs, re = ref_span(target_len, rl, start, end, overlap)
+    if axis == 3:
+        return t * ((re - rs + 1) // 2) * ((rw + 1) // 2)
+    return t * ((rh + 1) // 2) * ((re - rs + 1) // 2)
+
+
 def dynamic_vram_enabled() -> bool:
     try:
         import comfy.memory_management as cmm
@@ -372,13 +410,19 @@ def plan_tiles(model_patcher, video_shape, audio_t: int, conds, req: dict, avail
     axis = select_axis(video_shape, req.get("axis", "auto"))
     length = int(video_shape[axis])
     text_len, kf_tokens, ref_rows = cond_stats(conds, full_t, int(video_shape[2]))
+    croppable = croppable_ref_videos(conds, full_t, video_shape)
     cal = calibration(dynamic, device)
 
     def tile_rows(spans):
         big = max(e - s for s, e, _ in spans)
         shp = list(video_shape)
         shp[axis] = big
-        return packed_rows(shp, audio_t, text_len, kf_tokens, ref_rows), tuple(shp)
+        rr = ref_rows
+        if croppable and len(spans) > 1:   # exp/hires-ref-crop: these rows shrink with the strip
+            rr = ref_rows - sum(c[3] for c in croppable) + sum(
+                max(ref_strip_rows(c, axis, length, s, e, req.get("overlap", 8)) for s, e, _ in spans)
+                for c in croppable)
+        return packed_rows(shp, audio_t, text_len, kf_tokens, rr), tuple(shp)
 
     full_rows, _ = tile_rows([(0, length, 0)])
     full_min, _ = estimate_bytes(model_patcher, full_rows)
@@ -481,19 +525,31 @@ def check_tile_layout(layout, payload):
     return layout
 
 
-def tile_layout_with_full_positions(payload, tile_sig, full_hw_padded, axis, start, end):
-    """New PackedLayout for the tile whose position ids are the full frame's (cropped for video/cond rows)."""
+def tile_layout_with_full_positions(payload, tile_sig, full_hw_padded, axis, start, end, full_refs=None,
+                                    ref_crops=None):
+    """New PackedLayout for the tile whose position ids are the full frame's (cropped for video/cond rows).
+    exp/hires-ref-crop: full_refs = the uncropped reference list, ref_crops = crop_refs_to_strip's crops; cropped
+    reference rows get the whole reference's positions, cropped the same way."""
     text_len, T, th, tw, audio_t = tile_sig
     Hp, Wp = full_hw_padded
-    full = _make_layout((text_len, T, Hp, Wp, audio_t), payload)
+    full_payload = payload if full_refs is None else dict(payload, refs=full_refs)
+    full = _make_layout((text_len, T, Hp, Wp, audio_t), full_payload)
     tile = _make_layout(tile_sig, payload)
     if len(full.segments) != len(tile.segments):
         raise RuntimeError(f"{_TAG} tile/full layouts differ in segment count")
     n_patch = (end - start + 1) // 2
+    ref_i = 0
     for (fa, fb, kind), (ta, tb, tkind) in zip(full.segments, tile.segments):
         if kind != tkind:
             raise RuntimeError(f"{_TAG} tile/full layout segment mismatch {kind} != {tkind}")
         pos = full.position_ids[fa:fb]
+        if kind == "ref_img":
+            crop = ref_crops[ref_i] if ref_crops and ref_i < len(ref_crops) else None
+            ref_i += 1
+            if crop is not None:
+                vt, rh, rw, rs, re = crop
+                pos = pos.reshape(vt, (rh + 1) // 2, (rw + 1) // 2, 3).narrow(
+                    axis - 2, rs // 2, (re - rs + 1) // 2).reshape(-1, 3)
         if kind in ("cond", "video"):
             pos = pos.reshape(-1, Hp // 2, Wp // 2, 3).narrow(axis - 2, start // 2, n_patch).reshape(-1, 3)
         if pos.shape[0] != tb - ta:
@@ -519,11 +575,95 @@ def joint_windows(spans):
     return out
 
 
-def tile_payload(payload, axis: int, start: int, end: int, full_hw):
-    """minimax_payload for one strip: keyframe latents cropped (core packs them on the target grid), the visual
-    condition list rebuilt in core's order (keyframes, then refs), refs / text / audio untouched."""
+# ---------------------------------------------------------------------------
+# exp/hires-ref-crop (2026-12-07): strip-aligned reference video.  A reference video that is aligned with the target
+# in time (latent length == the strip's latent length, the same test as window mode's crop_refs) and in shape (same
+# aspect ratio) is cropped to the part that matches the strip, instead of riding whole in every strip.  Core H3
+# normalises spatial positions by sqrt(h*w), so reference and target share one coordinate space; the cropped rows
+# keep the WHOLE reference's positions (cropped), like the strip's own video rows keep the full frame's.
+# ---------------------------------------------------------------------------
+REF_CROP = True             # developer switch (no UI): False = old behaviour, references whole in every strip
+REF_CROP_ASPECT_TOL = 0.03  # reference / target aspect ratios must agree within 3%
+
+
+def ref_crop_reason(blk, target_t: int, full_hw):
+    """None when this reference block may be cropped to strips, else a short reason (for the log)."""
+    if not REF_CROP:
+        return "REF_CROP off"
+    if blk.get("kind") not in ("video", "video_audio"):
+        return "not a video"
+    lat = blk.get("latent")
+    if not isinstance(lat, torch.Tensor) or lat.ndim != 5:
+        return "no 5-D latent"
+    if int(lat.shape[2]) != int(target_t):
+        return f"not time-aligned (ref {int(lat.shape[2])} vs strip {int(target_t)} latent frames)"
+    if int(blk.get("latent_h", lat.shape[3])) != int(lat.shape[3]) or \
+            int(blk.get("latent_w", lat.shape[4])) != int(lat.shape[4]):
+        return "latent_h/latent_w differ from the latent"
+    H, W = int(full_hw[0]), int(full_hw[1])
+    rh, rw = int(lat.shape[3]), int(lat.shape[4])
+    if min(H, W, rh, rw) <= 0 or abs((rw / rh) / (W / H) - 1.0) > REF_CROP_ASPECT_TOL:
+        return f"aspect differs (ref {rw}x{rh} vs target {W}x{H})"
+    return None
+
+
+def ref_span(target_len: int, ref_len: int, start: int, end: int, overlap: int):
+    """Range [rs, re) of the reference axis that matches target strip [start, end), widened by half the strip
+    overlap (mapped, at least 2) on each side; rs even (2x2 patch grid), re even or the axis end."""
+    scale = ref_len / float(target_len)
+    pad = max(2, math.ceil(max(0, int(overlap)) / 2 * scale))
+    rs = max(0, math.floor(start * scale) - pad)
+    rs -= rs % 2
+    re = min(ref_len, math.ceil(end * scale) + pad)
+    re = min(ref_len, re + re % 2)
+    return rs, re
+
+
+def crop_refs_to_strip(refs, axis: int, start: int, end: int, full_hw, target_t: int, overlap: int):
+    """(new refs, crops, notes).  crops has one entry per reference block that packs visual rows (image / video, in
+    order): None = whole, else (latent_t, ref_h, ref_w, rs, re) of the crop on `axis`.  Inputs untouched."""
+    out, crops, notes = [], [], []
+    L = int(full_hw[0] if axis == 3 else full_hw[1])
+    for blk in refs or []:
+        kind = blk.get("kind")
+        why = ref_crop_reason(blk, target_t, full_hw)
+        if why is None:
+            lat = blk["latent"]
+            rl = int(lat.shape[axis])
+            rs, re = ref_span(L, rl, start, end, overlap)
+            nb = dict(blk)
+            nb["latent"] = lat.narrow(axis, rs, re - rs).contiguous()
+            nb["latent_h" if axis == 3 else "latent_w"] = re - rs
+            out.append(nb)
+            crops.append((int(lat.shape[2]), int(lat.shape[3]), int(lat.shape[4]), rs, re))
+            notes.append(f"{kind} cropped {rs}:{re} of {rl}")
+        else:
+            out.append(blk)
+            if kind in ("image", "video", "video_audio"):
+                crops.append(None)
+                if kind != "image":
+                    notes.append(f"{kind} whole ({why})")
+    return out, crops, notes
+
+
+def tile_payload(payload, axis: int, start: int, end: int, full_hw, target_t: int | None = None, overlap: int = 8):
+    """minimax_payload for one strip: keyframe latents cropped (core packs them on the target grid), time- and
+    shape-aligned reference videos cropped to the strip (exp/hires-ref-crop), the visual condition list rebuilt in
+    core's order (keyframes, then refs); other refs / text / audio untouched.  The strip's reference crops are
+    returned in out['_h3md_ref_crops'] (for the layout positions) and removed by the caller."""
     out = dict(payload)
+    crops, notes = [], []
+    if payload.get("refs") and target_t is not None:
+        new_refs, crops, notes = crop_refs_to_strip(payload["refs"], axis, start, end, full_hw, target_t, overlap)
+        if any(c is not None for c in crops):
+            out["refs"] = new_refs
+        else:
+            crops = []
+    out["_h3md_ref_crops"] = crops
+    out["_h3md_ref_notes"] = notes
     kfs = payload.get("keyframes")
+    if crops and not kfs:
+        out["cond_video_latents"] = [r["latent"] for r in out["refs"] if "latent" in r]
     if kfs:
         H, W = int(full_hw[0]), int(full_hw[1])
         new = []
@@ -538,7 +678,7 @@ def tile_payload(payload, axis: int, start: int, end: int, full_hw):
             new.append(kf)
         out["keyframes"] = new
         out["cond_video_latents"] = ([kf["latent"] for kf in new if kf.get("latent") is not None]
-                                     + [r["latent"] for r in (payload.get("refs") or []) if "latent" in r])
+                                     + [r["latent"] for r in (out.get("refs") or []) if "latent" in r])
     return out
 
 
@@ -577,11 +717,21 @@ def _joint_forward(state, executor, x, timestep, context, transformer_options, m
             # the cache from holding every window's payload for the whole pass
             state.cache.clear()
         if cached is None:
-            pay = tile_payload(minimax_payload, axis, s, e, (H, W))
+            pay = tile_payload(minimax_payload, axis, s, e, (H, W), target_t=int(tile.shape[2]),
+                               overlap=jt.get("overlap", 8))
+            ref_crops = pay.pop("_h3md_ref_crops", [])
+            notes = pay.pop("_h3md_ref_notes", [])
+            if notes and (s, e) not in state.ref_logged:
+                state.ref_logged.add((s, e))
+                LOG.info("%s strip %d:%d references: %s", _TAG, s, e, "; ".join(notes))
             sig = (int(context.shape[1]), int(tile.shape[2]), (tile.shape[3] + 1) // 2 * 2,
                    (tile.shape[4] + 1) // 2 * 2, int(audio.shape[-1]))
             if GLOBAL_POSITIONS:
-                lay = tile_layout_with_full_positions(pay, sig, full_pad, axis, s, e)
+                lay = tile_layout_with_full_positions(pay, sig, full_pad, axis, s, e,
+                                                      full_refs=minimax_payload.get("refs") if ref_crops else None,
+                                                      ref_crops=ref_crops)
+            elif ref_crops:
+                raise RuntimeError(f"{_TAG} reference cropping needs GLOBAL_POSITIONS")
             else:
                 lay = _make_layout(sig, pay)
             check_tile_layout(lay, pay)
@@ -632,6 +782,7 @@ class _JointState:
         self.joint = None   # {"axis", "spans", "windows", "hw"} while the joint method samples the full frame
         self.budget = None  # packed elements of the largest strip: memory reservation for the joint method
         self.evals = 0
+        self.ref_logged = set()   # exp/hires-ref-crop: strips whose reference crops were logged this pass
 
 
 def frozen_audio_mask(denoise_mask, shapes):
@@ -810,7 +961,9 @@ def _run_plan(executor, state, plan, stats, noise, latent_image, sampler, sigmas
     mask = frozen_audio_mask(denoise_mask, shapes).to(device=patcher.load_device)
     state.cache = {}
     state.evals = 0
-    state.joint = {"axis": axis, "spans": spans, "windows": joint_windows(spans), "hw": (H, W)}
+    state.joint = {"axis": axis, "spans": spans, "windows": joint_windows(spans), "hw": (H, W),
+                   "overlap": int(plan.get("overlap", 8))}
+    state.ref_logged = set()
     state.budget = math.prod(tshape[1:]) + math.prod(shapes[1][1:])
     LOG.info("%s joint method: %d strips %s[%s] blended per model evaluation (overlap %d, linear feather); "
              "audio held during the strips (generated audio is finished on the low grid afterwards); memory reserved for the largest strip %s", _TAG,
