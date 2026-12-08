@@ -162,6 +162,27 @@ class Segments(unittest.TestCase):
         self.assertEqual(enc.calls, 2)
 
 
+class Timing(unittest.TestCase):
+    def test_timed_clip_passes_results_through(self):
+        class Clip:
+            patcher = None
+            name = "c"
+
+            def tokenize(self, text, **kw):
+                return {"t": text, **kw}
+
+            def encode_from_tokens_scheduled(self, tokens):
+                return [[torch.ones(1, 2, 3), {"x": tokens["t"]}]]
+        t = {}
+        c = EC.TimedClip(Clip(), t)
+        out = c.encode_from_tokens_scheduled(c.tokenize("hi", minimax_ref_items=[1]))
+        self.assertEqual(out[0][1]["x"], "hi")
+        self.assertEqual(c.name, "c")
+        self.assertEqual(t["calls"], 1)
+        self.assertIn("load", t)
+        self.assertIn("tokenize", t)
+
+
 def _with_pics(plan, pics):
     """The fake encoder reads its pictures from the plan dict; keep them out of the JSON key (as files are)."""
     class P(dict):

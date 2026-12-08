@@ -133,6 +133,53 @@ def _nbytes(obj) -> int:
     return 0
 
 
+def _sync():
+    try:
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+    except Exception:
+        pass
+
+
+class TimedClip:
+    """CLIP view that times the text encoder for the log (2026-12-07, measuring only): tokenize, then moving the
+    encoder onto the GPU (the same load_models_gpu call the encode makes first, done a moment earlier so it can be
+    timed on its own), then the encode itself.  Results are unchanged."""
+
+    def __init__(self, clip, timing):
+        self._clip, self._t = clip, timing
+
+    def __getattr__(self, name):
+        return getattr(self._clip, name)
+
+    def tokenize(self, *args, **kwargs):
+        import time
+        t0 = time.perf_counter()
+        out = self._clip.tokenize(*args, **kwargs)
+        self._t["tokenize"] = self._t.get("tokenize", 0.0) + time.perf_counter() - t0
+        return out
+
+    def encode_from_tokens_scheduled(self, *args, **kwargs):
+        import time
+        t0 = time.perf_counter()
+        try:
+            import comfy.model_management as mm
+            patcher = getattr(self._clip, "patcher", None)
+            if patcher is not None:
+                mm.load_models_gpu([patcher])
+                _sync()
+        except Exception:
+            pass
+        t1 = time.perf_counter()
+        out = self._clip.encode_from_tokens_scheduled(*args, **kwargs)
+        _sync()
+        t2 = time.perf_counter()
+        self._t["load"] = self._t.get("load", 0.0) + t1 - t0
+        self._t["encode"] = self._t.get("encode", 0.0) + t2 - t1
+        self._t["calls"] = self._t.get("calls", 0) + 1
+        return out
+
+
 def encode_segment(encoder, enc_plan, k, clip, vae, audio_vae, ref_image_size, resolve, where=""):
     """encoder.encode(enc_plan, k, clip, vae, audio_vae, ref_image_size), with the two stores."""
     if not ENABLED:
@@ -152,8 +199,18 @@ def encode_segment(encoder, enc_plan, k, clip, vae, audio_vae, ref_image_size, r
                 LOG.info("%s %s: same inputs as an earlier encode - stored result used (text encoder and VAE "
                          "skipped)", _TAG, where)
                 return res
+    import time
     before = stats["image_hit"]
-    out = encoder.encode(enc_plan, k, clip, memo_vae(vae), audio_vae, ref_image_size)
+    timing = {}
+    t0 = time.perf_counter()
+    out = encoder.encode(enc_plan, k, TimedClip(clip, timing), memo_vae(vae), audio_vae, ref_image_size)
+    _sync()
+    total = time.perf_counter() - t0
+    if timing.get("calls"):
+        LOG.info("%s %s timing: whole encode %.1fs = text encoder to GPU %.1fs + text encoder run %.1fs (%d call(s)) "
+                 "+ tokenize %.1fs + the rest (VAE, media) %.1fs", _TAG, where, total, timing["load"],
+                 timing["encode"], timing["calls"], timing.get("tokenize", 0.0),
+                 total - timing["load"] - timing["encode"] - timing.get("tokenize", 0.0))
     if stats["image_hit"] > before:
         LOG.info("%s %s: %d reference picture(s) taken from the picture store (VAE skipped)", _TAG, where,
                  stats["image_hit"] - before)
