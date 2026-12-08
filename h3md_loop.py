@@ -43,6 +43,7 @@ try:
     from . import h3md_cache as C
     from . import h3md_seam as SEAM          # H3MD seam/refwindow features
     from . import h3md_refwindow as RW
+    from . import h3md_encode_cache as EC     # encode reuse (exp/hires-ref-crop)
     from . import h3md_semantic_bridge as SB  # H3MD semantic-bridge hook
     from . import h3md_stream_save as SS          # H3MD stream save ('long video' output)
     from . import h3md_depth_control as DC        # H3MD depth ControlNet (optional input depth_control)
@@ -60,6 +61,7 @@ except ImportError:  # flat import (tests)
     import h3md_cache as C
     import h3md_seam as SEAM
     import h3md_refwindow as RW
+    import h3md_encode_cache as EC
     import h3md_semantic_bridge as SB
     import h3md_stream_save as SS
     import h3md_depth_control as DC
@@ -1477,8 +1479,8 @@ class H3MDLoopSampler:
                                 "has no <Video N>)", _TAG, where, _ref["id"])
             if SWAP.engine(plan):   # 2026-11-14 swap engine: the low-res canvas
                 enc_plan = dict(enc_plan, _lowresScale=float(sampler_kwargs.get("lowres_scale", 0.5)))
-            positive, negative, latent, _p, _l, length, overlap, _w, _h, locked = encoder.encode(
-                enc_plan, k, clip, vae, audio_vae, ref_image_size)
+            positive, negative, latent, _p, _l, length, overlap, _w, _h, locked = EC.encode_segment(
+                encoder, enc_plan, k, clip, vae, audio_vae, ref_image_size, D.resolve_media_path, where)  # encode reuse
             del enc_plan
             positive = self._sb.apply(positive, where)  # H3MD semantic-bridge hook (no-op when off)
             continued = overlap > 0 and prev is not None
