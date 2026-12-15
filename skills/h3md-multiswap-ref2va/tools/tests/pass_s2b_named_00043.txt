@@ -1,0 +1,32 @@
+# frame0: Subject 2, Subject 4, Subject 3, Subject 5, Subject 1   (checked against s2b source frame 0)
+subject_definitions:
+<Subject 1> is a young man with short black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin from <Picture 1>, wearing a light-blue short-sleeved button-up shirt, khaki chinos and white sneakers, replacing the man in the cream jacket with strap buckles in <Video 1>.
+<Subject 2> is a young man with black wavy hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, and a thin necklace from <Picture 2>, wearing a dark-grey short-sleeved shirt, black slim jeans and black sneakers, replacing the tall man in the long white coat in <Video 1>; from the first frame he wears the dark-grey shirt and black jeans of <Picture 2>.
+<Subject 3> is a young man with tousled black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, bare-headed, with a thin necklace from <Picture 3>, wearing a yellow short-sleeved shirt, light-wash jeans and white sneakers, replacing the singer in <Video 1> - white cap, short stubble, white hooded jacket.
+<Subject 4> is a middle-aged man with short dark wavy greying hair, dark eyebrows, hazel eyes, a clean-shaven face and light skin from <Picture 4>, wearing a blue-and-white striped polo shirt, navy chinos and brown leather loafers, replacing the man in <Video 1> - bleached shaved head, dark beard, large white-framed sunglasses, white jacket over a knit top.
+<Subject 5> is a middle-aged East Asian woman with black hair in a bun, dark eyebrows, dark eyes and light skin from <Picture 5>, wearing a sleeveless knee-length royal-blue dress and beige block-heel sandals, replacing the dark-haired man in <Video 1> - short slicked-back dark hair, thin moustache and small goatee, tan skin, beige jacket with black trim over a grey zipped shirt.
+<Subject 6> is the hangar from <Video 1>: the open hangar door, the bright white floor, the airliner and trailers outside, the desert hills and the blue sky.
+<Subject 7> is the complete source performer movement, handheld camera behavior and timing.
+<Video 1> is the complete 8.000-second source segment at 24 fps.
+
+summary:
+[video editing + reference generation] The target video is an edited version of <Video 1>. Replace every visible source performer with the mapped person from its <Picture N>. Preserve <Subject 6> and transfer <Subject 7>, including the source composition and full duration.
+
+retention_analysis:
+<Subject 1>: fully_preserved - short black hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, light-blue shirt and khaki chinos from <Picture 1> stay with the man in the cream jacket with strap buckles throughout his actual onscreen interval.
+<Subject 2>: fully_preserved - black wavy hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, necklace, dark-grey shirt and black jeans from <Picture 2> stay with the tall man in the long white coat throughout his actual onscreen interval.
+<Subject 3>: fully_preserved - tousled black hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, yellow shirt and light jeans from <Picture 3> stay with the white-cap singer throughout his actual onscreen interval.
+<Subject 4>: fully_preserved - short dark wavy greying hair, dark eyebrows, hazel eyes, clean-shaven face, light skin, striped polo and navy chinos from <Picture 4> stay with the shaved-head performer in white sunglasses throughout his actual onscreen interval.
+<Subject 5>: fully_preserved - black hair in a bun, dark eyebrows, dark eyes, light skin and royal-blue dress from <Picture 5> stay with the dark-haired performer with the thin moustache and goatee throughout her actual onscreen interval.
+<Subject 6>: fully_preserved - the hangar, white floor, aircraft, trailers, hills and sky.
+<Subject 7>: attribute_transfer - source body paths, gestures, singing, handheld camera, crossings, occlusion and timing.
+<Video 1>: partially_preserved - source scene and performance with mapped target appearances.
+
+detailed_description:
+The clip opens on <Subject 2>, a young man with black wavy hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, in the dark-grey shirt and black jeans, on screen left and <Subject 4>, a middle-aged man with short dark wavy greying hair, dark eyebrows, hazel eyes, a clean-shaven face and light skin, in the striped polo, just right of center, still facing each other; <Subject 3>, <Subject 5> and <Subject 1> dance behind them. At approximately 00:00.900 <Subject 2> steps into the close foreground, head tilted back and arms spread wide, while <Subject 5>, a middle-aged East Asian woman with black hair in a bun, dark eyebrows, dark eyes and light skin, in the royal-blue dress, is in the middle background and <Subject 4> stands on screen right. At approximately 00:03.200 <Subject 2> slides out of the frame on screen left. By approximately 00:03.750 <Subject 5> is in the center with both hands raised near her face, and <Subject 4> is large in the right foreground, with <Subject 1>, a young man with short black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, in the light-blue shirt, only a head behind him. By approximately 00:04.400 <Subject 4> has left and <Subject 1> stands behind <Subject 5> on screen right; <Subject 3>, a young man with tousled black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, in the yellow shirt, is small in the background on screen left. From approximately 00:06.200 <Subject 5> is in close-up, with the head of <Subject 1> on screen right and a hand at the left edge; at approximately 00:06.600 only the hand remains at the left edge; from approximately 00:07.800 the head of <Subject 1> is behind her on the left, through the final frame. Each person keeps the same mapped identity whenever they leave, are covered, or come back.
+
+overall_soundscape:
+N/A.
+
+non_diegetic_music:
+N/A.

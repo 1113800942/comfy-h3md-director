@@ -2,6 +2,26 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.1] - 2026-12-14
+
+### Fixed / 修复
+- **A shot that follows its reference video no longer gains or loses 17 frames.** Video durations are stored to the
+  millisecond; the length rounding allowed only 0.001 frame of error, so 124 frames (5.167 s) became 141, 175 became
+  192, and on the round-down path 158 became 141. The tolerance is now 0.02 frame (Python and the editor). Lengths
+  that already worked (192, 243 ...) are unchanged; `useDuration` is no longer needed as a workaround.
+  跟参考视频走的镜头不再多出或少掉 17 帧：视频时长按毫秒存，长度取整原来只容许 0.001 帧误差，124 帧（5.167 秒）
+  变成 141、175 变成 192，向下取整时 158 变成 141。容差改为 0.02 帧（Python 和编辑器两处）。原来就对的长度
+  （192、243 等）不变；不再需要手写 `useDuration` 绕过。
+
+### Changed / 改动
+- **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
+  video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
+  (the keyframe route) and the pointers to `skills/h3md-keyframe` are commented out, not deleted; the keyframe skill,
+  workflow and nodes stay in the package.
+  多人换人改用新 skill `skills/h3md-multiswap-ref2va`（Ref2VA：参考图 + 原片，不用关键帧、不用 Remake），带提示词
+  检查 `tools/check-prompt.mjs`。提示词 skill 第 12d 节（关键帧路线）和指向 `skills/h3md-keyframe` 的地方改为注释，
+  没有删除；关键帧 skill、工作流和节点仍在包里。
+
 ## [0.7.0] - 2026-12-07
 
 ### Changed / 改动

@@ -98,7 +98,7 @@ non_diegetic_music:
 - **开了 depth 的视频没有 `<Video N>` 编号**（见第 6 节），后面的视频编号顺延。
 - 素材拖进 shot 只是挂上，标签用提示词下方的标签按钮或输入 @ 插入，保证编号和后端一致。
 - **先核对每张 `<Picture N>` 在本 shot 里实际是什么图，再写它的作用**（标签按钮上有缩略图；问不清就问用户）。人物、服装、场景要分别对应到真正包含它的那张图，不要套“`<Picture 1>` 是人物、`<Picture 2>` 是脸”这类固定模板。有场景图时，写明它是整段的拍摄地点、从第一帧到最后一帧不变。
-- 人物替换：参考视频提供动作和位置，人换成 `<Subject N>`，用 `attribute_transfer`。多人换人(Remake 引擎)见第 12d 节。
+- 人物替换：参考视频提供动作和位置，人换成 `<Subject N>`，用 `attribute_transfer`。<!-- 多人换人(Remake 引擎)见第 12d 节。 -->多人换人见 `skills/h3md-multiswap-ref2va`。
 - **动作复刻（TARA）：原片拍成什么样，提示词就写成什么样**（0.4.4，11-09 实测）。提示词要和原片对得上；照"原地跳舞"写的模板（"固定机位、在某场景跳舞、场景不变"）用在镜头会动的原片上，第 2 个窗口就跳回了提示词里的场景。
   - 镜头：照原片。原片固定机位 → `A locked-off shot matching the framing of <Video 1>.`；原片在动（跟拍、摇镜头、跟着跑步的人）→ `One continuous tracking shot that moves exactly like the camera of <Video 1>.`
   - 景物：用原片的，或者写明新场景。
@@ -243,6 +243,11 @@ non_diegetic_music:
 - 没法生成文件（只能聊天）？就给 12b 的 `.json` 代码块，并列出用户要按原文件名上传到 `input/` 的文件。
 - 完整包的样例（H3MD 自己导出、带工作流）：huggingface.co/yj0942/H3MD-Director 的 `plans/H3MD_demo_eve_mv.zip`。
 
+## 12d. 多人换人
+
+多人换人现在用 `skills/h3md-multiswap-ref2va`（0.7.1）。下面的关键帧做法已注释保留，这个任务不再用。
+
+<!-- 0.7.1: keyframe route kept for reference, not used
 ## 12d. 多人换人(Remake):智能体画关键帧,导演台出视频
 
 把真人视频里的几个人换成用户的角色时用这一节(H3MD 0.5.0 起,`swapEngine: "remake"`)。视频由导演台生成;**你负责
@@ -369,6 +374,7 @@ Remake 里 `<Picture N>` 是本段第 N 张关键帧,不是角色图,所以**不
 - **B 线:交一份清单**:每张关键帧的文件名、原片时间(秒)、换了谁,再加第 6 步的提示词。用户在导演台打开「Remake 换人」,
   把图片加进关键帧列表、填时间,提示词贴进镜头里;或者把清单交给 A 线智能体打包。
 - 请用户在示例工作流 `H3MD Director Remake.json` 里先只跑第一段低清,看过再跑全片。
+-->
 
 ## 13. 输出前自查
 - [ ] 确实是 H3MD 任务（不是就改用 `h3-prompt-writing`）。
@@ -397,7 +403,7 @@ Remake 里 `<Picture N>` 是本段第 N 张关键帧,不是角色图,所以**不
 
 任何计划包（`PLAN_...zip`，每一次改版都算）不做完下面这些**不交**。不能凭记忆、凭感觉写完就交，先查，再交。
 
-1. **按三个 skill 逐条对**：官方 H3 格式（`h3-prompt-writing`）、本 skill、这次任务自己的 skill（跳舞：`h3-dance-director`；打戏：格斗导演 skill；关键帧：`h3md-keyframe`；动作复刻：`h3md-motion-copy`）。每段提示词对着每个 skill 过一遍。
+1. **按三个 skill 逐条对**：官方 H3 格式（`h3-prompt-writing`）、本 skill、这次任务自己的 skill（跳舞：`h3-dance-director`；打戏：格斗导演 skill；<!-- 关键帧：`h3md-keyframe`； -->多人换人：`h3md-multiswap-ref2va`；动作复刻：`h3md-motion-copy`）。每段提示词对着每个 skill 过一遍。
 2. **以前漏过的项，逐个手查**：
    - summary 开头有 `[任务类型]`；每个 `<Subject N>` / `<Audio N>` 都有定义行和 retention 行；只用来定义人物的图不单独占一行。
    - 锁定整首歌（`fully_copy`）就是全部声音：soundscape 写明只有这条音轨（不写鸟叫、脚步）；歌里有人声时写明人物唱不唱。
@@ -428,7 +434,7 @@ clip 8.0-9.75
 
 ### 14b. AI 按包补写提示词（Ref Splice 包）
 
-节点能写出可以跑的提示词，但它看不到画面：不知道谁倒在地上、镜头朝哪边、角色图上是什么。用户把节点导出的包 `<名字>_<日期>_<序号>.zip` 交给你时，按画面把提示词重写。人物部分和关键帧 skill（h3md-keyframe 第 2b–5 节）是同一套做法：照图描述角色、图上看不到的先问、把每个角色绑定到位置。
+节点能写出可以跑的提示词，但它看不到画面：不知道谁倒在地上、镜头朝哪边、角色图上是什么。用户把节点导出的包 `<名字>_<日期>_<序号>.zip` 交给你时，按画面把提示词重写。人物部分和<!-- 关键帧 skill（h3md-keyframe 第 2b–5 节） -->多人换人 skill（`skills/h3md-multiswap-ref2va`，第 1 层）是同一套做法：照图描述角色、图上看不到的先问、把每个角色绑定到位置。
 
 **1. 先检查包。** `ai/edit.json`（从原片剪了哪几段、每个过渡和用户写的意图、各段时间表、`cast` = 哪张图换跟踪到的哪个人）、`ai/stills/`（`transition_N_before/after.jpg`，每个被换的人一张 `person_K.jpg`）、`media/*.png`（角色图）、`media/*.mp4`（拼好的视频）、`plan.json`。缺了什么就停下，告诉用户缺什么、怎么补（"重新运行一次 Ref Splice"）。一张图可以对应几个跟踪编号（跟踪器把一个人拆开了，或者特写里只框到一条腿）：都是同一个人。
 
@@ -451,7 +457,7 @@ clip 8.0-9.75
 
 **8. 交付**：新包 `<名字>_ai_<日期>_<序号>.zip`（manifest + plan + `media/`，不带 `ai/` 文件夹，不覆盖旧包），放在 `input/H3MD_plans/<名字>_ai_<日期>_<序号>/`，用 `h3md_plan_io.import_plan` 自检没有问题，把完整路径告诉用户。用户拖进导演台，先跑低清预览。不能生成文件时，按段给出重写后的提示词，让用户贴进导演台。
 
-已知限制（遇到时告诉用户）：普通参考换人在脸看不见的大动作（比如贴地）里，原人可能回来约 1 秒，换种子一般没用——把那个动作剪短，或者改用多人换人（Remake）流程。
+已知限制（遇到时告诉用户）：普通参考换人在脸看不见的大动作（比如贴地）里，原人可能回来约 1 秒，换种子一般没用——把那个动作剪短<!-- ，或者改用多人换人（Remake）流程 -->。
 
 ## 15. 调校版（Advance）——只在用户交来 `H3MD Director Advance` 节点的初始计划时才看（0.6.7）
 

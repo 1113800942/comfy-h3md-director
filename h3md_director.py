@@ -103,16 +103,21 @@ def snap_length(frames: float) -> int:
     return 5 + 17 * max(0, int(math.floor((float(frames) - 5) / 17.0 + 0.5)))
 
 
+# 0.02 frame: durations are stored to the millisecond (up to 0.0005 s = 0.012 frame at 24 fps); 1e-3 turned
+# 124 frames (5.167 s -> 124.008) into 141 and 158 (6.583 s -> 157.992) into 141. Far below one real frame.
+ALIGN_TOL = 0.02
+
+
 def aligned_up(frames: float) -> int:
     """Smallest H3 frame count (5+17n) >= frames - core comfy_extras/nodes_minimax_h3.align_frame_count
     rounds the same way (while n % 17 != 5: n += 1)."""
-    f = max(5, int(math.ceil(float(frames) - 1e-3)))   # 1e-3: seconds x 24 float noise (12.041667 s -> 289.000008 f)
+    f = max(5, int(math.ceil(float(frames) - ALIGN_TOL)))
     return 5 + 17 * ((f - 5 + 16) // 17)
 
 
 def aligned_down(frames: float) -> int:
     """Largest H3 frame count (5+17n) <= frames (minimum 5)."""
-    f = int(math.floor(float(frames) + 1e-3))
+    f = int(math.floor(float(frames) + ALIGN_TOL))
     return 5 + 17 * max(0, (f - 5) // 17)
 
 
