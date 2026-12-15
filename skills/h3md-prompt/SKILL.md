@@ -168,7 +168,7 @@ non_diegetic_music:
   thumbnails; ask if unsure). Map person, outfit and location to the picture that really contains them; don't use a
   fixed template like "`<Picture 1>` is the person, `<Picture 2>` is the face". A location picture: say it is the set of
   the whole shot, unchanged from the first frame to the last.
-- Person swap: the reference video gives motion and position, the person becomes `<Subject N>`, `attribute_transfer`. Several people with the Remake engine: section 12d.
+- Person swap: the reference video gives motion and position, the person becomes `<Subject N>`, `attribute_transfer`. <!-- Several people with the Remake engine: section 12d. --> Several people: `skills/h3md-multiswap-ref2va`.
 - **Motion copy (TARA): write what the guide video really shows** (0.4.4, measured 11-09). The prompt must match the
   guide; a dance-only template ("locked-off, dances in <scene>, the place stays the same") on a guide whose camera
   moves made the second window jump back to the scene words.
@@ -403,6 +403,11 @@ instead; **Import plan…** unpacks the media to `input/H3MD_plans/<name>/` and 
 - Example of a full pack (exported by H3MD, with a workflow): `plans/H3MD_demo_eve_mv.zip` on
   huggingface.co/yj0942/H3MD-Director.
 
+## 12d. Multi-person swap
+
+Multi-person swap now uses `skills/h3md-multiswap-ref2va` (0.7.1). This keyframe route is commented out below and no longer used for this job.
+
+<!-- 0.7.1: keyframe route kept for reference, not used
 ## 12d. Multi-person swap (Remake): the agent paints the keyframes, the Director makes the video
 
 Use this when people in a real video are to be replaced by the user's characters (H3MD 0.5.0+, `swapEngine:
@@ -560,6 +565,7 @@ Picture number**. Define each Subject by look and by the performer it replaces; 
   the prompt - or gives the list to a route-A agent to pack.
 - Ask the user to run only the first part, low-res, in the example workflow `H3MD Director Remake.json`, and
   to look at it before the whole clip.
+-->
 
 ## 13. Self-check before output
 - [ ] It really is an H3MD task (otherwise use `h3-prompt-writing`).
@@ -596,7 +602,7 @@ A plan package (`PLAN_...zip`, every revision included) is **not handed over** u
 writing from memory or by feel; the package is checked, then delivered.
 
 1. **Read the three skills, item by item**: the official H3 format (`h3-prompt-writing`), this skill, and the task's
-   own skill (dance: `h3-dance-director`; fight: the fight director skill; keyframes: `h3md-keyframe`; motion copy:
+   own skill (dance: `h3-dance-director`; fight: the fight director skill; <!-- keyframes: `h3md-keyframe`; --> multi-person swap: `h3md-multiswap-ref2va`; motion copy:
    `h3md-motion-copy`). Go through each prompt against each one.
 2. **Things that were missed before - check each by hand**:
    - summary starts with the `[task type]` prefix; every `<Subject N>` / `<Audio N>` has a definition line and a
@@ -649,8 +655,8 @@ clip 8.0-9.75
 
 The node writes working prompts, but it cannot see the video: it does not know who lies on the floor, which way the
 camera looks or what a picture shows. When the user hands you a package `<name>_<date>_<NNN>.zip` from the node,
-rewrite its prompts from what is really on screen. The people work is the same as in the keyframe skill
-(h3md-keyframe 2b-5): describe the characters from their pictures, ask for what the pictures do not show, bind each
+rewrite its prompts from what is really on screen. The people work is the same as in<!-- the keyframe skill
+(h3md-keyframe 2b-5) --> the multi-person swap skill (`skills/h3md-multiswap-ref2va`, layer 1): describe the characters from their pictures, ask for what the pictures do not show, bind each
 character to its place.
 
 **1. Check the package first.** `ai/edit.json` (the moves cut from the source, every transition with the user's
@@ -703,8 +709,8 @@ the user the full path. They drag it into the Director and run the low-res previ
 give the rewritten prompts segment by segment for the user to paste into the Director.
 
 Known limit (tell the user when it applies): the plain reference swap can let the source person come back for about a
-second in a wild move with the face hidden (low on the floor); another seed rarely helps - cut that move shorter or use
-the multi-person swap (Remake).
+second in a wild move with the face hidden (low on the floor); another seed rarely helps - cut that move shorter<!-- or use
+the multi-person swap (Remake) -->.
 
 ## 15. Advance - ONLY for an initial plan from the `H3MD Director Advance` node (0.6.7)
 

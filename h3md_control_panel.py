@@ -394,8 +394,8 @@ class H3MDControlPanel:
                                     "at both ends, so the parts after it stay. The box keeps its value (orange banner) "
                                     "until you clear it."}),
                 "style": (STYLES, {"default": "balanced", "tooltip":
-                          "balanced: drama, walking, dancing · high_motion: fights, gunfights · motion_copy: dance / motion transfer · remake (button): low-res Remake swap path, requires remake_model on the Loop (not auto-wired). Sets the recommended LoRAs except remake, "
-                          "which leaves the current LoRA lists in place (no semantic bridge: un-bypass the Semantic Bridge node in the workflow to use one)."}),
+                          "balanced: drama, walking, dancing · high_motion: fights, gunfights · motion_copy: dance / motion transfer. Multi-person swap: balanced or high_motion, then switch the LoRA rows off (or keep only Motion Repair). Sets the recommended LoRAs "
+                          "(remake: only for workflows saved before 0.7.1; no semantic bridge: un-bypass the Semantic Bridge node in the workflow to use one)."}),
                 "lora_low": ("STRING", {"default": lo, "multiline": True, "tooltip": "Low-res LoRA list (JSON)."}),
                 "lora_high": ("STRING", {"default": hi, "multiline": True, "tooltip": "High-res LoRA list (JSON)."}),
             },
@@ -421,7 +421,7 @@ class H3MDControlPanel:
     FUNCTION = "run"
     CATEGORY = CATEGORY
     DESCRIPTION = ("H3MD Control Panel: resolution, fps / interpolation, face refine, seed, redraw (seconds to render again), trial (which parts to run), style "
-                   "(balanced / high motion / motion copy / remake) and the low-res + high-res LoRA lists in one place.")
+                   "(balanced / high motion / motion copy) and the low-res + high-res LoRA lists in one place.")
 
     def run(self, low_res_model, high_res_model, width, height, interpolate, fps, face_refine, seed,
             segments_to_run, style, lora_low, lora_high, redraw="", trial_low_only=False):

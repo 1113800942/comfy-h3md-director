@@ -13,6 +13,7 @@ The final merge reads the frames back memory-mapped, chunk by chunk, into one pr
 from __future__ import annotations
 
 import gc
+import functools
 import hashlib
 import json
 import logging
@@ -199,6 +200,45 @@ def _feed_patch(h, v, depth: int = 0) -> None:
     for attr in ("name", "weights"):   # comfy.weight_adapter adapters
         if attr != "__name__" and hasattr(v, attr) and not callable(getattr(v, attr)):
             _feed_patch(h, getattr(v, attr), depth + 1)
+
+
+def _plain_sampler(v, depth: int = 0):
+    """Readable, run-to-run stable form of one sampler part (never a memory address)."""
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    if depth > 6:
+        return type(v).__name__
+    if isinstance(v, torch.Tensor):
+        h = hashlib.sha256()
+        _feed_patch(h, v)
+        return "tensor:" + h.hexdigest()[:16]
+    if isinstance(v, dict):
+        return {str(k): _plain_sampler(v[k], depth + 1) for k in sorted(v, key=str)}
+    if isinstance(v, (list, tuple)):
+        return [_plain_sampler(x, depth + 1) for x in v]
+    if isinstance(v, functools.partial):
+        return ["partial", _plain_sampler(v.func, depth + 1), _plain_sampler(v.args, depth + 1),
+                _plain_sampler(v.keywords, depth + 1)]
+    if hasattr(v, "sampler_function"):   # comfy.samplers.KSAMPLER, also one wrapped by another sampler node
+        return [type(v).__name__] + [_plain_sampler(getattr(v, a, None), depth + 1)
+                                     for a in ("sampler_function", "extra_options", "inpaint_options")]
+    name = getattr(v, "__qualname__", None)
+    if isinstance(name, str):            # a function; settings a sampler node put in its closure count too
+        out = [str(getattr(v, "__module__", "")) + "." + name]
+        for cell in getattr(v, "__closure__", None) or ():
+            try:
+                out.append(_plain_sampler(cell.cell_contents, depth + 1))
+            except ValueError:           # empty cell
+                out.append("<empty>")
+        return out
+    own = getattr(v, "__dict__", None)
+    return [type(v).__name__, _plain_sampler(own, depth + 1) if isinstance(own, dict) else None]
+
+
+def sampler_signature(sampler) -> str:
+    """Which sampler (and its options) a run uses, for the cache key.  KSamplerSelect hands over a KSAMPLER object with
+    no name on it: up to 0.7.0 every sampler was stored as "KSAMPLER" and resume_from_cache could not tell them apart."""
+    return "sampler:" + _sha(_plain_sampler(sampler))[:32]
 
 
 BASE_SIG_CHUNKS = 64       # base_model_signature reads this many pieces spread evenly over the model file ...

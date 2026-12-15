@@ -69,5 +69,22 @@ class HoldLastFrames(unittest.TestCase):
         out, held = D.hold_last_frames(v, 504)              # gap of exactly 16: held
         self.assertEqual((out.shape[0], held), (504, 16))
 
+    def test_millisecond_durations_0_7_1(self):
+        # 0.7.1 bug fix: durations stored to the millisecond must not gain or lose a 17-frame step.
+        # (frames, up, down) for the stored seconds round(frames / 24, 3)
+        cases = [(22, 22, 22), (124, 124, 124), (158, 158, 158), (175, 175, 175), (192, 192, 192),
+                 (209, 209, 209), (226, 226, 226), (243, 243, 243)]
+        for n, up, down in cases:
+            f = round(n / 24, 3) * 24
+            self.assertEqual(D.aligned_up(f), up, n)
+            self.assertEqual(D.aligned_down(f), down, n)
+            seg = {"videos": [{"id": "v"}]}
+            self.assertEqual(D.video_shot_length(seg, {"v": {"duration": round(n / 24, 3)}}), up, n)
+        for n in (141, 158, 192, 243):                      # integer frame counts (ref splice) unchanged
+            self.assertEqual(D.aligned_up(n), n)
+            self.assertEqual(D.aligned_down(n), n)
+        self.assertEqual(D.aligned_up(124.05), 141)         # a real extra part of a frame still rounds up
+        self.assertEqual(D.aligned_down(157.95), 141)
+
 if __name__ == "__main__":
     unittest.main()

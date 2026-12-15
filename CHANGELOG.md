@@ -2,6 +2,42 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.1] - 2026-12-15
+
+### Fixed / 修复
+- **A shot that follows its reference video no longer gains or loses 17 frames.** Video durations are stored to the
+  millisecond; the length rounding allowed only 0.001 frame of error, so 124 frames (5.167 s) became 141, 175 became
+  192, and on the round-down path 158 became 141. The tolerance is now 0.02 frame (Python and the editor). Lengths
+  that already worked (192, 243 ...) are unchanged; `useDuration` is no longer needed as a workaround.
+  跟参考视频走的镜头不再多出或少掉 17 帧：视频时长按毫秒存，长度取整原来只容许 0.001 帧误差，124 帧（5.167 秒）
+  变成 141、175 变成 192，向下取整时 158 变成 141。容差改为 0.02 帧（Python 和编辑器两处）。原来就对的长度
+  （192、243 等）不变；不再需要手写 `useDuration` 绕过。
+
+- **`resume_from_cache` notices another sampler.** Every sampler was stored under the same name, so after changing only
+  the sampler the old segment came back, and a low-res trial was rendered with a random new seed. The sampler and its
+  options are now part of the cache key. Segments cached by earlier versions are not reused: they are rendered once
+  more (the old cache folders are not deleted).
+  续跑缓存现在认得出换了采样器：以前所有采样器都记成同一个名字，只换采样器再跑会拿回旧结果，低清试镜还会换成随机
+  种子。现在采样器和它的选项都算进缓存标识。旧版本留下的缓存不再接着用，会重新生成一次（旧缓存文件夹不会被删）。
+
+### Changed / 改动
+- **The Control Panel's fourth style button, "Multi-person swap" (Remake), is hidden.** A multi-person swap needs
+  no style of its own: Balanced or High motion with the LoRA rows off, or only Motion Repair (0.5) on. Workflows saved with the old style still open and run.
+  总控台第四个风格按钮「多人互换」（Remake）隐藏了，多人换人不用单独的风格：点「均衡」或「高动态」都行，LoRA 都关掉，或只留 Motion Repair（0.5）。以前用那个风格存的工作流照样能打开、能跑。
+- **Person swap in one long take: every window knows who is on screen.** With `[Ns stage]` marks in the prompt the
+  Director writes who is there and what they look like at the start of every window or automatic part, again when
+  somebody comes in or returns, and gives each high-res window the text of its own seconds. Prompts without these marks
+  work as before. `skills/h3md-multiswap-ref2va/tools/check_blocks.py` checks a plan for every way it can be cut.
+  一个长镜头里换人：每个窗口都知道谁在场。提示词里写了 `[几秒 stage]` 标记时，导演台在每个窗口或自动拆出的每一段开头
+  写明谁在场、长什么样，有人进来或回来时再写一次；高清的每个窗口也拿自己那几秒的文字。没写这种标记的提示词照旧。
+- **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
+  video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
+  (the keyframe route) and the pointers to `skills/h3md-keyframe` are commented out, not deleted; the keyframe skill,
+  workflow and nodes stay in the package.
+  多人换人改用新 skill `skills/h3md-multiswap-ref2va`（Ref2VA：参考图 + 原片，不用关键帧、不用 Remake），带提示词
+  检查 `tools/check-prompt.mjs`。提示词 skill 第 12d 节（关键帧路线）和指向 `skills/h3md-keyframe` 的地方改为注释，
+  没有删除；关键帧 skill、工作流和节点仍在包里。
+
 ## [0.7.0] - 2026-12-07
 
 ### Changed / 改动

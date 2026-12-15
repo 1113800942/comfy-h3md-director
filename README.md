@@ -24,9 +24,13 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
 - **Faster high-res with a reference video (0.7.0)**: each high-res strip carries only its own slice of the
   reference video, so motion copy and direct-swap jobs run the high-res pass up to 4.4x faster (whole segment
   2.7x; measured on the same clip and seed); a 30 s job at 1088x1920 takes about 43-48 min on an RTX 5090.
+- **Multi-person swap (0.7.1)**: several people swapped in one run, no keyframes - your AI writes the plan with
+  [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md) from the source video and one picture per person ([how to](#multi-person-swap)).
+<!-- 0.7.1: keyframe route kept for reference, not used
 - **Multi-person swap (0.6.0)**: replace 1-5 people in a real video with your own characters - the motion,
   camera, lip movement and sound stay. One keyframe workflow with buttons: link pictures to people on the cast panel,
   an AI writes the keyframe prompts, H3 Image redraws the keyframes, the Director runs Viggle Remake.
+-->
 - **Per-shot LoRA (0.6.7)**: the new `H3MD Director Advance` workflow gives every shot its own LoRA table (tick +
   strength, on top of the film-wide list); the `H3MD Initial Plan` node packs your shots, media and LoRAs for an AI,
   which writes the prompts and hands back a plan to import.
@@ -189,6 +193,24 @@ changes:
 * H3MD never deletes the cache on its own: turn on `delete_cache_after_save` on H3MD Save Video Interp, or delete the
   `resume_...` folder by hand when the video is final.
 
+## Multi-person swap
+
+**0.7.1: several people, one run, no keyframes.** This replaces the keyframe route: in our own use the result is better, and there is far less to do. You give your AI the source video and one picture per person; it writes a plan with the skill; you import the plan and run.
+
+1. Give your AI (Claude, ChatGPT, ...) two skill folders from your install: `custom_nodes/ComfyUI-H3MD-Director/skills/h3md-prompt` and [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md).
+2. Give it the source clip and one picture per new person (head to shoes is best) and say who replaces whom, e.g. "picture 1 replaces the man in the white coat". Use footage and pictures you have the right to use.
+3. The AI watches the clip, notes who is on screen from which second, writes the prompt, runs the two checks in the skill's `tools` folder and hands back a `PLAN_...zip`.
+4. In H3MD Director click **Import plan...** and pick the zip. The plan switches Seamless long video on; pictures, video and sound come with it.
+5. In the Control Panel click **Balanced** or **High motion** (not Motion copy), then switch every LoRA row off, or keep only Motion Repair at 0.5. The high-res speed LoRA in the model subgraph should be 1.0: High motion sets that, Balanced sets 0.5.
+6. Try it with "low-res only" first, then run the whole thing.
+
+Tested on one 15.8 s take with five people crossing each other (768x1344, one seed, 23 min on an RTX 5090): at 24 checked moments every visible person was the right one, and no join jumped. Other clips can still need another seed.
+
+**Tip: use two AIs, one writes the plan and the other reviews it.** That gives the best result: the reviewer checks the prompt against the skill before anything is rendered. Our free desktop pet [Cuddlepuff](https://github.com/1113800942/Cuddlepuff) puts several AIs (Claude, Codex, Gemini, Grok, DeepSeek, local models...) into one group chat, so they can hand the work to each other. Videos: [3-minute overview](https://youtu.be/QZZB22Rpuew) | [full tutorial](https://youtu.be/USpK0HEr964)
+
+The keyframe workflow (Viggle Remake) below is commented out and kept for reference; its nodes and example workflow stay in the package.
+
+<!-- 0.7.1: keyframe route kept for reference, not used
 ## Multi-person swap (0.5.0, Viggle Remake)
 
 Replace several people in a real video with your own characters ("picture 1 replaces the second person from the left"),
@@ -257,6 +279,7 @@ faces), so the source decides how far it goes:
   keyframe where it can; a part that starts between keyframes continues from the 39 frames carried over from the part
   before, so the plan does not depend on the GPU. Below 16 GB it is not supported. A stretch made only of close-ups cannot hold a
   keyframe at all; if a part has to start there, the Director names the second in its notes.
+-->
 
 ## Ref Splice: several moves from one reference video, your own characters (0.6.2)
 
@@ -287,7 +310,7 @@ did the clap, the crouch and the shout (2026-11-23). One simple move (kneel, cro
 Write the words in English as one full sentence with who does it (or let the AI step write them from the package).
 Moves can land 0.3–0.5 s early - it is a link, not frame-exact choreography.
 
-Swapping people here is the plain reference swap (pictures + the reference video). It holds well, but in a wild move where the replaced person is low on the floor with the face hidden, the original person can come back for about a second (2026-11-23: same place with another seed). Cut or shorten that move, or use the multi-person swap (Remake) when the swap must hold everywhere. A half-body picture shows no trousers or shoes: say what they are, or the original person's keep showing.
+Swapping people here is the plain reference swap (pictures + the reference video). It holds well, but in a wild move where the replaced person is low on the floor with the face hidden, the original person can come back for about a second (2026-11-23: same place with another seed). Cut or shorten that move<!-- , or use the multi-person swap (Remake) when the swap must hold everywhere -->. A half-body picture shows no trousers or shoes: say what they are, or the original person's keep showing.
 
 A move has no text box: it plays exactly as in the source. Words only go into a transition (empty = a plain link; filled = goes into the prompt) - that is where a new move goes.
 

@@ -1098,7 +1098,7 @@ class H3MDLoopSampler:
                     "seed_mode": seed_mode, "ref_image_size": ref_image_size, "continue": ["drift", continue_audio,
                     drift_strength, drift_lock_tokens], "tiling": bool(highres_tiling), "dtype": cache_dtype,
                     "sigmas": [round(float(x), 6) for x in torch.as_tensor(sigmas).flatten()] if sigmas is not None else None,
-                    "sampler_name": getattr(sampler, "sampler_name", str(type(sampler).__name__)),
+                    "sampler_name": C.sampler_signature(sampler),   # 0.7.1: was "KSAMPLER" for every sampler
                     "prev_latent": False,   # kept (previous_latent input removed 2026-10-30): same cache keys
                     "lowres_prefix": continue_lowres_prefix,
                     "size": [int(plan.get("width") or 0), int(plan.get("height") or 0)],

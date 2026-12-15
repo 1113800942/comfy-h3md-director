@@ -51,8 +51,10 @@ export const validOverlap = (n) => n === 0 || isAlignedLength(n);
 // User-set shot length -> NEAREST 5+17n (ties go up, minimum 5), no maximum (mirrors h3md_director.snap_length).
 export const snapShotLength = (frames) => 5 + 17 * Math.max(0, Math.floor((Number(frames) - 5) / 17 + 0.5));
 // Smallest 5+17n >= frames (core nodes_minimax_h3.align_frame_count rounds up the same way).
-export const alignedUp = (frames) => { const f = Math.max(5, Math.ceil(Number(frames) - 1e-3)); return 5 + 17 * Math.floor((f - 5 + 16) / 17); };
-export const alignedDown = (frames) => { const f = Math.floor(Number(frames) + 1e-3); return 5 + 17 * Math.max(0, Math.floor((f - 5) / 17)); };
+// 0.02 frame: millisecond-rounded durations (<= 0.012 frame); mirrors ALIGN_TOL in h3md_director.py.
+export const ALIGN_TOL = 0.02;
+export const alignedUp = (frames) => { const f = Math.max(5, Math.ceil(Number(frames) - ALIGN_TOL)); return 5 + 17 * Math.floor((f - 5 + 16) / 17); };
+export const alignedDown = (frames) => { const f = Math.floor(Number(frames) + ALIGN_TOL); return 5 + 17 * Math.max(0, Math.floor((f - 5) / 17)); };
 // v0.3.5 motion copy (TARA: prompt contains "motion_transfer:"): a video-following shot is rounded DOWN when
 // rounding up would run past the clip end (TARA needs a source frame for every frame). Mirrors fit_video_length.
 export const MOTION_TRIGGER = "motion_transfer:";
