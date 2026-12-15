@@ -2,7 +2,7 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
-## [0.7.1] - 2026-12-14
+## [0.7.1] - 2026-12-15
 
 ### Fixed / 修复
 - **A shot that follows its reference video no longer gains or loses 17 frames.** Video durations are stored to the
@@ -24,6 +24,12 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
 - **The Control Panel's fourth style button, "Multi-person swap" (Remake), is hidden.** A multi-person swap needs
   no style of its own: Balanced or High motion with the LoRA rows off, or only Motion Repair (0.5) on. Workflows saved with the old style still open and run.
   总控台第四个风格按钮「多人互换」（Remake）隐藏了，多人换人不用单独的风格：点「均衡」或「高动态」都行，LoRA 都关掉，或只留 Motion Repair（0.5）。以前用那个风格存的工作流照样能打开、能跑。
+- **Person swap in one long take: every window knows who is on screen.** With `[Ns stage]` marks in the prompt the
+  Director writes who is there and what they look like at the start of every window or automatic part, again when
+  somebody comes in or returns, and gives each high-res window the text of its own seconds. Prompts without these marks
+  work as before. `skills/h3md-multiswap-ref2va/tools/check_blocks.py` checks a plan for every way it can be cut.
+  一个长镜头里换人：每个窗口都知道谁在场。提示词里写了 `[几秒 stage]` 标记时，导演台在每个窗口或自动拆出的每一段开头
+  写明谁在场、长什么样，有人进来或回来时再写一次；高清的每个窗口也拿自己那几秒的文字。没写这种标记的提示词照旧。
 - **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
   video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
   (the keyframe route) and the pointers to `skills/h3md-keyframe` are commented out, not deleted; the keyframe skill,

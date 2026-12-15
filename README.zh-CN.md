@@ -23,7 +23,8 @@
 ## 亮点
 - **带参考视频时高清更快（0.7.0）**：高清分条时每一条只带参考视频里对应的那一截，动作复制、直接换人的高清
   那一步最多快 4.4 倍（整段快 2.7 倍，同一段、同一种子实测）；1088x1920 的 30 秒在 RTX 5090 上约 43-48 分钟。
-- **多人换人（0.7.1）**：用 [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.zh-CN.md) 写提示词（Ref2VA：参考图 + 原片，不用关键帧）。
+- **多人换人（0.7.1）**：几个人一次换完，不用关键帧。你的 AI 按 [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.zh-CN.md)，
+  用原片和每人一张图写好计划包（[用法](#多人换人)）。
 <!-- 0.7.1: keyframe route kept for reference, not used
 - **多人换人（0.6.0）**：把真人视频里 1–5 个人换成你的角色，动作、镜头、口型和声音都保留。一个关键帧工作流全用按钮：
   演员表上把图连到人，AI 写关键帧提示词，H3 Image 重画关键帧，导演台跑 Viggle Remake。
@@ -134,7 +135,20 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
 
 ## 多人换人
 
-**0.7.1：** 多人换人请用 [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.zh-CN.md) 写提示词（Ref2VA：参考图 + 原片，不用关键帧）。下面的关键帧工作流（Viggle Remake）已注释保留，节点和示例工作流仍在包里。
+**0.7.1：几个人一次换完，不用关键帧。** 这个做法取代了原来的关键帧做法：我们自己用下来效果更好，也省事得多。把原片和每个人一张图交给你的 AI，它按 skill 写好计划包，你导入就能跑。
+
+1. 把安装目录里的两个 skill 文件夹交给你的 AI（Claude、ChatGPT 等）：`custom_nodes/ComfyUI-H3MD-Director/skills/h3md-prompt` 和 [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.zh-CN.md)。
+2. 给它原片和每个新人物一张图（最好从头到鞋都看得见），说清楚谁换成谁，例如「图 1 换穿白大衣的男人」。请用你有权使用的视频和图片。
+3. AI 看原片，记下几秒起谁在画面里，写提示词，跑 skill 里 `tools` 文件夹的两个检查，再交回一个 `PLAN_...zip`。
+4. 在 H3MD Director 点 **Import plan…**，选这个 zip。无接缝长视频会自动打开，图片、视频、声音都在包里。
+5. 总控台点 **均衡** 或 **高动态**（不要点动作复刻），再把 LoRA 全部关掉，或者只留 Motion Repair 0.5。模型子图里高清那一遍的加速 LoRA 要是 1.0：点高动态就是 1.0，点均衡会变成 0.5。
+6. 先勾「只跑低清」看一遍，没问题再跑全片。
+
+实测一段 15.8 秒、五个人来回走位的连续镜头（768x1344，一个种子，RTX 5090 上 23 分钟）：抽查 24 个时刻，在画面里的人全都换对，接缝不跳。换别的素材仍可能要换种子。
+
+**建议开两个 AI，一个写，一个审。** 这样效果最好：出片之前，先由另一个 AI 对着 skill 把提示词查一遍。我们的免费桌宠 [Cuddlepuff](https://github.com/1113800942/Cuddlepuff) 可以把几个 AI（Claude、Codex、Gemini、Grok、DeepSeek、本地模型等）放进同一个群聊里互相交接。视频：[3 分钟介绍](https://youtu.be/QZZB22Rpuew) | [完整教程](https://youtu.be/USpK0HEr964)
+
+下面的关键帧工作流（Viggle Remake）已注释保留，节点和示例工作流仍在包里。
 
 <!-- 0.7.1: keyframe route kept for reference, not used
 ## 多人换人(0.5.0,Viggle Remake)

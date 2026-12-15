@@ -24,7 +24,8 @@ part is kept on disk, and you repair only what went wrong — down to a few seco
 - **Faster high-res with a reference video (0.7.0)**: each high-res strip carries only its own slice of the
   reference video, so motion copy and direct-swap jobs run the high-res pass up to 4.4x faster (whole segment
   2.7x; measured on the same clip and seed); a 30 s job at 1088x1920 takes about 43-48 min on an RTX 5090.
-- **Multi-person swap (0.7.1)**: write the prompts with [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md) (Ref2VA: reference pictures plus the source video, no keyframes).
+- **Multi-person swap (0.7.1)**: several people swapped in one run, no keyframes - your AI writes the plan with
+  [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md) from the source video and one picture per person ([how to](#multi-person-swap)).
 <!-- 0.7.1: keyframe route kept for reference, not used
 - **Multi-person swap (0.6.0)**: replace 1-5 people in a real video with your own characters - the motion,
   camera, lip movement and sound stay. One keyframe workflow with buttons: link pictures to people on the cast panel,
@@ -194,7 +195,20 @@ changes:
 
 ## Multi-person swap
 
-**0.7.1:** for a multi-person swap, write the prompts with [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md) (Ref2VA: reference pictures plus the source video, no keyframes). The keyframe workflow (Viggle Remake) below is commented out and kept for reference; its nodes and example workflow stay in the package.
+**0.7.1: several people, one run, no keyframes.** This replaces the keyframe route: in our own use the result is better, and there is far less to do. You give your AI the source video and one picture per person; it writes a plan with the skill; you import the plan and run.
+
+1. Give your AI (Claude, ChatGPT, ...) two skill folders from your install: `custom_nodes/ComfyUI-H3MD-Director/skills/h3md-prompt` and [`skills/h3md-multiswap-ref2va`](skills/h3md-multiswap-ref2va/SKILL.md).
+2. Give it the source clip and one picture per new person (head to shoes is best) and say who replaces whom, e.g. "picture 1 replaces the man in the white coat". Use footage and pictures you have the right to use.
+3. The AI watches the clip, notes who is on screen from which second, writes the prompt, runs the two checks in the skill's `tools` folder and hands back a `PLAN_...zip`.
+4. In H3MD Director click **Import plan...** and pick the zip. The plan switches Seamless long video on; pictures, video and sound come with it.
+5. In the Control Panel click **Balanced** or **High motion** (not Motion copy), then switch every LoRA row off, or keep only Motion Repair at 0.5. The high-res speed LoRA in the model subgraph should be 1.0: High motion sets that, Balanced sets 0.5.
+6. Try it with "low-res only" first, then run the whole thing.
+
+Tested on one 15.8 s take with five people crossing each other (768x1344, one seed, 23 min on an RTX 5090): at 24 checked moments every visible person was the right one, and no join jumped. Other clips can still need another seed.
+
+**Tip: use two AIs, one writes the plan and the other reviews it.** That gives the best result: the reviewer checks the prompt against the skill before anything is rendered. Our free desktop pet [Cuddlepuff](https://github.com/1113800942/Cuddlepuff) puts several AIs (Claude, Codex, Gemini, Grok, DeepSeek, local models...) into one group chat, so they can hand the work to each other. Videos: [3-minute overview](https://youtu.be/QZZB22Rpuew) | [full tutorial](https://youtu.be/USpK0HEr964)
+
+The keyframe workflow (Viggle Remake) below is commented out and kept for reference; its nodes and example workflow stay in the package.
 
 <!-- 0.7.1: keyframe route kept for reference, not used
 ## Multi-person swap (0.5.0, Viggle Remake)
