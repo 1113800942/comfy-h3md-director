@@ -13,6 +13,13 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
   变成 141、175 变成 192，向下取整时 158 变成 141。容差改为 0.02 帧（Python 和编辑器两处）。原来就对的长度
   （192、243 等）不变；不再需要手写 `useDuration` 绕过。
 
+- **`resume_from_cache` notices another sampler.** Every sampler was stored under the same name, so after changing only
+  the sampler the old segment came back, and a low-res trial was rendered with a random new seed. The sampler and its
+  options are now part of the cache key. Segments cached by earlier versions are not reused: they are rendered once
+  more (the old cache folders are not deleted).
+  续跑缓存现在认得出换了采样器：以前所有采样器都记成同一个名字，只换采样器再跑会拿回旧结果，低清试镜还会换成随机
+  种子。现在采样器和它的选项都算进缓存标识。旧版本留下的缓存不再接着用，会重新生成一次（旧缓存文件夹不会被删）。
+
 ### Changed / 改动
 - **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
   video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
