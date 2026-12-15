@@ -11,6 +11,9 @@ import { pickLora, pickButton } from "./h3md_lora_pick.js";
 const NODE = "H3MDControlPanel";
 export const REMAKE_STYLE = "remake";
 export const STYLE_ORDER = ["balanced", "high_motion", "motion_copy", "remake"];
+// 0.7.1: no button for remake (multi-person swap = Balanced + skills/h3md-multiswap-ref2va); the value stays so that
+// workflows saved with it still open and run
+export const SHOWN_STYLES = STYLE_ORDER.filter((s) => s !== REMAKE_STYLE);
 const STYLE_LABEL_EN = { balanced: "Balanced", high_motion: "High motion", motion_copy: "Motion copy", remake: "Multi-person swap" };
 const STYLE_LABEL_ZH = { balanced: "均衡", high_motion: "高动态", motion_copy: "动作复刻", remake: "多人互换" };
 const STYLE_LABEL = new Proxy({}, { get: (_, k) => L(STYLE_LABEL_EN[k], STYLE_LABEL_ZH[k]) });
@@ -656,7 +659,7 @@ class Panel {
           "试镜：只跑填的这几段；空 = 出整片（有缓存的直接用）。开了无接缝长视频时，段 = 框下面那排按钮。框里的值会保留（橙色提示），出整片请清空。"), false),
       this.hintEl(h),
       this.trialsEl(),
-      el("div", { class: "styles" }, ...STYLE_ORDER.map((s) =>
+      el("div", { class: "styles" }, ...SHOWN_STYLES.map((s) =>
         el("button", { class: s === style ? "on" : "", title: STYLE_TIP[s], onclick: () => this.setStyle(s) }, STYLE_LABEL[s]))),
       ...(this.taraNote ? [el("div", { class: "taranote" }, this.taraNote)] : []),
       ...(this.remakeNote ? [el("div", { class: "taranote" }, this.remakeNote)] : []),

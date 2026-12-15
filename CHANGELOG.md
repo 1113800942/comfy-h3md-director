@@ -21,6 +21,9 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
   种子。现在采样器和它的选项都算进缓存标识。旧版本留下的缓存不再接着用，会重新生成一次（旧缓存文件夹不会被删）。
 
 ### Changed / 改动
+- **The Control Panel's fourth style button, "Multi-person swap" (Remake), is hidden.** A multi-person swap now uses
+  Balanced. Workflows saved with the old style still open and run.
+  总控台第四个风格按钮「多人互换」（Remake）隐藏了，多人换人直接用「均衡」。以前用那个风格存的工作流照样能打开、能跑。
 - **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
   video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
   (the keyframe route) and the pointers to `skills/h3md-keyframe` are commented out, not deleted; the keyframe skill,

@@ -49,7 +49,7 @@ const dd = text.split(/detailed_description:\s*/u)[1];
 let first = '';
 if (!dd) fails.push('no detailed_description section');
 else {
-  const stage0 = /\[0(?:\.0+)?s stage\]\s*/iu.exec(dd);
+  const stage0 = dd.match(/\[0(?:\.0+)?s stage\]\s*/iu);
   if (!stage0 && /\[\d+(?:\.\d+)?s stage\]/iu.test(dd)) fails.push('stage marks without a [0s stage] sentence');
   first = (stage0 ? dd.slice(stage0.index + stage0[0].length) : dd).trim().split(/\.(?:\s|$)/u)[0];
   const named = new Set([...first.matchAll(/<Subject (\d+)>/gu)].map((m) => Number(m[1])));

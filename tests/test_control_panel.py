@@ -359,7 +359,9 @@ console.log(JSON.stringify(r));
 def test_panel_js_button_label_is_exactly_duorenhuhuan():
     js = open(os.path.join(os.path.dirname(HERE), "web", "js", "h3md_control_panel.js"), encoding="utf-8").read()
     assert 'remake: "多人互换"' in js
-    assert "STYLE_ORDER.map" in js and "STYLE_LABEL[s]" in js
+    assert "SHOWN_STYLES.map" in js and "STYLE_LABEL[s]" in js
+    # 0.7.1: the Remake style has no button, but stays a valid value for saved workflows
+    assert "STYLE_ORDER.filter((s) => s !== REMAKE_STYLE)" in js and "remake" in CP.STYLES
     # the visible control-panel button must be these four characters, not 「Remake 换人」
     assert "Remake 换人" not in js.split("const STYLE_LABEL")[1].split("const STYLE_TIP")[0]
 
