@@ -11,7 +11,7 @@ import { pickLora, pickButton } from "./h3md_lora_pick.js";
 const NODE = "H3MDControlPanel";
 export const REMAKE_STYLE = "remake";
 export const STYLE_ORDER = ["balanced", "high_motion", "motion_copy", "remake"];
-// 0.7.1: no button for remake (multi-person swap = Balanced with only Motion Repair on, see skills/h3md-multiswap-ref2va); the value stays so that
+// 0.7.1: no button for remake (multi-person swap = any style with the LoRA rows off or only Motion Repair on, see skills/h3md-multiswap-ref2va); the value stays so that
 // workflows saved with it still open and run
 export const SHOWN_STYLES = STYLE_ORDER.filter((s) => s !== REMAKE_STYLE);
 const STYLE_LABEL_EN = { balanced: "Balanced", high_motion: "High motion", motion_copy: "Motion copy", remake: "Multi-person swap" };
