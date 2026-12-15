@@ -493,16 +493,19 @@ def safe_name(name: str) -> str:
 
 
 def out_target(prefix: str, output_dir: str):
-    """like ComfyUI's save nodes: a prefix inside the output folder ('H3MD_plans/ref_splice'), or an absolute path.
-    -> (folder, name)"""
+    """like ComfyUI's save nodes: a prefix inside the output folder ('H3MD_plans/ref_splice'); an absolute path only
+    inside the output folder or a folder of the H3MD config file (0.7.2).  -> (folder, name)"""
     p = (prefix or "").strip().strip('"').replace("\\", "/") or "H3MD_plans/ref_splice"
     if os.path.isabs(p) or re.match(r"^[A-Za-z]:/", p):
-        folder, name = os.path.dirname(p), os.path.basename(p)
+        folder, name = os.path.abspath(os.path.dirname(p)), os.path.basename(p)
+        if not D.PATHS.inside(folder, [output_dir] + D.PATHS.folders()):
+            raise SpliceError(f"{TAG} '{folder}' is outside ComfyUI's output folder. Use a prefix inside it, or add the "
+                              f"folder to \"folders\" in {D.PATHS.config_path() or D.PATHS.CONFIG_NAME}.")
     else:
         sub, name = os.path.dirname(p), os.path.basename(p)
-        folder = os.path.abspath(os.path.join(output_dir, sub))
-        if not folder.startswith(os.path.abspath(output_dir)):
-            raise SpliceError(f"{TAG} filename_prefix must stay inside the output folder (or be an absolute path)")
+        folder = D.PATHS.under(output_dir, sub)
+        if folder is None:
+            raise SpliceError(f"{TAG} filename_prefix must stay inside the output folder")
     return folder, safe_name(name)
 
 
@@ -893,7 +896,7 @@ class H3MDRefSplice:
             res["report"] = ("Draft (the video cut where the motion pauses) - change it on the tracks and Run again.\n"
                              + res["report"])
         out_dir = os.path.abspath(folder_paths.get_output_directory())
-        if os.path.abspath(res["preview"]).startswith(out_dir):
+        if D.PATHS.inside(res["preview"], [out_dir]):
             rel = os.path.relpath(os.path.dirname(res["preview"]), out_dir).replace("\\", "/")
             splice["preview"] = {"filename": os.path.basename(res["preview"]), "subfolder": "" if rel == "." else rel,
                                  "type": "output"}

@@ -45,6 +45,29 @@ def _vram():
     return h3md_vram
 
 
+def _paths():
+    try:
+        from . import h3md_paths
+    except ImportError:
+        import h3md_paths
+    return h3md_paths
+
+
+def allowed_file(typed: str) -> str:
+    """0.7.2: the file a typed path means.  Relative = inside ComfyUI's input folder; absolute = only inside the
+    input / output / temp folders or a folder of the H3MD config file (h3md_paths), so a workflow cannot read others."""
+    import folder_paths
+    if os.path.isabs(typed):
+        try:
+            return _paths().check_read(typed)
+        except PermissionError as exc:
+            raise K.KeyframeError(f"{TAG} {exc}") from None
+    p = _paths().under(folder_paths.get_input_directory(), typed)
+    if p is None:
+        raise K.KeyframeError(f"{TAG} '{typed}' leaves ComfyUI's input folder.")
+    return p
+
+
 def _plan_io():
     try:
         from . import h3md_plan_io
@@ -58,12 +81,11 @@ ENTRY_WARN_S = 5.0   # a replaced person last seen this long before the end gets
 
 
 def resolve_video(video: str) -> str:
-    import folder_paths
     v = (video or "").strip().strip('"')
     if not v:
         raise K.KeyframeError(f"{TAG} write the source video's path inside ComfyUI's input folder "
                               "(e.g. my_clips/dance.mp4).")
-    p = v if os.path.isabs(v) else os.path.join(folder_paths.get_input_directory(), v)
+    p = allowed_file(v)
     if not os.path.isfile(p):
         raise K.KeyframeError(f"{TAG} video not found: {p}.")
     return p
@@ -1231,13 +1253,14 @@ class H3MDKeyframeImport:
 
     @staticmethod
     def _path(package):
-        import folder_paths
         p = str(package or "").strip().strip('"')
         if not p:
             raise K.KeyframeError(f"{TAG} no package: click 'Import package' and pick the AI's .h3kf / .json file.")
-        for cand in (p, os.path.join(folder_paths.get_input_directory(), p)):
-            if os.path.isfile(cand):
-                return cand
+        if os.path.splitext(p)[1].lower() not in (".h3kf", ".json", ".zip"):
+            raise K.KeyframeError(f"{TAG} '{p}' is not a .h3kf, .json or .zip file.")
+        cand = allowed_file(p)
+        if os.path.isfile(cand):
+            return cand
         raise K.KeyframeError(f"{TAG} package not found: {p}")
 
     def load(self, package):

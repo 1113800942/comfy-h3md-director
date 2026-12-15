@@ -2883,15 +2883,21 @@ _NO_VIDEO = "(no video in ComfyUI/input)"
 
 
 def _resolve_video(value: str) -> str:
-    """A path, or the name of a file in ComfyUI's input folder. Quotes stripped."""
+    """The name of a file in ComfyUI's input folder, or a path H3MD may read (0.7.2, h3md_paths). Quotes stripped."""
+    try:
+        from .. import h3md_paths as PATHS
+    except ImportError:
+        import h3md_paths as PATHS
     v = str(value or "").strip().strip('"').strip("'")
     if not v:
         raise ValueError("No video chosen. Use Browse, or paste a path into `video`.")
-    if os.path.isfile(v):
-        return v
+    if os.path.isabs(v):
+        if os.path.isfile(PATHS.check_read(v)):
+            return v
+        raise ValueError("Video not found: %s" % v)
     try:
         p = folder_paths.get_annotated_filepath(v)
-        if p and os.path.isfile(p):
+        if p and PATHS.may_read(p) and os.path.isfile(p):
             return p
     except Exception:
         pass

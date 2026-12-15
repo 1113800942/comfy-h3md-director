@@ -3,3 +3,5 @@ tests/
 docs/dev/
 docs/media/
 example_workflows/*.png
+# 72 MB example of the old keyframe route: on GitHub only (the Registry refuses packages over 100 MB)
+example_plans/H3MD_multiswap_3dancers_0.6.0_plan.zip

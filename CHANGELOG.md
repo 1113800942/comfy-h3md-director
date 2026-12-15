@@ -2,6 +2,20 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.2] - 2026-12-15
+
+### Fixed / 修复
+- **ComfyUI Manager / Registry gets current versions again.** The package was 134 MB, over the Registry's 100 MB limit,
+  so versions after 0.6.3 were held back there. The 72 MB example plan of the old keyframe route stays on GitHub only.
+  ComfyUI Manager 又能装到新版：包有 134 MB，超过插件库 100 MB 的上限，0.6.3 之后的版本都被拦下了。旧关键帧路线的
+  72 MB 示例计划包只留在 GitHub 上。
+- **Three path boxes now follow H3MD's folder rule** (found by the Registry's review): the keyframe source video, the
+  keyframe import package and the Ref Splice save prefix. They take ComfyUI's input / output / temp folders and the
+  folders listed in `<ComfyUI user folder>/h3md/config.json`; for any other folder the message says where to add it.
+  三个填路径的地方也按 H3MD 的文件夹规则来（插件库审核指出的）：关键帧的原片、关键帧导入包、Ref Splice 的保存前缀。
+  只认 ComfyUI 的输入 / 输出 / 临时文件夹，和 `<ComfyUI 用户文件夹>/h3md/config.json` 里列出的文件夹；填别的文件夹时
+  会提示加到哪里。
+
 ## [0.7.1] - 2026-12-15
 
 ### Fixed / 修复

@@ -295,7 +295,7 @@ H3MD Director --plan--> H3MD Loop Sampler（+ H3MD Loop Options）--long video--
   教程见 EP12。换别的人：换掉参考图，并把三个人物描述改成符合新图里的人。
 * `H3MD Director.json`（完整版）——样片用的完整设置，画布上有修脸和补帧开关（发布时都是关的）、多 1 步精修和几个方便的小工具。
 * `H3MD Director Remake.json` + `H3MD_Keyframe_MultiSwap_0.6.0.json`:多人换人。后一个做关键帧(配 AI,见「多人换人」)和计划包,前一个跑视频。
-* `example_plans/H3MD_multiswap_3dancers_0.6.0_plan.zip`:做好的**多人换人**计划包(三人舞蹈,28.5 秒,两次换位、一次熄灯,
+* `example_plans/H3MD_multiswap_3dancers_0.6.0_plan.zip`（只在 GitHub 上，ComfyUI Manager 装的包里没有）:做好的**多人换人**计划包(三人舞蹈,28.5 秒,两次换位、一次熄灯,
   原片和 14 张换好的关键帧都在里面):打开 `H3MD Director Remake.json`,导演台点 **Import plan…** 选这个 zip,直接跑。
 
 | 节点包 | 在工作流里做什么 | 要不要装 | 不装会怎样 |

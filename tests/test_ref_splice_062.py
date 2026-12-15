@@ -289,8 +289,8 @@ class EndToEnd(unittest.TestCase):
         self.assertTrue(f.replace("\\", "/").endswith("/tmp/out/H3MD_plans") and n == "my_splice")
         with self.assertRaises(S.SpliceError):
             S.out_target("../../etc/x", "/tmp/out")
-        f, n = S.out_target("D:/plans/abc", "/tmp/out")
-        self.assertEqual((f, n), ("D:/plans", "abc"))
+        with self.assertRaises(S.SpliceError):   # 0.7.2: an absolute folder only when H3MD may use it
+            S.out_target("/plans_elsewhere/abc", "/tmp/out")
 
 
 if __name__ == "__main__":
