@@ -9,7 +9,8 @@
 //
 // FAIL (exit 1):
 //   - no "# frame0:" line;
-//   - the first sentence of detailed_description misses any <Subject N> from that line;
+//   - the [0s stage] sentence (without stage marks: the first sentence) of detailed_description misses any
+//     <Subject N> from that line;
 //   - a collective phrase ("the others", "everyone else", ...) anywhere in the prompt text.
 // REPORT only (no fail): with --base, every sentence that differs from the last passing prompt,
 //   so each change can be justified. A base .mp4 is read from the prompt embedded by ComfyUI.
@@ -48,10 +49,12 @@ const dd = text.split(/detailed_description:\s*/u)[1];
 let first = '';
 if (!dd) fails.push('no detailed_description section');
 else {
-  first = dd.trim().split(/\.(?:\s|$)/u)[0];
+  const stage0 = /\[0(?:\.0+)?s stage\]\s*/iu.exec(dd);
+  if (!stage0 && /\[\d+(?:\.\d+)?s stage\]/iu.test(dd)) fails.push('stage marks without a [0s stage] sentence');
+  first = (stage0 ? dd.slice(stage0.index + stage0[0].length) : dd).trim().split(/\.(?:\s|$)/u)[0];
   const named = new Set([...first.matchAll(/<Subject (\d+)>/gu)].map((m) => Number(m[1])));
   const missing = frame0.filter((n) => !named.has(n));
-  if (missing.length) fails.push(`first sentence of detailed_description does not name: ${missing.map((n) => `<Subject ${n}>`).join(', ')}`);
+  if (missing.length) fails.push(`${stage0 ? '[0s stage]' : 'first'} sentence of detailed_description does not name: ${missing.map((n) => `<Subject ${n}>`).join(', ')}`);
 }
 
 const lower = text.toLowerCase();
@@ -90,7 +93,7 @@ if (typeof args.base === 'string') {
 
 console.log(`PROMPT ${args.prompt}`);
 console.log(`  frame0: ${frame0.map((n) => `<Subject ${n}>`).join(', ') || '(none)'}`);
-console.log(`  first sentence: ${first.slice(0, 160)}${first.length > 160 ? '...' : ''}`);
+console.log(`  frame-0 sentence: ${first.slice(0, 160)}${first.length > 160 ? '...' : ''}`);
 if (fails.length) {
   for (const f of fails) console.log(`  FAIL ${f}`);
   console.log(`RESULT: FAIL (${fails.length}). Rewrite and rerun until it passes.`);

@@ -1,0 +1,32 @@
+# frame0: Subject 2, Subject 4, Subject 3, Subject 5
+subject_definitions:
+<Subject 1> is a young man with short black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin from <Picture 1>, wearing a light-blue short-sleeved button-up shirt, khaki chinos and white sneakers, replacing the man in the cream jacket with strap buckles in <Video 1>.
+<Subject 2> is a young man with black wavy hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, and a thin necklace from <Picture 2>, wearing a dark-grey short-sleeved shirt, black slim jeans and black sneakers, replacing the tall man in the long white coat in <Video 1>; from the first frame he wears the dark-grey shirt and black jeans of <Picture 2>.
+<Subject 3> is a young man with tousled black hair, thick dark eyebrows, dark eyes, a clean-shaven face and light skin, bare-headed, with a thin necklace from <Picture 3>, wearing a yellow short-sleeved shirt, light-wash jeans and white sneakers, replacing the singer in <Video 1> - white cap, short stubble, white hooded jacket.
+<Subject 4> is a middle-aged man with short dark wavy greying hair, dark eyebrows, hazel eyes, a clean-shaven face and light skin from <Picture 4>, wearing a blue-and-white striped polo shirt, navy chinos and brown leather loafers, replacing the man in <Video 1> - bleached shaved head, dark beard, large white-framed sunglasses, white jacket over a knit top.
+<Subject 5> is a middle-aged East Asian woman with black hair in a bun, dark eyebrows, dark eyes and light skin from <Picture 5>, wearing a sleeveless knee-length royal-blue dress and beige block-heel sandals, replacing the dark-haired man in <Video 1> - short slicked-back dark hair, thin moustache and small goatee, tan skin, beige jacket with black trim over a grey zipped shirt.
+<Subject 6> is the hangar from <Video 1>: the open hangar door, the bright white floor, the airliner and trailers outside, the desert hills and the blue sky.
+<Subject 7> is the complete source performer movement, handheld camera behavior and timing.
+<Video 1> is the complete 15.792-second source segment at 24 fps.
+
+summary:
+[video editing + reference generation] The target video is an edited version of <Video 1>. Replace every visible source performer with the mapped person from its <Picture N>. Preserve <Subject 6> and transfer <Subject 7>, including the source composition and full duration.
+
+retention_analysis:
+<Subject 1>: fully_preserved - short black hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, light-blue shirt and khaki chinos from <Picture 1> stay with the man in the cream jacket with strap buckles throughout his actual onscreen interval.
+<Subject 2>: fully_preserved - black wavy hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, necklace, dark-grey shirt and black jeans from <Picture 2> stay with the tall man in the long white coat throughout his actual onscreen interval.
+<Subject 3>: fully_preserved - tousled black hair, thick dark eyebrows, dark eyes, clean-shaven face, light skin, yellow shirt and light jeans from <Picture 3> stay with the white-cap singer throughout his actual onscreen interval.
+<Subject 4>: fully_preserved - short dark wavy greying hair, dark eyebrows, hazel eyes, clean-shaven face, light skin, striped polo and navy chinos from <Picture 4> stay with the shaved-head performer in white sunglasses throughout his actual onscreen interval.
+<Subject 5>: fully_preserved - black hair in a bun, dark eyebrows, dark eyes, light skin and royal-blue dress from <Picture 5> stay with the dark-haired performer with the thin moustache and goatee throughout her actual onscreen interval.
+<Subject 6>: fully_preserved - the hangar, white floor, aircraft, trailers, hills and sky.
+<Subject 7>: attribute_transfer - source body paths, gestures, singing, handheld camera, crossings, occlusion and timing.
+<Video 1>: partially_preserved - source scene and performance with mapped target appearances.
+
+detailed_description:
+One continuous handheld shot in <Subject 6>, following <Subject 7>. [0s stage] <Subject 2> is on screen left, head tilted back and arms spread wide, with <Subject 4> at the right edge, <Subject 5> just behind <Subject 4>, and <Subject 3> in the center background with both hands raised. [0.9s stage] <Subject 2> on the left and <Subject 4> on the right face each other in the foreground, with <Subject 3> small in the center background and <Subject 5> behind <Subject 4> on screen right. [3.5s stage] <Subject 2> on the left and <Subject 4> on the right face each other in the foreground, with <Subject 3> in the center background, <Subject 5> just behind <Subject 4>, and <Subject 1> behind them at the right edge. [5.5s stage] <Subject 2> on the left and <Subject 4> on the right lean toward each other, with <Subject 3> partly hidden behind <Subject 2>, <Subject 5> in the middle background, and <Subject 1> behind <Subject 4> on screen right. [6.5s] <Subject 2> points at <Subject 4>. [7s] <Subject 4> holds both hands on his own chest. [8.7s stage] <Subject 2> is on the left, head tilted back and arms opening wide, with <Subject 3> partly hidden behind him, <Subject 5> in the middle background, and <Subject 4> on screen right. [9.2s stage] <Subject 2> fills the foreground, head tilted back and arms spread wide, with <Subject 5> at the right edge. [11.2s stage] <Subject 5> is in the center with her hands crossing in front of her face, with <Subject 2> sliding out of the frame at the left edge and <Subject 4> at the right edge. [11.5s stage] <Subject 5> is in the center with both hands near her face, with <Subject 3> in the background on the left, <Subject 4> large in the right foreground, and the head of <Subject 1> behind <Subject 4> at the right edge. [12.2s stage] <Subject 5> is in the center with both hands raised beside her face, with <Subject 3> in the background on the left and <Subject 1> behind her on screen right, seen in profile. [13.2s] <Subject 5> sweeps one hand to the right and steps closer to the camera. [13.9s stage] <Subject 5> is in close-up, singing, with the head of <Subject 1> behind her on screen right and <Subject 3> at the left edge. [14.2s stage] <Subject 5> is in close-up, singing, with the raised hand of <Subject 3> at the left edge. [14.7s stage] <Subject 5> is in close-up, singing, with the head of <Subject 1> behind her on the left.
+
+overall_soundscape:
+N/A.
+
+non_diegetic_music:
+N/A.
