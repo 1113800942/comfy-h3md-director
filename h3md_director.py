@@ -704,7 +704,8 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
                     notes.append(f"segment {n}: summary sentences about the order of events left out of the window "
                                  f"prompts (each window gets the summary): {auto[0]['removed']}")
                 seg["windowPromptsAuto"] = True
-                if window_mode.get("refs", True) and seg["images"]:   # 3c: pictures follow the windows
+                if window_mode.get("refs", True) and seg["images"] and not WIN.PR.has_stage(seg["prompt"]):
+                    # 3c: pictures follow the windows (0.7.1: a person swap keeps every picture in every window)
                     for wp, a in zip(seg["windowPrompts"], auto):
                         kept, wp["prompt"] = WIN.window_refs(wp["prompt"], len(seg["images"]), a.get("own"))
                         if len(kept) < len(seg["images"]):
@@ -748,6 +749,8 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
     for seg in segments:
         for key in ("_raw_prompt", "_content"):
             seg.pop(key, None)
+        if window_mode is None and WIN.PR.has_stage(seg["prompt"]):   # 0.7.1 swap shot that was not split: one block
+            seg["prompt"] = WIN.timed_window_prompt(seg["prompt"], 0, int(seg["length"]), 0, int(seg["length"]))[0]
         seg["prompt"] = fix_duration_line(seg["prompt"], int(seg["length"]), int(seg["overlapIn"]))
         for wp in seg.get("windowPrompts") or ():
             if seg.get("windowPromptsAuto"):   # 3a: each auto window prompt describes one window, not the whole shot
@@ -2197,10 +2200,15 @@ def encode_video_windows(core, plan, seg, picked, kwargs, wps, prompt, clip, vae
     chained = set(WIN.window_spans(int(seg["length"]), wm["length"], wm["overlap"], cuts)[0]) if wm.get("chain") \
         else set()
     positive, latent, texts = [], None, []
+    # 0.7.1 person swap: every window of both passes gets the text of its own frames (h3md_presence)
+    staged = WIN.window_span_map(int(seg["length"]), wm, cuts) if WIN.PR.has_stage(prompt) else None
     for a, b in ranges:
         mid = (b - 1) if (a, b) in chained else (a + b) / 2.0
         wp = next((w for w in base if w["start"] <= mid < w["end"]), None) or \
             min(base, key=lambda w: min(abs(mid - w["start"]), abs(mid - w["end"])))
+        if staged is not None:
+            lo, hi = staged.get((a, b), (a, b))
+            wp = {"start": lo, "end": hi, "prompt": WIN.timed_window_prompt(prompt, a, b, lo, hi)[0]}
         kw = dict(kwargs)
         if wp.get("images") is not None:   # 3c
             imgs = {f"ref_image_{j}": picked["images"][i] for j, i in enumerate(wp["images"])}
@@ -2440,7 +2448,8 @@ class H3MDSegmentEncode:
         if seg.get("groupParts") and not (prompt_override or "").strip():
             positive, latent, prompt = encode_group_windows(core, plan, seg, picked, clip, vae, audio_vae,
                                                             ref_image_size)
-        elif video_per_window(plan, seg, picked) or song_per_window(plan, seg, picked):
+        elif video_per_window(plan, seg, picked) or song_per_window(plan, seg, picked) or \
+                (plan.get("windowMode") and WIN.PR.has_stage(prompt)):
             positive, latent, prompt = encode_video_windows(core, plan, seg, picked, kwargs, wps, prompt, clip, vae,
                                                             audio_vae, ref_image_size)
         elif wps:

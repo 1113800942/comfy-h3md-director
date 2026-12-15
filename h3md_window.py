@@ -33,6 +33,11 @@ from __future__ import annotations
 import logging
 import re
 
+try:
+    from . import h3md_presence as PR
+except ImportError:   # loaded as a plain module (tests, the skill's check tool)
+    import h3md_presence as PR
+
 LOG = logging.getLogger("H3MD")
 _TAG = "[H3MD Window]"
 _KEY = "h3md_window"
@@ -334,6 +339,13 @@ def _first_sentence(text: str):
 _SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
+class TimedParts(tuple):
+    """(before, common, shots, acts, after) of split_timed_prompt; a person-swap prompt also carries who is on
+    screen (`stages`, h3md_presence) and what they look like (`looks`).  Empty = every prompt without stage marks."""
+    stages = ()
+    looks = {}
+
+
 def split_timed_prompt(prompt: str):
     """Parse the time marks of detailed_description, written anywhere in it:
       '[12s] <one sentence>'      an action at 12 s (only the sentence right after the mark; anything after it belongs
@@ -342,7 +354,8 @@ def split_timed_prompt(prompt: str):
     Returns (before, common, shots, acts, after) or None without marks: before/after = text before / after the
     detailed_description body, common = shared description, shots = [(sec, text)], acts = [(sec, text)] (time order)."""
     prompt = clock_marks(prompt)
-    if not prompt or not TIME_MARK.search(prompt):
+    staged = PR.has_stage(prompt)
+    if not prompt or not (staged or TIME_MARK.search(prompt)):
         return None
     heads = list(SECTION.finditer(prompt))
     det = next((m for m in heads if m.group(1) in BODY_SECTIONS), None)
@@ -350,10 +363,13 @@ def split_timed_prompt(prompt: str):
         return None
     nxt = next((m.start() for m in heads if m.start() > det.end()), len(prompt))
     body = prompt[det.end():nxt]
+    stages = []
+    if staged:
+        body, stages = PR.take_stages(body, TIME_MARK)
     marks = list(TIME_MARK.finditer(body))
-    if not marks:
+    if not marks and not stages:
         return None
-    common = [body[:marks[0].start()].strip()]
+    common = [(body[:marks[0].start()] if marks else body).strip()]
     shots, acts, cur = [], [], None
     for i, m in enumerate(marks):
         end = marks[i + 1].start() if i + 1 < len(marks) else len(body)
@@ -373,7 +389,10 @@ def split_timed_prompt(prompt: str):
                 common.append(rest)
     shots = sorted((s, t) for s, t in shots)
     acts.sort(key=lambda e: e[0])
-    return prompt[:det.end()], " ".join(x for x in common if x), shots, acts, prompt[nxt:]
+    out = TimedParts((prompt[:det.end()], " ".join(x for x in common if x), shots, acts, prompt[nxt:]))
+    if stages:
+        out.stages, out.looks = stages, PR.looks(prompt)
+    return out
 
 
 def strip_sequence(text: str):
@@ -437,6 +456,11 @@ def resolve_window(parts, a, b, lo, hi, origin=0, fps: int = FPS, precision: int
     action = " ".join(f"At about {max(0.0, (origin + sec * fps - a) / fps):.{precision}f} s into this part, "
                       f"{t[0].lower() + t[1:]}" for sec, t in mine if t) if mine else NO_NEW_ACTION
     own = " ".join(x for x in (shot[-1] if shot else "", " ".join(t for _, t in mine)) if x)
+    if getattr(parts, "stages", None):   # 0.7.1 person swap: who is on screen and what they look like, in every block
+        body, n = PR.compose(parts.stages, acts, parts.looks, common, shot[-1] if shot else "", a, b, lo, hi, origin, fps)
+        before = PR.fix_video_seconds(before, (b - a) / fps)
+        return {"prompt": f"{before}\n{body}\n\n{after.lstrip()}" if after else f"{before}\n{body}",
+                "events": n, "own": None, "removed": removed}
     body = " ".join(x for x in (common, shot[-1] if shot else "", action) if x)
     return {"prompt": f"{before}\n{body}\n\n{after.lstrip()}" if after else f"{before}\n{body}",
             "events": len(mine), "own": own if shots else None, "removed": removed}
