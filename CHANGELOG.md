@@ -22,8 +22,8 @@ Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
 ### Changed / 改动
 - **The Control Panel's fourth style button, "Multi-person swap" (Remake), is hidden.** A multi-person swap now uses
-  Balanced. Workflows saved with the old style still open and run.
-  总控台第四个风格按钮「多人互换」（Remake）隐藏了，多人换人直接用「均衡」。以前用那个风格存的工作流照样能打开、能跑。
+  Balanced with every LoRA row switched off except Motion Repair (0.5). Workflows saved with the old style still open and run.
+  总控台第四个风格按钮「多人互换」（Remake）隐藏了，多人换人用「均衡」，LoRA 只留 Motion Repair（0.5），其他关掉。以前用那个风格存的工作流照样能打开、能跑。
 - **Multi-person swap uses the new skill `skills/h3md-multiswap-ref2va`** (Ref2VA: reference pictures plus the source
   video, no keyframes, no Remake), with a prompt check `tools/check-prompt.mjs`. In the prompt skill, section 12d
   (the keyframe route) and the pointers to `skills/h3md-keyframe` are commented out, not deleted; the keyframe skill,
