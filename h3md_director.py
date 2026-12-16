@@ -698,6 +698,8 @@ def parse_plan(plan_json, width: int = 0, height: int = 0, continuity: bool = Fa
                 notes.append(f"WARNING segment {n}: times written in words "
                              f"({'; '.join(AS.loose_times(sys.modules[__name__], seg['prompt'])[:3])}) are not split "
                              f"between the windows; write them as [12s] or At 00:12.0")
+            elif not auto and WIN.untimed_long_shot(seg["prompt"], length, window_mode["length"], bool(videos)):
+                notes.append(f"WARNING segment {n}: {WIN.UNTIMED_LONG}")   # 0.7.3
             if auto:
                 seg["windowPrompts"] = [{k: a[k] for k in ("start", "end", "prompt")} for a in auto]
                 if auto[0].get("removed"):

@@ -13,6 +13,11 @@ from __future__ import annotations
 
 import re
 
+try:
+    from . import h3md_window as WIN
+except ImportError:   # loaded as a plain module (tests, the skill's check tool)
+    import h3md_window as WIN
+
 FULL_FIELDS = ("subject_definitions:", "summary:", "retention_analysis:", "detailed_description:",
                "overall_soundscape:", "non_diegetic_music:")
 BASE_FIELDS = ("integrated_multimodal_description:", "overall_soundscape:", "non_diegetic_music:")
@@ -38,8 +43,15 @@ def _fields(p: str, names) -> dict | None:
     return out
 
 
-def check_segment(seg: dict, fps: int = 24) -> list:
-    """Findings for one shot: [{"code", "msg" (English), "args"}].  An empty prompt is not reported (plans may be filled in later)."""
+def window_length(plan: dict) -> int:
+    """Frames of one low-res window when the plan has seamless long video (window mode) on, else 0."""
+    wm = WIN.normalize_window_mode(plan.get("windowMode")) if isinstance(plan, dict) else None
+    return int(wm["length"]) if wm else 0
+
+
+def check_segment(seg: dict, fps: int = 24, window_len: int = 0) -> list:
+    """Findings for one shot: [{"code", "msg" (English), "args"}].  An empty prompt is not reported (plans may be filled in later).
+    window_len: window_length(plan); 0 = the plan is not in window mode."""
     p = str(seg.get("prompt") or "")
     if not p.strip():
         return []
@@ -99,6 +111,9 @@ def check_segment(seg: dict, fps: int = 24) -> list:
         if late:
             add("time_late", f"[H3MD] time {late[0]:.2f} s is past the end of this shot ({dur:.2f} s); "
                 "times count from the start of this shot", t=f"{late[0]:.2f}", dur=f"{dur:.2f}")
+    if window_len and isinstance(length, int) and not seg.get("windowPrompts") \
+            and WIN.untimed_long_shot(p, length, window_len, bool(seg.get("videos"))):   # 0.7.3
+        add("untimed_long", f"[H3MD] {WIN.UNTIMED_LONG}")
     low = p.lower()
     if int(seg.get("overlapIn") or 0) > 0:
         for w in CONT_WORDS:
@@ -117,9 +132,10 @@ def check_plan_prompts(plan: dict) -> list:
     """[{"shot": n, "msg": text}, ...] for the whole plan."""
     res = []
     fps = int(plan.get("fps") or 24)
+    win = window_length(plan)
     for i, s in enumerate(plan.get("segments") or [], 1):
         if isinstance(s, dict):
-            res += [dict(f, shot=i) for f in check_segment(s, fps)]
+            res += [dict(f, shot=i) for f in check_segment(s, fps, win)]
     return res
 
 

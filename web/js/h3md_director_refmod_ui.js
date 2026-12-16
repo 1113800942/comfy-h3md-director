@@ -2538,6 +2538,7 @@ const PC_ZH = {
   times_order: (a) => `【H3MD】各镜头的切镜时间没有依次变大：${a.times} 秒`,
   time_late: (a) => `【H3MD】${a.t} 秒超出了这一段的长度（${a.dur} 秒）；时间要从这一段开头算`,
   cont_words: (a) => `【H3MD】续接段写了“${a.words}”：H3MD 会自动加续接句，这里改成直接描述接过来的状态`,
+  untimed_long: () => "【H3MD】窗口模式的长镜头没写动作时间：每个窗口拿到的都是整篇提示词，后面的窗口或重画后面几秒时，可能又从第一个动作演起。请在 detailed_description 里给每个动作写上从镜头开头算的时间，例如 At 00:08.000 she sits down. 或 [8s] she sits down.（整段只是一个不变的状态时可以不写）",
   locked_no_copy: () => "【H3MD】这一段锁定了音频文件，但 retention_analysis 里没有 fully_copy / partially_copy",
 };
 function promptCheckZh(f) {

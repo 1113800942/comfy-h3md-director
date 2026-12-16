@@ -2,6 +2,19 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.3] - 2026-12-15
+
+### Added / 新增
+- **The Director points out a long shot without timed actions** (seamless long video, shot longer than one window, no
+  reference video). Without times every window gets the whole prompt, so a redraw of later seconds could play the first
+  action again. The hint is in the editor's ⚠ list, in `plan_info` and in the check on Import plan; nothing is blocked
+  and rendering is unchanged. The prompt skill now requires a time before every action in
+  window mode, in short and continued shots too, instead of recommending it.
+  长镜头没写动作时间时，导演台会提醒（无接缝长视频、镜头超过一个窗口、没有参考视频）。不写时间，每个窗口拿到的都是
+  整篇提示词，重画后面几秒时可能又从第一个动作演起。提醒出现在编辑器的 ⚠ 列表、`plan_info` 和导入计划时的检查里；
+  不拦运行，出片方式没有变。提示词 skill 里，窗口模式下每个动作写时间从“推荐”
+  改成“必须”，短镜头和续接镜头也一样。
+
 ## [0.7.2] - 2026-12-15
 
 ### Fixed / 修复

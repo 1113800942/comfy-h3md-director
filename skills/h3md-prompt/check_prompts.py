@@ -57,11 +57,12 @@ def main(argv):
     only = {int(x) for x in argv[argv.index("--shots") + 1].split(",")} if "--shots" in argv else None
     plan = load_plan(argv[0])
     fps = int(plan.get("fps") or 24)
+    win = PC.window_length(plan)
     bad = 0
     for k, seg in enumerate(plan.get("segments") or [], 1):
         locked = any(isinstance(a, dict) and a.get("mode") == "locked" for a in seg.get("audios") or [])
         t = task if only is None or k in only else "none"
-        probs = [x["msg"] for x in PC.check_segment(seg, fps)] + task_checks(seg.get("prompt", ""), t, locked)
+        probs = [x["msg"] for x in PC.check_segment(seg, fps, win)] + task_checks(seg.get("prompt", ""), t, locked)
         bad += sum(1 for x in probs if not x.startswith(("note:", "check by reading")))
         print(f"segment {k}: " + ("OK" if not probs else ""))
         for x in probs:
