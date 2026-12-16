@@ -2,6 +2,18 @@
 
 Dates are development dates (2026). / 日期为开发日期（2026 年）。
 
+## [0.7.4] - 2026-12-16
+
+Skill and documentation only; nodes, rendering and caches are unchanged. / 只改 skill 和说明，节点、出片和缓存都没变。
+
+### Changed / 改动
+- **Person-swap skill asks before it writes the plan**: who replaces whom, and what the reference picture does not show
+  but the video will (trousers, shoes, back). Once set, a pair stays locked from the first frame to the last.
+  换人 skill 写计划前先问清楚：谁换谁；参考图上看不到、视频里又会露出来的部分（裤子、鞋、背面）。配好后从头到尾锁定。
+- **LoRA setting for a person swap is now one line**: click High motion, then switch off every LoRA row; only the two speed
+  LoRAs in the model subgraph stay, both at 1.0. The skill and both READMEs say the same.
+  换人的 LoRA 设置只剩一句：先点高动态，再把 LoRA 全部关掉，只留模型子图里的两个加速 LoRA，都是 1.0。skill 和中英文 README 一致。
+
 ## [0.7.3] - 2026-12-15
 
 ### Added / 新增

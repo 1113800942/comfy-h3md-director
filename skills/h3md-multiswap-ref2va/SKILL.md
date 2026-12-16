@@ -11,6 +11,13 @@ description: "Write a no-keyframe Ref2VA multi-person swap for the H3MD Director
 
 Read this only for that swap. It does not change the Director skill's section 10c.
 
+## Settle these with the user first
+
+Before writing the plan, ask for whatever the user has not said yet:
+
+- **Who replaces whom.** If the user names the pairs, use exactly those. If the user says it does not matter, choose the pairs yourself and show them. Either way a pair is locked once made: the same dancer is the same `<Subject N>` from the first appearance to the last frame, also after crossing, being hidden, leaving and coming back, and after a real cut.
+- **What the reference picture does not show but the video will.** With a half-length picture ask about the lower body: trousers or skirt, color, shoes and socks. Ask about the back if it is seen. If it is left open, the new person can keep the source person's clothes there. Write the answer into that person's definition next to what the picture shows. Do not invent it.
+
 ## Three filters, in order
 
 Use them one at a time. Do not blend them. Finish and check a layer before the next. A later layer may only add. It may not delete or rewrite an earlier layer.
@@ -18,7 +25,7 @@ Use them one at a time. Do not blend them. Finish and check a layer before the n
 1. Official six-section. For each reference person, write what that picture actually shows: hair color checked on the picture, and the facial features and clothes that are visible. Put that in the definition, the retention line, and the first clear appearance. After that, `<Subject N>` only. The video owns motion, camera, and timing. `fully_preserved` keeps only features written in the definition. Ethnicity is not a required field. Section 10c's "do not describe the person" does not apply here.
 2. Director. Window mode on (Seamless long video, plan `"windowMode": true`). Length 5+17n. `useDuration` = frames/24. Audio locked on that cut (`trimStart` 0, `useSoundtrack` false, no `<Audio>` tag). All reference pictures on the segment. No interpolation, no face refine. How to cut and how to mark who is on screen: see "Length" and "Who is on screen" below. This layer does not rewrite layer 1.
 
-   Sampling is the usual H3MD setup: `euler`, simple, 8 steps, H3MD Sigma Refiner `extra_steps` 1 (0.7 to 0, cosine), `transition_step` 6 (6 low-res + 3 high-res), speed LoRA `minimax_h3_fl2v_turbo_4step_v1.2_768p`, `ref_image_size` match. LoRAs: the speed LoRA at 1.0 on both passes and Motion Repair V2 at 0.5 on both passes, every other Control Panel row off. Do not leave the Balanced style's own rows on: same clip, prompt and seed with Balanced as it is (Combat, VBVR, Enhancer, Realism, LMS on, high-res speed LoRA 0.5) kept the identities, but positions and gestures left the source and one person had a trace of the source beard. Which of those rows does it was not split.
+   Sampling is the usual H3MD setup: `euler`, simple, 8 steps, H3MD Sigma Refiner `extra_steps` 1 (0.7 to 0, cosine), `transition_step` 6 (6 low-res + 3 high-res), speed LoRA `minimax_h3_fl2v_turbo_4step_v1.2_768p`, `ref_image_size` match. LoRAs: in the Control Panel click High motion first, then switch off every LoRA row, low-res and high-res. Only the two speed LoRAs in the model subgraph stay, both at 1.0 (High motion sets this; Balanced would set the high-res one to 0.5). Do not leave the Balanced style's own rows on: same clip, prompt and seed with Balanced as it is (Combat, VBVR, Enhancer, Realism, LMS on, high-res speed LoRA 0.5) kept the identities, but positions and gestures left the source and one person had a trace of the source beard. Which of those rows does it was not split.
 3. Swap. The source person is only a pointer: the biggest visible difference, plus at most one or two more if that is what separates them. Do not write that source person's face. Stop once the pointer separates them.
 
    Every person visible at frame 0 is named by `<Subject N>` in the `[0s stage]` sentence (in a prompt without stage marks: in the first sentence of `detailed_description`). No collective phrase ("the others", "everyone else") anywhere in the prompt text: a body that is not named keeps the source person. This is the swap-specific form of layer 1's rule that every person on screen is defined. Tested on one clip with the same seed: a person covered only by a collective phrase got the new clothes but kept the source face and hair; naming that person in this sentence, with nothing else changed, fixed it. Later entrances: "Who is on screen" below. A segment prompt starts from the last passing prompt, read from its output video, and changes only what the cut needs.
@@ -45,7 +52,7 @@ The Director cuts a long shot into blocks (windows, or automatic parts whose len
 - Read the times off the source frames, one frame in every 6, not from memory.
 - A shot in which nobody moves still needs `[0s stage]`; that is enough for every block.
 
-Passed on one clip (15.8 s, five people, one seed, 768x1344) with three sampling setups (12 steps er_sde; 6+3 euler with the ref2v speed LoRA; the setup above): at 24 checked times every visible person was the right one and no join jumped. Other clips, seeds and sizes have not been run.
+Passed on one clip (15.8 s, five people, one seed, 768x1344) with three sampling setups (12 steps er_sde; 6+3 euler with the ref2v speed LoRA; the setup above with Motion Repair V2 at 0.5 also on): at 24 checked times every visible person was the right one and no join jumped. Other clips, seeds and sizes have not been run.
 
 A prompt that has not been run is a candidate, not a rule.
 
