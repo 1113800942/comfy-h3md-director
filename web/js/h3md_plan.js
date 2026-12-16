@@ -571,6 +571,21 @@ export function layout(plan) {
   return out;
 }
 
+// ---------------------------------------------------------------- window mode: long shot without timed actions (0.7.3)
+// The same rule as h3md_window.untimed_long_shot (hint only).  A time counts only inside the description section.
+const TIME_MARKS = /\[\s*\d+(?:\.\d+)?\s*s(?:\s+(?:cut|stage))?\s*\]|\bAt \d{1,2}:\d{2}\.\d{1,3}(?=[\s,:;])/i;
+const SECTION_HEAD = /^\s*(subject_definitions|summary|retention_analysis|detailed_description|integrated_multimodal_description|overall_soundscape|non_diegetic_music|dialogue|sound_effects)\s*:/gm;
+export function hasTimedActions(prompt) {
+  const text = String(prompt || "");
+  const heads = [...text.matchAll(SECTION_HEAD)];
+  const k = heads.findIndex((m) => m[1] === "detailed_description" || m[1] === "integrated_multimodal_description");
+  if (k < 0) return false;
+  return TIME_MARKS.test(text.slice(heads[k].index + heads[k][0].length, heads[k + 1] ? heads[k + 1].index : text.length));
+}
+export function untimedLongShot(prompt, length, windowLength, hasVideo) {
+  return !!String(prompt || "").trim() && !hasVideo && windowLength > 0 && length > windowLength && !hasTimedActions(prompt);
+}
+
 // ---------------------------------------------------------------- validation
 // Returns {errors:[{seg, msg}], warnings:[{seg, msg, fix?}], segments:[{startFrame,length,labels,prompt}], width, height, totalFrames}
 // errors[] order follows parse_plan, so errors[0].msg equals the exception the backend raises
@@ -727,6 +742,10 @@ export function validatePlan(raw, opts = {}) {
     const used = new Set((prompt.match(/<(Picture|Video|Audio) \d+>/g) || []));
     for (const tag of used) if (!have.has(tag)) warn(i, `prompt mentions ${tag} but this segment has no such reference`);
     for (const l of labels) if (!l.missing && !used.has(l.tag)) warnings.push({ seg: i, level: "info", msg: `${l.tag} (${l.id}) is not mentioned in the prompt` });
+    // 0.7.3 (text translated by the RULES list in h3md_director_skin.js)
+    const winLen = raw.windowMode ? Math.trunc(num(raw.windowMode.length, 0) || 243) : 0;
+    if (!(Array.isArray(s.windowPrompts) && s.windowPrompts.length) && untimedLongShot(prompt, length, winLen, nVideos > 0))
+      warn(i, "seamless long video: no times before the actions - every window gets the whole text, and a redraw of later seconds can start again from the first action. In detailed_description write e.g. At 00:08.000 she sits down. or [8s] she sits down.");
     let locked = null;
     if (sa.locked) locked = { offset: sa.locked.offset };
     segments.push({ index: i, startFrame: start, length, overlapIn: overlap, newFrames: length - overlap,

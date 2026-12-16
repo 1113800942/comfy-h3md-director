@@ -395,6 +395,20 @@ def split_timed_prompt(prompt: str):
     return out
 
 
+UNTIMED_LONG = ("long shot in window mode without timed actions: every window gets the whole text, so a later window or a "
+                "redraw of later seconds can start again from the first action. Put the time from the shot's start before "
+                "each action in detailed_description, e.g. 'At 00:08.000 she sits down.' or '[8s] she sits down.' (a shot that is one steady state can stay "
+                "as it is)")
+
+
+def untimed_long_shot(prompt: str, length: int, window_length: int, has_video: bool = False) -> bool:
+    """0.7.3: a window-mode shot longer than one window whose prompt has no time mark H3MD can read.  Only for hints,
+    nothing in the rendering depends on it.  A shot with a reference video is left out: the video gives each window its
+    own motion.  web/js/h3md_plan.js untimedLongShot is the same rule for the editor."""
+    return bool((prompt or "").strip()) and not has_video and int(window_length or 0) > 0 \
+        and int(length or 0) > int(window_length) and split_timed_prompt(prompt) is None
+
+
 def strip_sequence(text: str):
     """Window mode: drop summary sentences that tell an order of events ('... then ...'): every window gets the
     summary, and such a sentence makes the windows after a cut replay the earlier part.  (text, removed sentences)"""

@@ -109,12 +109,17 @@ non_diegetic_music:
   dissolve where windows overlap (tested 11-08). Still give every big change a time, so only one window plays it.
 - Switched off automatically in window mode: autosplit, depth / pose control (the video stays a normal reference video;
   also off in motion copy) and RefMods (identity comes from the reference pictures).
-- Timing inside a long shot (recommended): give each action or sung line its time from the shot's start, in the usual
+- Times before the actions (**required** in window mode for every shot without a reference video, long or short, after a
+  hard cut or continued): give **every** action and sung line its time from the shot's start, in `detailed_description`, in the usual
   form `At 00:07.9 she sings: <d>[English] ...</d>.` or as `[8s] she raises one hand, then lowers it.` H3MD gives each
   one to exactly one window (about 8–10 s) and tells that window when it happens, so nothing is played or sung twice;
   windows without one are told to carry on without new gestures. Only the sentence right after the time belongs to it;
   the rest of the text is shared by the whole shot. Keep actions about 8 s apart. Without times every window gets the
-  whole shot text, so write continuous states there.
+  whole shot text and can play it again from the first action, in the full run and above all in a redraw of later
+  seconds. Ranges such as `0-8s:` are not read as times. A continued shot needs its own times even when
+  it is short: a window can cover two or three shots, and an untimed earlier shot puts all its actions first. A steady
+  state (she keeps singing, the camera stays still) is not an action: write it in the shared description, without a
+  time. The Director shows a warning for a long shot without times (it does not stop the run).
 - Continued shots: start with "The same ... continues without a cut", repeat the state the previous shot ends in, and
   give every new action and every camera change a time (`[3s] she gradually slows down ...`), described as gradual.
   Tested 11-08: an untimed "she slows down, stops at the railing and turns toward the sea, the camera settling into a
@@ -137,7 +142,9 @@ non_diegetic_music:
   `preview` on/off, `redraw` as seconds on the whole video (`20-24`, `1:12-1:15`). A few bad seconds: redraw them
   instead of re-running the group; clear `redraw` to keep the take you like. Before a redraw you may edit the shot's
   prompt or add a picture (e.g. a still of the outfit from a shot where it came out right, "only the dress, not the pose
-  or background"); only the redrawn seconds use the edit. Not with a redraw: size, length, hard-cut positions, the
+  or background"); only the redrawn seconds use the edit. The range does not have to match the times in the prompt: each
+  window that touches it gets the actions of its own seconds. A finished long shot without times: add them first
+  (`At 00:08.000 ...` or `[8s] ...`, not `[8s cut]`), then redraw. Not with a redraw: size, length, hard-cut positions, the
   locked song.
 - An outfit only in text gets re-imagined after every hard cut (buttons, straps, fabric change). Describe it in full in
   every shot, say what it does NOT have ("no buttons, no zipper"), and keep another person's clothing words (e.g.
@@ -575,7 +582,7 @@ Picture number**. Define each Subject by look and by the performer it replaces; 
 - [ ] Motion copy: camera, surroundings and cuts match the guide (fixed / tracking; the guide's surroundings or a named new setting; the guide's cuts written as `[Ns cut]` at its times).
 - [ ] Long shots that will autosplit describe a steady state, no ordered events or sub-shots.
 - [ ] An outfit that no picture shows is written in full, word for word the same in every shot (fabric opaque).
-- [ ] Window mode: lines and actions inside long shots timed from the shot's start (`At 00:07.9 ...` or `[8s] ...`), about 8 s apart; dialogue / lyrics in `<d>[English] ...</d>`; the summary says what stays the same.
+- [ ] Window mode: **every** line and action of **every** shot without a reference video, short continued shots included, timed from the shot's start (`At 00:07.9 ...` or `[8s] ...`), about 8 s apart; dialogue / lyrics in `<d>[English] ...</d>`; the summary says what stays the same.
 - [ ] Tag numbers match the shot's media order; depth videos have no `<Video N>`; RefMods written `<RefMod j>`; no
       undefined tags.
 - [ ] Each `<Picture N>`'s role (person / outfit / location) matches the actual picture; no plain / grey photo

@@ -84,6 +84,7 @@ const EXACT = {
 };
 // patterns: [regex, zh replacer, en replacer]  ($n = groups)
 const RULES = [
+  [/^⚠ Shot (\d+): seamless long video: no times before the actions - .+$/, "⚠ 分镜 $1：无接缝长视频里，动作前面没写时间。每个窗口拿到的都是整篇提示词，重画后面几秒时可能又从第一个动作演起。请在 detailed_description 里这样写：At 00:08.000 she sits down. 或 [8s] she sits down.", "$&"],
   [/^(\d+) seg · (\d+)f \(([\d.]+s)\)$/, "$1 段 · $2 帧（$3）", "$1 seg · $2f ($3)"],
   [/^refmod reference fps\s+(\d+)$/, "RefMod 参考帧率 $1", "RefMod reference fps $1"],
   [/^预算 (\S+) tok\/段 · (\S+) → (\d+) 段$/, "预算 $1 tok/段 · $2 → $3 段", "budget $1 tok/seg · $2 → $3 seg"],

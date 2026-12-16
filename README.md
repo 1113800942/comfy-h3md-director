@@ -171,6 +171,8 @@ changes:
    change; the rest keeps the take you have. Not possible with a redraw: another size or length, moving a hard cut,
    another locked song. A redraw that starts at a hard cut is the safest place for bigger changes (nothing to match on
    the left side).
+   The redrawn seconds still read the prompt. In a shot longer than about 10 s, put a time before every action
+   (`At 00:08.000 she sits down.` or `[8s] she sits down.`); without times every window gets the whole text and may start again from the first action.
 4. *A whole group is wrong:* type its number in `rerun_segments` (groups are numbered as the Director's notes list
    them).
 5. *Stopped, crashed, or the PC restarted:* run again. Finished groups come from the cache; the interrupted group
