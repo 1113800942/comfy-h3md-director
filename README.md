@@ -203,7 +203,7 @@ changes:
 2. Give it the source clip and one picture per new person (head to shoes is best) and say who replaces whom, e.g. "picture 1 replaces the man in the white coat". Use footage and pictures you have the right to use.
 3. The AI watches the clip, notes who is on screen from which second, writes the prompt, runs the two checks in the skill's `tools` folder and hands back a `PLAN_...zip`.
 4. In H3MD Director click **Import plan...** and pick the zip. The plan switches Seamless long video on; pictures, video and sound come with it.
-5. In the Control Panel click **Balanced** or **High motion** (not Motion copy), then switch every LoRA row off, or keep only Motion Repair at 0.5. The high-res speed LoRA in the model subgraph should be 1.0: High motion sets that, Balanced sets 0.5.
+5. In the Control Panel click **High motion** first, then switch every LoRA row off, low-res and high-res. Only the two speed LoRAs in the model subgraph stay, both at 1.0. High motion sets that by itself (Balanced would set the high-res one to 0.5).
 6. Try it with "low-res only" first, then run the whole thing.
 
 Tested on one 15.8 s take with five people crossing each other (768x1344, one seed, 23 min on an RTX 5090): at 24 checked moments every visible person was the right one, and no join jumped. Other clips can still need another seed.
